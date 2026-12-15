@@ -1,0 +1,108 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>eBuy.in - Online Shopping</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:Arial,sans-serif;background:#f4f7fc;color:#222}
+header{background:#1769d2;color:white;padding:17px 5%;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+.logo{font-size:29px;font-weight:bold}
+.search{padding:12px;border:0;border-radius:7px;width:45%;max-width:420px}
+nav{background:white;padding:15px;text-align:center}
+nav a{color:#1769d2;text-decoration:none;margin:0 12px;font-weight:bold}
+.hero{margin:20px auto;background:#1769d2;color:white;padding:45px 25px;border-radius:12px;width:92%}
+.hero h1{font-size:32px;margin-bottom:12px}
+.hero p{margin-bottom:20px}
+button{background:white;color:#1769d2;border:0;padding:12px 22px;border-radius:6px;font-weight:bold}
+h2{margin:25px 4% 15px;color:#1769d2}
+.products{display:grid;grid-template-columns:repeat(4,1fr);gap:15px;margin:15px 4%}
+.product{background:white;padding:15px;border-radius:10px;text-align:center}
+.product .photo{font-size:65px;padding:20px}
+.product h3{font-size:16px;margin:8px}
+.price{color:#1769d2;font-weight:bold;margin:10px}
+.product button{background:#1769d2;color:white;width:100%;cursor:pointer}
+footer{background:#1769d2;color:white;text-align:center;padding:25px;margin-top:30px}
+@media(max-width:600px){
+.products{grid-template-columns:repeat(2,1fr)}
+.search{width:100%;order:3}
+.hero h1{font-size:25px}
+nav a{margin:5px;display:inline-block}
+}
+</style>
+</head>
+<body>
+
+<header>
+<div class="logo">eBuy.in</div>
+<input class="search" placeholder="Search products...">
+<div>🛒 Cart</div>
+</header>
+
+<nav>
+<a href="#">Home</a>
+<a href="#categories">Categories</a>
+<a href="#products">Products</a>
+<a href="#">Login</a>
+</nav>
+
+<section class="hero">
+<h1>Welcome to eBuy</h1>
+<p>Shop Everything. Best Deals Every Day.</p>
+<button onclick="document.getElementById('products').scrollIntoView()">Shop Now</button>
+</section>
+
+<h2 id="categories">Shop by Categories</h2>
+<div class="products">
+<div class="product"><div class="photo">👕</div><h3>Fashion</h3></div>
+<div class="product"><div class="photo">📱</div><h3>Electronics</h3></div>
+<div class="product"><div class="photo">🏠</div><h3>Home</h3></div>
+<div class="product"><div class="photo">⌚</div><h3>Accessories</h3></div>
+</div>
+
+<h2 id="products">Featured Products</h2>
+<div class="products">
+<div class="product">
+<div class="photo">👔</div>
+<h3>Men's Shirt</h3>
+<div class="price">₹799</div>
+<button onclick="addCart('Men Shirt')">Add to Cart</button>
+</div>
+<div class="product">
+<div class="photo">👟</div>
+<h3>Sports Shoes</h3>
+<div class="price">₹1,299</div>
+<button onclick="addCart('Sports Shoes')">Add to Cart</button>
+</div>
+<div class="product">
+<div class="photo">🎧</div>
+<h3>Headphones</h3>
+<div class="price">₹999</div>
+<button onclick="addCart('Headphones')">Add to Cart</button>
+</div>
+<div class="product">
+<div class="photo">⌚</div>
+<h3>Smart Watch</h3>
+<div class="price">₹1,499</div>
+<button onclick="addCart('Smart Watch')">Add to Cart</button>
+</div>
+</div>
+
+<footer>
+<h2 style="color:white">eBuy.in</h2>
+<p>India's Online Shopping Marketplace</p>
+<p>© 2026 eBuy. All Rights Reserved.</p>
+</footer>
+
+<script>
+let cart=[];
+function addCart(name){
+cart.push(name);
+document.querySelector('header div:last-child').innerText='🛒 Cart ('+cart.length+')';
+alert(name+' added to cart!');
+}
+</script>
+</body>
+</html>
