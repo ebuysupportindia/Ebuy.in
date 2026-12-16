@@ -1,283 +1,275 @@
 
-<!-- eBuy.in SMS OTP Login -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>eBuy.in - Online Shopping</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
-<div id="ebuyOtpBox" class="ebuy-auth">
-  <h2>Login / Register</h2>
-  <p>मोबाइल नंबर पर OTP भेजकर Login करें</p>
-
-  <label>Customer Name</label>
-  <input id="ebuyName" type="text" placeholder="अपना पूरा नाम" autocomplete="name">
-
-  <label>Mobile Number</label>
-  <input id="ebuyPhone" type="tel" placeholder="10 digit mobile number" maxlength="10" autocomplete="tel">
-
-  <label>Email Address</label>
-  <input id="ebuyEmail" type="email" placeholder="अपना Email Address" autocomplete="email">
-
-  <button id="ebuySendOtp" type="button">Send OTP</button>
-
-  <div id="ebuyOtpArea" style="display:none">
-    <label>Enter SMS OTP</label>
-    <input id="ebuyOtp" type="text" inputmode="numeric"
-      maxlength="6" placeholder="6 digit OTP" autocomplete="one-time-code">
-
-    <button id="ebuyVerifyOtp" type="button">Verify OTP & Login</button>
-    <button id="ebuyResendOtp" type="button" disabled>Resend OTP</button>
-  </div>
-
-  <p id="ebuyMessage" role="status" aria-live="polite"></p>
-</div>
-
 <style>
-.ebuy-auth {
-  max-width: 390px;
-  margin: 25px auto;
-  padding: 22px;
-  border: 1px solid #ddd;
-  border-radius: 12px;
-  background: #fff;
-  font-family: Arial, sans-serif;
-  box-sizing: border-box;
-}
-.ebuy-auth h2 { text-align:center; margin-top:0; }
-.ebuy-auth label {
-  display:block;
-  margin:14px 0 6px;
-  font-weight:600;
-}
-.ebuy-auth input {
-  display:block;
-  width:100%;
-  padding:12px;
-  border:1px solid #ccc;
-  border-radius:7px;
-  box-sizing:border-box;
-  font-size:16px;
-}
-.ebuy-auth button {
-  width:100%;
-  padding:13px;
-  margin-top:14px;
-  border:0;
-  border-radius:7px;
-  background:#087b42;
-  color:white;
-  font-size:16px;
-  cursor:pointer;
-}
-.ebuy-auth button:disabled {
-  opacity:.55;
-  cursor:not-allowed;
-}
-#ebuyMessage {
-  margin-top:14px;
-  text-align:center;
-  overflow-wrap:anywhere;
-}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial;background:#f4f7fc;color:#17233b}
+header{background:#0866d9;color:white;padding:16px;position:sticky;top:0;z-index:5}
+.brand{font-size:27px;font-weight:bold}
+.brand span{color:#ffdc45}
+.search{margin-top:12px;width:100%;padding:13px;border:0;border-radius:8px;font-size:15px}
+nav{display:flex;gap:20px;overflow:auto;padding:13px;background:white;white-space:nowrap}
+nav a{color:#174a89;text-decoration:none;font-weight:bold}
+.hero{margin:15px;padding:25px;border-radius:12px;background:linear-gradient(120deg,#0755bb,#168cf4);color:white}
+.hero h1{font-size:27px;margin-bottom:10px}
+.hero p{line-height:1.5}
+button{border:0;border-radius:7px;padding:11px 15px;background:#0866d9;color:white;font-weight:bold;cursor:pointer}
+.hero button{background:white;color:#0755bb;margin-top:15px}
+.section{padding:15px}
+.section h2{margin-bottom:15px}
+.categories{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.cat{background:white;padding:14px 5px;text-align:center;border-radius:9px;font-size:13px}
+.products{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.product{background:white;border-radius:10px;overflow:hidden;padding-bottom:12px}
+.product img{width:100%;height:145px;object-fit:cover;background:#e7edf6}
+.product h3{font-size:14px;padding:8px}
+.price{padding:0 8px;color:#0755bb;font-weight:bold}
+.product button{margin:9px 8px 0;width:calc(100% - 16px)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.actions button{flex:1}
+.panel{background:white;margin:15px;padding:15px;border-radius:10px}
+.panel input{width:100%;padding:12px;margin:7px 0;border:1px solid #ccd5e2;border-radius:7px}
+footer{background:#102b4e;color:white;text-align:center;padding:25px;margin-top:25px}
+small{color:#66758b}
+#message{padding:10px;color:#0755bb}
 </style>
+</head>
+<body>
+
+<header>
+ <div class="brand">eBuy<span>.in</span></div>
+ <small style="color:white">Your Online Shopping Destination</small>
+ <input id="search" class="search" placeholder="Search products..." oninput="showProducts()">
+ <div class="actions">
+  <button onclick="openAuth()">Login / Signup</button>
+  <button onclick="showCart()">Cart 🛒 <span id="count">0</span></button>
+ </div>
+</header>
+
+<nav>
+ <a href="#">Home</a>
+ <a href="#categories">Categories</a>
+ <a href="#products">Products</a>
+ <a href="#account">Account</a>
+ <a href="#footer">Contact</a>
+</nav>
+
+<section class="hero">
+ <h1>Welcome to eBuy.in</h1>
+ <p>Discover amazing products at great prices.</p>
+ <button onclick="document.getElementById('products').scrollIntoView()">Shop Now</button>
+</section>
+
+<section class="section" id="categories">
+ <h2>Shop By Category</h2>
+ <div class="categories">
+  <div class="cat">👔<br>Fashion</div>
+  <div class="cat">📱<br>Electronics</div>
+  <div class="cat">🏠<br>Home</div>
+  <div class="cat">👟<br>Footwear</div>
+  <div class="cat">⌚<br>Watches</div>
+  <div class="cat">💄<br>Beauty</div>
+  <div class="cat">🎒<br>Accessories</div>
+  <div class="cat">🎁<br>More</div>
+ </div>
+</section>
+
+<section class="section" id="products">
+ <h2>Latest Products</h2>
+ <div id="productsList" class="products">
+  <p>Loading products...</p>
+ </div>
+ <p id="message"></p>
+</section>
+
+<section class="panel" id="account">
+ <h2>My Account</h2>
+ <p id="userInfo">Please login to access your account.</p>
+ <div class="actions">
+  <button onclick="openAuth()">Login / Signup</button>
+  <button onclick="logout()">Logout</button>
+ </div>
+</section>
+
+<section class="panel" id="auth" hidden>
+ <h2>Customer Login / Signup</h2>
+ <input id="name" placeholder="Full name (for signup)">
+ <input id="email" type="email" placeholder="Email address">
+ <input id="password" type="password" placeholder="Password">
+ <div class="actions">
+  <button onclick="signup()">Create Account</button>
+  <button onclick="login()">Login</button>
+  <button onclick="document.getElementById('auth').hidden=true">Close</button>
+ </div>
+ <p id="authMessage"></p>
+</section>
+
+<section class="panel" id="cart" hidden>
+ <h2>Shopping Cart</h2>
+ <div id="cartItems"></div>
+ <p id="total"></p>
+ <button onclick="checkout()">Continue to Checkout</button>
+</section>
+
+<footer id="footer">
+ <h2>eBuy.in</h2>
+ <p>Online Shopping Marketplace</p>
+ <p>Customer Support: ebuysupportindia@gmail.com</p>
+ <p style="margin-top:12px">About | Contact | Privacy | Terms</p>
+ <small>© 2026 eBuy.in. All Rights Reserved.</small>
+</footer>
 
 <script>
-(() => {
-  // eBuy.in Supabase configuration
-  const EBUY_SUPABASE_URL =
-    "https://hedhbrgajkbdbqwazzuc.supabase.co";
+// SUPABASE CONNECTION
+const SUPABASE_URL =
+"https://hedhbrgajkbdbqwazzuc.supabase.co";
 
-  const EBUY_SUPABASE_KEY =
-    "sb_publishable_16anTkJH__E7qoSqbBlCAQ_t_Jcm1C_";
+const SUPABASE_KEY = "PASTE_YOUR_PUBLISHABLE_KEY_HERE";
 
-  // Unique variable name: avoids conflict with an existing Supabase client
-  const ebuySupabase = window.supabase.createClient(
-    EBUY_SUPABASE_URL,
-    EBUY_SUPABASE_KEY
-  );
+const db = window.supabase.createClient(
+ SUPABASE_URL,
+ SUPABASE_KEY
+);
 
-  const $ = id => document.getElementById(id);
+let products = [];
+let cart = [];
 
-  let currentPhone = "";
-  let resendTimer = null;
-  let resendSeconds = 0;
+async function loadProducts(){
+ const {data,error} = await db
+ .from("products")
+ .select("id,name,price,mrp,image_url,category,stock")
+ .eq("status","active")
+ .order("created_at",{ascending:false});
 
-  function message(text, success = false) {
-    $("ebuyMessage").textContent = text;
-    $("ebuyMessage").style.color = success ? "green" : "#c62828";
-  }
+ if(error){
+  document.getElementById("message").textContent =
+   "Database: "+error.message;
+  products=[];
+ }else{
+  products=data || [];
+ }
+ showProducts();
+}
 
-  function setBusy(buttonId, busy, busyText, normalText) {
-    const button = $(buttonId);
-    button.disabled = busy;
-    button.textContent = busy ? busyText : normalText;
-  }
+function showProducts(){
+ const query=document.getElementById("search").value.toLowerCase();
+ const list=document.getElementById("productsList");
+ const filtered=products.filter(p=>
+  (p.name||"").toLowerCase().includes(query) ||
+  (p.category||"").toLowerCase().includes(query)
+ );
 
-  function startResendTimer() {
-    clearInterval(resendTimer);
-    resendSeconds = 60;
-    $("ebuyResendOtp").disabled = true;
-    $("ebuyResendOtp").textContent =
-      "Resend OTP (" + resendSeconds + "s)";
+ if(!filtered.length){
+  list.innerHTML="<p>No products found. Products will appear here when sellers add approved products.</p>";
+  return;
+ }
 
-    resendTimer = setInterval(() => {
-      resendSeconds--;
+ list.innerHTML=filtered.map(p=>`
+ <div class="product">
+  <img src="${safeURL(p.image_url)}" alt="${escapeHTML(p.name)}" onerror="this.src='https://placehold.co/300x200?text=eBuy'">
+  <h3>${escapeHTML(p.name)}</h3>
+  <div class="price">₹${Number(p.price).toFixed(2)}</div>
+  <button onclick="addCart('${p.id}')">Add to Cart</button>
+ </div>`).join("");
+}
 
-      if (resendSeconds <= 0) {
-        clearInterval(resendTimer);
-        $("ebuyResendOtp").disabled = false;
-        $("ebuyResendOtp").textContent = "Resend OTP";
-      } else {
-        $("ebuyResendOtp").textContent =
-          "Resend OTP (" + resendSeconds + "s)";
-      }
-    }, 1000);
-  }
+function escapeHTML(s){
+ return String(s||"").replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ }[c]));
+}
 
-  function getCustomerDetails() {
-    const name = $("ebuyName").value.trim();
-    const phoneInput = $("ebuyPhone").value.trim();
-    const email = $("ebuyEmail").value.trim();
+function safeURL(url){
+ try{
+  const u=new URL(url);
+  return ["https:","http:"].includes(u.protocol)?escapeHTML(url):"";
+ }catch{return "";}
+}
 
-    if (name.length < 2) {
-      throw new Error("कृपया अपना सही नाम दर्ज करें।");
-    }
+function addCart(id){
+ const p=products.find(x=>x.id===id);
+ if(!p)return;
+ if(Number(p.stock)<=0){
+  alert("Product out of stock");
+  return;
+ }
+ const old=cart.find(x=>x.id===id);
+ if(old)old.qty++;
+ else cart.push({...p,qty:1});
+ document.getElementById("count").textContent=
+  cart.reduce((n,x)=>n+x.qty,0);
+ alert("Added to cart!");
+}
 
-    if (!/^[6-9]\d{9}$/.test(phoneInput)) {
-      throw new Error("कृपया सही 10 digit Indian mobile number डालें।");
-    }
+function showCart(){
+ const box=document.getElementById("cart");
+ box.hidden=false;
+ document.getElementById("cartItems").innerHTML=
+  cart.length?cart.map(p=>
+   `<p>${escapeHTML(p.name)} × ${p.qty} — ₹${(p.price*p.qty).toFixed(2)}</p>`
+  ).join(""):"Your cart is empty";
+ document.getElementById("total").textContent=
+  "Total: ₹"+cart.reduce((n,p)=>n+p.price*p.qty,0).toFixed(2);
+ box.scrollIntoView();
+}
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      throw new Error("कृपया सही Email Address दर्ज करें।");
-    }
+function openAuth(){
+ document.getElementById("auth").hidden=false;
+ document.getElementById("auth").scrollIntoView();
+}
 
-    return {
-      name,
-      phone: "+91" + phoneInput,
-      email
-    };
-  }
+async function signup(){
+ const name=document.getElementById("name").value.trim();
+ const email=document.getElementById("email").value.trim();
+ const password=document.getElementById("password").value;
+ if(!name||!email||password.length<8){
+  return alert("Enter name, valid email and password (minimum 8 characters).");
+ }
+ const {error}=await db.auth.signUp({
+  email,password,
+  options:{data:{full_name:name}}
+ });
+ document.getElementById("authMessage").textContent=
+  error?error.message:"Signup submitted. Check your email for verification.";
+}
 
-  async function sendOtp(isResend = false) {
-    try {
-      const customer = getCustomerDetails();
+async function login(){
+ const email=document.getElementById("email").value.trim();
+ const password=document.getElementById("password").value;
+ const {data,error}=await db.auth.signInWithPassword({email,password});
+ document.getElementById("authMessage").textContent=
+  error?error.message:"Login successful!";
+ if(data.user)updateUser(data.user);
+}
 
-      if (isResend && customer.phone !== currentPhone) {
-        throw new Error("मोबाइल नंबर बदल गया है। पहले नया OTP भेजें।");
-      }
+async function logout(){
+ const {error}=await db.auth.signOut();
+ if(error)alert(error.message);
+ else{
+  document.getElementById("userInfo").textContent="Please login.";
+ }
+}
 
-      const buttonId = isResend ? "ebuyResendOtp" : "ebuySendOtp";
-      setBusy(buttonId, true, "Sending...", isResend ? "Resend OTP" : "Send OTP");
+function updateUser(user){
+ document.getElementById("userInfo").textContent=
+  "Logged in: "+user.email;
+}
 
-      const { error } = await ebuySupabase.auth.signInWithOtp({
-        phone: customer.phone,
-        options: {
-          channel: "sms",
-          data: {
-            full_name: customer.name,
-            email: customer.email
-          },
-          shouldCreateUser: true
-        }
-      });
+db.auth.onAuthStateChange((event,session)=>{
+ document.getElementById("userInfo").textContent=
+  session?"Logged in: "+session.user.email:"Please login to access your account.";
+});
 
-      if (error) throw error;
+async function checkout(){
+ alert("Checkout and secure payment integration will be enabled in the next version. No payment has been taken.");
+}
 
-      currentPhone = customer.phone;
-      $("ebuyOtpArea").style.display = "block";
-      $("ebuyOtp").value = "";
-      startResendTimer();
-
-      message("OTP आपके मोबाइल नंबर पर भेज दिया गया है।", true);
-    } catch (error) {
-      message(error.message || "OTP भेजने में समस्या हुई।");
-    } finally {
-      if (!isResend) {
-        setBusy("ebuySendOtp", false, "", "Send OTP");
-      } else {
-        $("ebuyResendOtp").disabled = resendSeconds > 0;
-      }
-    }
-  }
-
-  async function verifyOtp() {
-    try {
-      const customer = getCustomerDetails();
-      const otp = $("ebuyOtp").value.trim();
-
-      if (!currentPhone || customer.phone !== currentPhone) {
-        throw new Error("पहले इस मोबाइल नंबर पर OTP भेजें।");
-      }
-
-      if (!/^\d{6}$/.test(otp)) {
-        throw new Error("कृपया 6 digit OTP दर्ज करें।");
-      }
-
-      setBusy("ebuyVerifyOtp", true, "Verifying...", "Verify OTP & Login");
-
-      const { data, error } = await ebuySupabase.auth.verifyOtp({
-        phone: currentPhone,
-        token: otp,
-        type: "sms"
-      });
-
-      if (error) throw error;
-      if (!data.user) throw new Error("User verification failed.");
-
-      const user = data.user;
-
-      // Save customer profile after successful OTP verification
-      const { error: profileError } = await ebuySupabase
-        .from("profiles")
-        .upsert({
-          id: user.id,
-          full_name: customer.name,
-          phone: currentPhone,
-          email: customer.email
-        }, {
-          onConflict: "id"
-        });
-
-      if (profileError) {
-        throw new Error(
-          "Login हो गया, लेकिन Profile सेव नहीं हुआ: " +
-          profileError.message
-        );
-      }
-
-      clearInterval(resendTimer);
-      message("Login सफल! आपका स्वागत है, " + customer.name, true);
-
-      // Save display information for the current browser
-      localStorage.setItem("ebuy_customer_name", customer.name);
-      localStorage.setItem("ebuy_customer_phone", currentPhone);
-      localStorage.setItem("ebuy_customer_email", customer.email);
-
-      $("ebuyOtpBox").setAttribute("data-login", "success");
-
-      // Optional event for your existing ecommerce website
-      window.dispatchEvent(new CustomEvent("ebuyLoginSuccess", {
-        detail: {
-          user,
-          name: customer.name,
-          phone: currentPhone,
-          email: customer.email
-        }
-      }));
-
-      // Hide login box after successful login
-      $("ebuyOtpBox").innerHTML =
-        "<h2>Login Successful!</h2>" +
-        "<p>Welcome, " +
-        customer.name.replace(/[&<>"']/g, "") +
-        "</p>";
-
-    } catch (error) {
-      message(error.message || "गलत OTP या Login में समस्या।");
-    } finally {
-      setBusy("ebuyVerifyOtp", false, "", "Verify OTP & Login");
-    }
-  }
-
-  $("ebuySendOtp").addEventListener("click", () => sendOtp(false));
-  $("ebuyResendOtp").addEventListener("click", () => sendOtp(true));
-  $("ebuyVerifyOtp").addEventListener("click", verifyOtp);
-
-})();
+loadProducts();
 </script>
+</body>
+</html>
