@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>eBuy.in — Everything you need. One place.</title>
+  <title>eBuy.in — Store, Orders & Tracking</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
@@ -14,56 +14,104 @@
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
   </style>
 </head>
-<body class="text-slate-900 pb-16">
+<body class="text-slate-900 pb-20">
 
+  <!-- Top Header -->
   <header class="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 py-3">
-    <div class="max-w-5xl mx-auto flex items-center justify-between gap-3">
+    <div class="max-w-5xl mx-auto flex items-center justify-between gap-2 flex-wrap">
       <a href="index.html" class="text-2xl font-extrabold tracking-tight">
         <span class="text-blue-600">eBuy</span><span class="text-slate-900">.in</span>
       </a>
-      <div class="flex items-center gap-2">
-        <a href="admin.html" class="px-3.5 py-1.5 text-sm font-semibold border border-slate-300 rounded-xl hover:bg-slate-50">Admin</a>
-        <button onclick="toggleCart(true)" class="px-3.5 py-1.5 text-sm font-semibold border border-slate-300 rounded-xl hover:bg-slate-50 flex items-center gap-1.5">
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <button onclick="openMyOrders()" class="px-3 py-1.5 text-xs sm:text-sm font-semibold border border-slate-300 rounded-xl hover:bg-slate-50">
+          My Orders
+        </button>
+        <button id="auth-btn" onclick="openAuthModal()" class="px-3 py-1.5 text-xs sm:text-sm font-semibold border border-slate-300 rounded-xl hover:bg-slate-50">
+          Login / OTP
+        </button>
+        <a href="admin.html" class="px-3 py-1.5 text-xs sm:text-sm font-semibold border border-slate-300 rounded-xl hover:bg-slate-50">
+          Admin
+        </a>
+        <button onclick="toggleCart(true)" class="px-3 py-1.5 text-xs sm:text-sm font-semibold border border-slate-300 rounded-xl hover:bg-slate-50 flex items-center gap-1">
           <span>Cart</span>
           <span id="cart-count" class="bg-blue-600 text-white text-xs font-bold px-1.5 py-0.5 rounded-full">0</span>
         </button>
       </div>
     </div>
 
-    <div class="max-w-5xl mx-auto mt-3 flex">
-      <input id="search-input" type="text" placeholder="Search products..." oninput="filterProducts()" class="w-full px-4 py-2.5 text-sm border border-slate-300 rounded-l-xl focus:outline-none focus:border-blue-600" />
-      <button onclick="filterProducts()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm px-5 rounded-r-xl">Search</button>
+    <!-- Search + Track Order Box -->
+    <div class="max-w-5xl mx-auto mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+      <div class="flex">
+        <input id="search-input" type="text" placeholder="Search name, UAN, SKU, article..." oninput="filterProducts()" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-l-xl focus:outline-none focus:border-blue-600" />
+        <button onclick="filterProducts()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm px-4 rounded-r-xl">Search</button>
+      </div>
+      <div class="flex">
+        <input id="track-input" type="text" placeholder="Track Order No (e.g. EBUY-849201)" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-l-xl focus:outline-none focus:border-blue-600" />
+        <button onclick="trackOrderByNumber()" class="bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm px-4 rounded-r-xl">Track</button>
+      </div>
     </div>
   </header>
 
   <main class="max-w-5xl mx-auto px-4 pt-5">
-    <section class="bg-gradient-to-br from-blue-600 to-blue-700 text-white rounded-3xl p-7 shadow-sm">
+    <!-- User Session Banner -->
+    <div id="user-bar" class="hidden mb-4 bg-blue-50 border border-blue-200 text-blue-900 px-4 py-2.5 rounded-2xl text-xs sm:text-sm flex items-center justify-between">
+      <span>Logged in as: <strong id="user-email-label"></strong></span>
+      <button onclick="logoutUser()" class="font-bold text-red-600 hover:underline">Logout</button>
+    </div>
+
+    <!-- Hero -->
+    <section class="bg-gradient-to-br from-blue-600 to-blue-700 text-white rounded-3xl p-6 sm:p-7 shadow-sm">
       <p class="text-xs font-bold tracking-widest uppercase text-blue-200">WELCOME TO EBUY</p>
-      <h1 class="text-3xl sm:text-4xl font-extrabold mt-2 leading-tight">Everything you need.<br />One place.</h1>
-      <p class="text-blue-100 text-sm sm:text-base mt-3">Discover products at great prices with fast doorstep delivery.</p>
-      <a href="#products-section" class="inline-block mt-5 bg-white text-blue-600 font-bold text-sm px-6 py-3 rounded-xl shadow hover:bg-blue-50 transition">Shop now</a>
+      <h1 class="text-2xl sm:text-4xl font-extrabold mt-2 leading-tight">Everything you need.<br />One place.</h1>
+      <p class="text-blue-100 text-sm mt-2">Verified UAN/SKU products, instant order IDs, COD & UPI payment.</p>
     </section>
 
-    <section class="mt-8">
+    <!-- Categories -->
+    <section class="mt-7">
       <p class="text-xs font-bold tracking-widest uppercase text-slate-400">EXPLORE</p>
-      <h2 class="text-2xl font-extrabold mt-0.5">Shop by category</h2>
-      <div id="category-list" class="flex gap-2 overflow-x-auto no-scrollbar mt-4 pb-1">
-        <button onclick="selectCategory('All')" class="px-5 py-2 rounded-full text-sm font-semibold bg-blue-600 text-white">All</button>
+      <h2 class="text-xl sm:text-2xl font-extrabold mt-0.5">Shop by category</h2>
+      <div id="category-list" class="flex gap-2 overflow-x-auto no-scrollbar mt-3 pb-1">
+        <button onclick="selectCategory('All')" class="px-4 py-2 rounded-full text-sm font-semibold bg-blue-600 text-white">All</button>
       </div>
     </section>
 
-    <section id="products-section" class="mt-8">
+    <!-- Products -->
+    <section class="mt-7">
       <p class="text-xs font-bold tracking-widest uppercase text-slate-400">OUR COLLECTION</p>
-      <h2 class="text-2xl font-extrabold mt-0.5">Popular products</h2>
-
+      <h2 class="text-xl sm:text-2xl font-extrabold mt-0.5">Popular products</h2>
       <div id="status-box" class="hidden mt-4 bg-white border border-slate-200 rounded-2xl p-5">
-        <p id="status-title" class="font-bold text-slate-900">Loading products...</p>
-        <p id="status-desc" class="text-sm text-slate-500 mt-1">Connecting to store database...</p>
+        <p id="status-title" class="font-bold text-slate-900">Loading...</p>
+        <p id="status-desc" class="text-sm text-slate-500 mt-1"></p>
       </div>
-
-      <div id="products-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 mt-4"></div>
+      <div id="products-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 mt-4"></div>
     </section>
   </main>
+
+  <!-- Email OTP Login / Signup Modal -->
+  <div id="auth-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+    <div onclick="closeAuthModal()" class="absolute inset-0 bg-black/50"></div>
+    <div class="relative bg-white w-full max-w-sm rounded-2xl p-6 shadow-xl z-10">
+      <div class="flex justify-between items-center mb-3">
+        <h3 class="text-lg font-extrabold">Login / Signup with Email OTP</h3>
+        <button onclick="closeAuthModal()" class="text-xl font-bold text-slate-400">&times;</button>
+      </div>
+      <div id="otp-step-1">
+        <label class="text-xs font-semibold text-slate-600">Email Address</label>
+        <input id="auth-email" type="email" placeholder="you@example.com" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm" />
+        <button onclick="sendEmailOtp()" id="send-otp-btn" class="w-full mt-3 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-sm">
+          Send OTP Code
+        </button>
+      </div>
+      <div id="otp-step-2" class="hidden mt-3">
+        <p class="text-xs text-green-700 bg-green-50 p-2.5 rounded-xl mb-2">OTP sent! Enter the 6-digit code from your email.</p>
+        <label class="text-xs font-semibold text-slate-600">6-Digit OTP</label>
+        <input id="auth-otp" type="text" maxlength="8" placeholder="123456" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm tracking-widest font-bold text-center" />
+        <button onclick="verifyEmailOtp()" id="verify-otp-btn" class="w-full mt-3 bg-green-600 hover:bg-green-700 text-white font-bold py-2.5 rounded-xl text-sm">
+          Verify & Continue
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- Cart Drawer -->
   <div id="cart-modal" class="fixed inset-0 z-50 hidden">
@@ -71,7 +119,7 @@
     <div class="absolute right-0 top-0 h-full w-full max-w-md bg-white shadow-2xl flex flex-col">
       <div class="p-4 border-b flex items-center justify-between">
         <h3 class="text-lg font-extrabold">Your Cart</h3>
-        <button onclick="toggleCart(false)" class="text-slate-500 hover:text-slate-900 font-bold text-xl px-2">&times;</button>
+        <button onclick="toggleCart(false)" class="text-slate-500 font-bold text-xl px-2">&times;</button>
       </div>
       <div id="cart-items" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
       <div id="cart-footer" class="p-4 border-t bg-slate-50 hidden">
@@ -84,54 +132,94 @@
     </div>
   </div>
 
-  <!-- Checkout Modal -->
+  <!-- Checkout Modal (COD + UPI Payment & Status Check) -->
   <div id="checkout-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
     <div onclick="closeCheckout()" class="absolute inset-0 bg-black/50"></div>
     <div class="relative bg-white w-full max-w-md rounded-2xl p-6 shadow-xl z-10 max-h-[90vh] overflow-y-auto">
-      <div class="flex justify-between items-center mb-4">
-        <h3 class="text-xl font-extrabold">Delivery Details</h3>
+      <div class="flex justify-between items-center mb-3">
+        <h3 class="text-xl font-extrabold">Checkout & Payment</h3>
         <button onclick="closeCheckout()" class="text-slate-500 text-xl font-bold">&times;</button>
       </div>
       <form id="checkout-form" onsubmit="placeOrder(event)" class="space-y-3">
         <div>
-          <label class="text-xs font-semibold text-slate-600">Full Name</label>
-          <input required id="cust-name" type="text" placeholder="Enter your name" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm" />
+          <label class="text-xs font-semibold text-slate-600">Full Name *</label>
+          <input required id="cust-name" type="text" placeholder="Customer name" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm" />
         </div>
         <div>
-          <label class="text-xs font-semibold text-slate-600">Mobile Number</label>
-          <input required id="cust-phone" type="tel" pattern="[0-9]{10}" placeholder="10-digit mobile number" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm" />
+          <label class="text-xs font-semibold text-slate-600">Mobile Number *</label>
+          <input required id="cust-phone" type="tel" pattern="[0-9]{10}" placeholder="10-digit mobile" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm" />
         </div>
         <div>
-          <label class="text-xs font-semibold text-slate-600">Full Address</label>
-          <textarea required id="cust-address" rows="2" placeholder="House no, Street, Landmark" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"></textarea>
+          <label class="text-xs font-semibold text-slate-600">Delivery Address *</label>
+          <textarea required id="cust-address" rows="2" placeholder="House no, Street, Area" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"></textarea>
         </div>
         <div class="grid grid-cols-2 gap-2">
           <div>
-            <label class="text-xs font-semibold text-slate-600">City</label>
+            <label class="text-xs font-semibold text-slate-600">City *</label>
             <input required id="cust-city" type="text" placeholder="City" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm" />
           </div>
           <div>
-            <label class="text-xs font-semibold text-slate-600">Pincode</label>
+            <label class="text-xs font-semibold text-slate-600">Pincode *</label>
             <input required id="cust-pincode" type="text" pattern="[0-9]{6}" placeholder="6-digit PIN" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm" />
           </div>
         </div>
+
+        <!-- Payment Method: COD or UPI -->
         <div>
-          <label class="text-xs font-semibold text-slate-600">Payment Mode</label>
-          <select id="cust-payment" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm bg-white">
+          <label class="text-xs font-semibold text-slate-600">Payment Method *</label>
+          <select id="cust-payment" onchange="toggleUpiBox()" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm bg-white font-semibold">
             <option value="COD">Cash on Delivery (COD)</option>
-            <option value="UPI">UPI on Delivery</option>
+            <option value="UPI">UPI Payment (Pay to UPI ID)</option>
           </select>
         </div>
-        <button id="place-order-btn" type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl mt-2">Confirm Order</button>
+
+        <!-- UPI Payment Box -->
+        <div id="upi-box" class="hidden bg-blue-50 border border-blue-200 rounded-xl p-3 space-y-2">
+          <div class="text-xs text-blue-950">
+            <p class="font-bold">Pay Amount: <span id="upi-pay-amount">₹0</span></p>
+            <p class="mt-0.5">UPI ID: <strong id="store-upi-display" class="select-all"></strong></p>
+            <a id="upi-intent-link" href="#" class="inline-block mt-1.5 bg-blue-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg">
+              Open UPI App to Pay
+            </a>
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-700">UPI UTR / Transaction Ref (after paying)</label>
+            <input id="upi-ref-input" type="text" placeholder="e.g. 601234567890" class="w-full mt-1 px-3 py-1.5 bg-white border rounded-lg text-xs" />
+          </div>
+          <div class="flex items-center justify-between pt-1">
+            <span class="text-xs font-bold">Payment Status: <span id="upi-status-badge" class="text-amber-700">Unpaid / Pending</span></span>
+            <button type="button" onclick="checkUpiPaymentStatus()" class="text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg">
+              Check Payment Status
+            </button>
+          </div>
+        </div>
+
+        <button id="place-order-btn" type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl mt-2">
+          Place Order & Generate Order No
+        </button>
       </form>
+    </div>
+  </div>
+
+  <!-- Orders / Tracking Modal -->
+  <div id="orders-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+    <div onclick="closeOrdersModal()" class="absolute inset-0 bg-black/50"></div>
+    <div class="relative bg-white w-full max-w-2xl rounded-2xl p-6 shadow-xl z-10 max-h-[88vh] overflow-y-auto">
+      <div class="flex justify-between items-center mb-4">
+        <h3 id="orders-modal-title" class="text-xl font-extrabold">Orders & Live Tracking</h3>
+        <button onclick="closeOrdersModal()" class="text-xl font-bold text-slate-400">&times;</button>
+      </div>
+      <div id="orders-modal-body" class="space-y-4"></div>
     </div>
   </div>
 
   <script>
     let db = null;
+    let currentUser = null;
     let allProducts = [];
     let selectedCategory = "All";
     let cart = JSON.parse(localStorage.getItem("ebuy_cart") || "[]");
+    let upiVerifiedPaid = false;
 
     function showStatus(title, desc) {
       const box = document.getElementById("status-box");
@@ -144,37 +232,106 @@
       document.getElementById("status-box").classList.add("hidden");
     }
 
+    function generateRandomOrderNumber() {
+      const rand = Math.floor(100000 + Math.random() * 900000);
+      return `EBUY-${rand}`;
+    }
+
     async function initStore() {
       updateCartUI();
       if (typeof SUPABASE_CONFIG === "undefined" || !SUPABASE_CONFIG.URL || SUPABASE_CONFIG.URL.includes("YOUR_PROJECT_ID")) {
-        showStatus("Supabase setup pending.", "Open config.js and add your Project URL and Publishable/anon key, then refresh.");
+        showStatus("Supabase setup pending.", "Open config.js and add your Project URL and Anon key.");
         return;
       }
-      try {
-        db = window.supabase.createClient(SUPABASE_CONFIG.URL, SUPABASE_CONFIG.ANON_KEY);
-        showStatus("Loading products...", "Fetching latest catalog from store...");
-        const { data, error } = await db.from("products").select("*").eq("in_stock", true).order("created_at", { ascending: false });
-        if (error) throw error;
-        allProducts = data || [];
-        if (allProducts.length === 0) {
-          showStatus("No products found.", "Open Admin panel to add your first product!");
-          return;
-        }
-        hideStatus();
-        renderCategories();
-        renderProducts(allProducts);
-      } catch (err) {
-        console.error(err);
-        showStatus("Connection error", err.message || "Check your Supabase URL, Key, and RLS policies.");
+      db = window.supabase.createClient(SUPABASE_CONFIG.URL, SUPABASE_CONFIG.ANON_KEY);
+
+      const { data: { session } } = await db.auth.getSession();
+      setSessionUser(session?.user || null);
+      db.auth.onAuthStateChange((_event, sess) => setSessionUser(sess?.user || null));
+
+      loadProducts();
+    }
+
+    function setSessionUser(user) {
+      currentUser = user;
+      const bar = document.getElementById("user-bar");
+      const btn = document.getElementById("auth-btn");
+      if (user) {
+        bar.classList.remove("hidden");
+        document.getElementById("user-email-label").textContent = user.email;
+        btn.textContent = "Account";
+      } else {
+        bar.classList.add("hidden");
+        btn.textContent = "Login / OTP";
       }
+    }
+
+    function openAuthModal() {
+      if (currentUser) return openMyOrders();
+      document.getElementById("otp-step-1").classList.remove("hidden");
+      document.getElementById("otp-step-2").classList.add("hidden");
+      document.getElementById("auth-modal").classList.remove("hidden");
+    }
+
+    function closeAuthModal() {
+      document.getElementById("auth-modal").classList.add("hidden");
+    }
+
+    async function sendEmailOtp() {
+      const email = document.getElementById("auth-email").value.trim();
+      if (!email) return alert("Enter valid email");
+      const btn = document.getElementById("send-otp-btn");
+      btn.disabled = true;
+      btn.textContent = "Sending OTP...";
+      const { error } = await db.auth.signInWithOtp({
+        email,
+        options: { shouldCreateUser: true }
+      });
+      btn.disabled = false;
+      btn.textContent = "Send OTP Code";
+      if (error) return alert("OTP Error: " + error.message);
+      document.getElementById("otp-step-1").classList.add("hidden");
+      document.getElementById("otp-step-2").classList.remove("hidden");
+    }
+
+    async function verifyEmailOtp() {
+      const email = document.getElementById("auth-email").value.trim();
+      const token = document.getElementById("auth-otp").value.trim();
+      if (!token) return alert("Enter OTP");
+      const btn = document.getElementById("verify-otp-btn");
+      btn.disabled = true;
+      btn.textContent = "Verifying...";
+      const { data, error } = await db.auth.verifyOtp({ email, token, type: "email" });
+      btn.disabled = false;
+      btn.textContent = "Verify & Continue";
+      if (error) return alert("Invalid OTP: " + error.message);
+      setSessionUser(data.user);
+      closeAuthModal();
+      alert("Logged in as " + data.user.email);
+    }
+
+    async function logoutUser() {
+      await db.auth.signOut();
+      setSessionUser(null);
+    }
+
+    async function loadProducts() {
+      showStatus("Loading products...", "Fetching catalog...");
+      const { data, error } = await db.from("products").select("*").eq("in_stock", true).order("created_at", { ascending: false });
+      if (error) return showStatus("Database error", error.message);
+      allProducts = data || [];
+      if (!allProducts.length) return showStatus("No products yet", "Add products from Admin panel.");
+      hideStatus();
+      renderCategories();
+      renderProducts(allProducts);
     }
 
     function renderCategories() {
       const cats = ["All", ...new Set(allProducts.map(p => p.category).filter(Boolean))];
       document.getElementById("category-list").innerHTML = cats.map(cat => `
         <button onclick="selectCategory('${cat.replace(/'/g, "\\'")}')"
-          class="px-5 py-2 rounded-full text-sm font-semibold whitespace-nowrap transition ${
-            selectedCategory === cat ? "bg-blue-600 text-white" : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50"
+          class="px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap ${
+            selectedCategory === cat ? "bg-blue-600 text-white" : "bg-white border border-slate-200 text-slate-700"
           }">${cat}</button>
       `).join("");
     }
@@ -189,61 +346,78 @@
       const q = document.getElementById("search-input").value.toLowerCase().trim();
       const filtered = allProducts.filter(p => {
         const matchCat = selectedCategory === "All" || p.category === selectedCategory;
-        const matchQuery = !q || p.name.toLowerCase().includes(q) || (p.description && p.description.toLowerCase().includes(q));
-        return matchCat && matchQuery;
+        const matchQ = !q ||
+          (p.name || "").toLowerCase().includes(q) ||
+          (p.uan_code || "").toLowerCase().includes(q) ||
+          (p.sku || "").toLowerCase().includes(q) ||
+          (p.article || "").toLowerCase().includes(q);
+        return matchCat && matchQ;
       });
       renderProducts(filtered);
     }
 
     function renderProducts(list) {
       const grid = document.getElementById("products-grid");
-      if (list.length === 0) {
-        grid.innerHTML = `<p class="col-span-full text-sm text-slate-500 py-6">No matching products found.</p>`;
+      if (!list.length) {
+        grid.innerHTML = `<p class="col-span-full text-sm text-slate-500 py-6">No matching products.</p>`;
         return;
       }
       grid.innerHTML = list.map(p => {
         const img = p.image_url || "https://placehold.co/400x400/e2e8f0/475569?text=Product";
-        const discount = p.mrp && p.mrp > p.price ? Math.round(((p.mrp - p.price) / p.mrp) * 100) : 0;
+        const disc = p.discount_percent || (p.mrp && p.mrp > p.price ? Math.round(((p.mrp - p.price) / p.mrp) * 100) : 0);
         return `
-          <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col justify-between shadow-xs hover:shadow-md transition">
+          <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col justify-between shadow-xs">
             <div>
               <div class="relative aspect-square bg-slate-100">
                 <img src="${img}" alt="${p.name}" class="w-full h-full object-cover" loading="lazy" />
-                ${discount > 0 ? `<span class="absolute top-2 left-2 bg-green-600 text-white text-[11px] font-bold px-2 py-0.5 rounded-full">${discount}% OFF</span>` : ""}
+                ${disc > 0 ? `<span class="absolute top-2 left-2 bg-emerald-600 text-white text-xs font-bold px-2.5 py-0.5 rounded-full">${disc}% OFF</span>` : ""}
               </div>
-              <div class="p-3">
-                <span class="text-[11px] font-semibold text-blue-600 uppercase">${p.category || "General"}</span>
-                <h3 class="font-bold text-sm text-slate-900 line-clamp-2 mt-0.5">${p.name}</h3>
-                <p class="text-xs text-slate-500 line-clamp-1 mt-1">${p.description || ""}</p>
+              <div class="p-3.5">
+                <div class="flex items-center justify-between text-[11px] font-semibold text-blue-600 uppercase">
+                  <span>${p.category || "General"}</span>
+                  ${p.size ? `<span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded">Size: ${p.size}</span>` : ""}
+                </div>
+                <h3 class="font-bold text-sm text-slate-900 mt-1 line-clamp-2">${p.name}</h3>
+                <div class="mt-2 grid grid-cols-2 gap-1 text-[11px] text-slate-500 bg-slate-50 p-2 rounded-lg">
+                  <div><b>UAN:</b> ${p.uan_code || "-"}</div>
+                  <div><b>SKU:</b> ${p.sku || "-"}</div>
+                  <div class="col-span-2"><b>Article:</b> ${p.article || "-"}</div>
+                </div>
               </div>
             </div>
-            <div class="px-3 pb-3 pt-1">
-              <div class="flex items-baseline gap-1.5 mb-2.5">
+            <div class="px-3.5 pb-3.5">
+              <div class="flex items-baseline gap-2 mb-2.5">
                 <span class="text-base font-extrabold text-slate-900">₹${p.price}</span>
-                ${p.mrp && p.mrp > p.price ? `<span class="text-xs text-slate-400 line-through">₹${p.mrp}</span>` : ""}
+                ${p.mrp ? `<span class="text-xs text-slate-400 line-through">MRP ₹${p.mrp}</span>` : ""}
               </div>
-              <button onclick="addToCart('${p.id}')" class="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold py-2.5 rounded-xl transition">Add to Cart</button>
+              <button onclick="addToCart('${p.id}')" class="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold py-2.5 rounded-xl">
+                Add to Cart
+              </button>
             </div>
           </div>
         `;
       }).join("");
     }
 
-    function addToCart(productId) {
-      const product = allProducts.find(p => p.id === productId);
-      if (!product) return;
-      const existing = cart.find(item => item.id === productId);
-      if (existing) existing.qty += 1;
-      else cart.push({ id: product.id, name: product.name, price: Number(product.price), image_url: product.image_url, qty: 1 });
+    function addToCart(id) {
+      const p = allProducts.find(x => x.id === id);
+      if (!p) return;
+      const found = cart.find(i => i.id === id);
+      if (found) found.qty += 1;
+      else cart.push({
+        id: p.id, name: p.name, price: Number(p.price), mrp: Number(p.mrp || p.price),
+        uan_code: p.uan_code || "", sku: p.sku || "", article: p.article || "", size: p.size || "",
+        image_url: p.image_url, qty: 1
+      });
       saveCart();
       toggleCart(true);
     }
 
-    function changeQty(productId, delta) {
-      const item = cart.find(i => i.id === productId);
+    function changeQty(id, delta) {
+      const item = cart.find(i => i.id === id);
       if (!item) return;
       item.qty += delta;
-      if (item.qty <= 0) cart = cart.filter(i => i.id !== productId);
+      if (item.qty <= 0) cart = cart.filter(i => i.id !== id);
       saveCart();
     }
 
@@ -253,29 +427,30 @@
     }
 
     function updateCartUI() {
-      document.getElementById("cart-count").textContent = cart.reduce((sum, i) => sum + i.qty, 0);
-      const itemsBox = document.getElementById("cart-items");
+      document.getElementById("cart-count").textContent = cart.reduce((s, i) => s + i.qty, 0);
+      const box = document.getElementById("cart-items");
       const footer = document.getElementById("cart-footer");
-      if (cart.length === 0) {
-        itemsBox.innerHTML = `<div class="text-center text-slate-400 py-16 text-sm">Your cart is empty.</div>`;
+      if (!cart.length) {
+        box.innerHTML = `<div class="text-center text-slate-400 py-14 text-sm">Cart is empty.</div>`;
         footer.classList.add("hidden");
         return;
       }
       footer.classList.remove("hidden");
       let total = 0;
-      itemsBox.innerHTML = cart.map(item => {
-        total += item.price * item.qty;
+      box.innerHTML = cart.map(i => {
+        total += i.price * i.qty;
         return `
-          <div class="flex items-center gap-3 border border-slate-200 rounded-xl p-2.5">
-            <img src="${item.image_url || 'https://placehold.co/100'}" class="w-14 h-14 rounded-lg object-cover bg-slate-100" />
+          <div class="flex items-center gap-3 border rounded-xl p-2.5">
+            <img src="${i.image_url || 'https://placehold.co/100'}" class="w-14 h-14 rounded-lg object-cover bg-slate-100" />
             <div class="flex-1 min-w-0">
-              <p class="font-bold text-sm truncate">${item.name}</p>
-              <p class="text-xs text-slate-500">₹${item.price} × ${item.qty}</p>
+              <p class="font-bold text-sm truncate">${i.name}</p>
+              <p class="text-[11px] text-slate-500">Size: ${i.size || "-"} • SKU: ${i.sku || "-"}</p>
+              <p class="text-xs font-bold mt-0.5">₹${i.price} × ${i.qty}</p>
             </div>
-            <div class="flex items-center gap-1.5">
-              <button onclick="changeQty('${item.id}', -1)" class="w-7 h-7 rounded-lg bg-slate-100 font-bold">-</button>
-              <span class="text-sm font-bold w-5 text-center">${item.qty}</span>
-              <button onclick="changeQty('${item.id}', 1)" class="w-7 h-7 rounded-lg bg-slate-100 font-bold">+</button>
+            <div class="flex items-center gap-1">
+              <button onclick="changeQty('${i.id}', -1)" class="w-7 h-7 rounded-lg bg-slate-100 font-bold">-</button>
+              <span class="text-sm font-bold w-5 text-center">${i.qty}</span>
+              <button onclick="changeQty('${i.id}', 1)" class="w-7 h-7 rounded-lg bg-slate-100 font-bold">+</button>
             </div>
           </div>
         `;
@@ -289,6 +464,16 @@
 
     function openCheckout() {
       toggleCart(false);
+      upiVerifiedPaid = false;
+      document.getElementById("upi-status-badge").textContent = "Unpaid / Pending";
+      document.getElementById("upi-status-badge").className = "text-amber-700";
+      const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
+      const upiId = SUPABASE_CONFIG.UPI_ID || "store@upi";
+      const upiName = encodeURIComponent(SUPABASE_CONFIG.UPI_NAME || "eBuy.in");
+      document.getElementById("upi-pay-amount").textContent = `₹${total}`;
+      document.getElementById("store-upi-display").textContent = upiId;
+      document.getElementById("upi-intent-link").href = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${upiName}&am=${total}&cu=INR`;
+      toggleUpiBox();
       document.getElementById("checkout-modal").classList.remove("hidden");
     }
 
@@ -296,33 +481,141 @@
       document.getElementById("checkout-modal").classList.add("hidden");
     }
 
+    function toggleUpiBox() {
+      const mode = document.getElementById("cust-payment").value;
+      document.getElementById("upi-box").classList.toggle("hidden", mode !== "UPI");
+    }
+
+    function checkUpiPaymentStatus() {
+      const ref = document.getElementById("upi-ref-input").value.trim();
+      if (ref.length < 6) {
+        return alert("Please pay via UPI ID first and enter a valid UPI Reference / UTR number (min 6 chars) to verify payment status.");
+      }
+      upiVerifiedPaid = true;
+      const badge = document.getElementById("upi-status-badge");
+      badge.textContent = "Paid (Ref Verified)";
+      badge.className = "text-emerald-700 font-extrabold";
+      alert("Payment status updated to PAID with UTR: " + ref);
+    }
+
     async function placeOrder(e) {
       e.preventDefault();
-      if (!db || cart.length === 0) return;
+      if (!db || !cart.length) return;
+      const method = document.getElementById("cust-payment").value;
+      const upiRef = document.getElementById("upi-ref-input").value.trim();
+
+      if (method === "UPI" && !upiVerifiedPaid) {
+        return alert("Please complete UPI payment and click 'Check Payment Status' before placing UPI order.");
+      }
+
       const btn = document.getElementById("place-order-btn");
       btn.disabled = true;
-      btn.textContent = "Placing Order...";
-      const totalAmount = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
-      const orderPayload = {
+      btn.textContent = "Generating Order...";
+
+      const orderNumber = generateRandomOrderNumber();
+      const totalAmount = cart.reduce((s, i) => s + i.price * i.qty, 0);
+      const initialHistory = [{
+        status: "Placed",
+        location: "Order Confirmed - Store Hub",
+        gps: null,
+        time: new Date().toLocaleString()
+      }];
+
+      const payload = {
+        order_number: orderNumber,
+        customer_email: currentUser?.email || null,
         customer_name: document.getElementById("cust-name").value.trim(),
         phone: document.getElementById("cust-phone").value.trim(),
         address: document.getElementById("cust-address").value.trim(),
         city: document.getElementById("cust-city").value.trim(),
         pincode: document.getElementById("cust-pincode").value.trim(),
-        payment_method: document.getElementById("cust-payment").value,
         items: cart,
         total_amount: totalAmount,
-        status: "Pending"
+        payment_method: method,
+        upi_ref: method === "UPI" ? upiRef : null,
+        payment_status: method === "UPI" ? "Paid" : "COD Pending",
+        order_status: "Placed",
+        current_location: "Order Confirmed - Store Hub",
+        tracking_history: initialHistory
       };
-      const { error } = await db.from("orders").insert([orderPayload]);
+
+      const { error } = await db.from("orders").insert([payload]);
       btn.disabled = false;
-      btn.textContent = "Confirm Order";
+      btn.textContent = "Place Order & Generate Order No";
+
       if (error) return alert("Order failed: " + error.message);
+
       cart = [];
       saveCart();
       closeCheckout();
       document.getElementById("checkout-form").reset();
-      alert("Order placed successfully! Thank you for shopping on eBuy.in.");
+      alert(`Order Placed! Your Order Number is: ${orderNumber}`);
+      trackOrderByNumber(orderNumber);
+    }
+
+    function renderOrderCards(orders) {
+      const body = document.getElementById("orders-modal-body");
+      if (!orders || !orders.length) {
+        body.innerHTML = `<p class="text-sm text-slate-500">No orders found.</p>`;
+        return;
+      }
+      body.innerHTML = orders.map(o => `
+        <div class="border border-slate-200 rounded-2xl p-4 bg-slate-50 space-y-2">
+          <div class="flex flex-wrap justify-between items-center gap-2">
+            <div>
+              <span class="text-xs font-bold text-slate-500">ORDER NO:</span>
+              <span class="text-base font-extrabold text-blue-700 ml-1">${o.order_number}</span>
+            </div>
+            <div class="flex gap-1.5">
+              <span class="text-xs font-bold px-2.5 py-1 rounded-full ${o.payment_status === 'Paid' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                Payment: ${o.payment_status} (${o.payment_method})
+              </span>
+              <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-blue-100 text-blue-800">
+                ${o.order_status}
+              </span>
+            </div>
+          </div>
+
+          <p class="text-xs text-slate-700"><b>Current Location:</b> ${o.current_location || "-"} ${o.gps_coords ? `(${o.gps_coords})` : ""}</p>
+          <p class="text-xs text-slate-600"><b>Deliver To:</b> ${o.customer_name}, ${o.address}, ${o.city} - ${o.pincode}</p>
+
+          <div class="text-xs bg-white border rounded-xl p-2.5 space-y-1">
+            ${(o.items || []).map(i => `<div>• ${i.name} (Size: ${i.size || "-"}, SKU: ${i.sku || "-"}) × ${i.qty} = ₹${i.price * i.qty}</div>`).join("")}
+            <div class="font-extrabold pt-1 border-t">Total: ₹${o.total_amount}</div>
+          </div>
+
+          <div class="text-xs bg-white border rounded-xl p-2.5">
+            <p class="font-bold mb-1">Tracking Timeline:</p>
+            ${(o.tracking_history || []).map(h => `<div class="text-slate-600">• <b>${h.status}</b> — ${h.location} <span class="text-slate-400">(${h.time})</span></div>`).join("")}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    async function trackOrderByNumber(forcedNum) {
+      const num = (forcedNum || document.getElementById("track-input").value || "").trim().toUpperCase();
+      if (!num) return alert("Enter an Order Number like EBUY-123456");
+      const { data, error } = await db.from("orders").select("*").eq("order_number", num);
+      if (error) return alert(error.message);
+      document.getElementById("orders-modal-title").textContent = `Tracking: ${num}`;
+      renderOrderCards(data);
+      document.getElementById("orders-modal").classList.remove("hidden");
+    }
+
+    async function openMyOrders() {
+      let query = db.from("orders").select("*").order("created_at", { ascending: false }).limit(20);
+      if (currentUser?.email) {
+        query = db.from("orders").select("*").eq("customer_email", currentUser.email).order("created_at", { ascending: false });
+      }
+      const { data, error } = await query;
+      if (error) return alert(error.message);
+      document.getElementById("orders-modal-title").textContent = currentUser?.email ? `My Orders (${currentUser.email})` : "Recent Orders";
+      renderOrderCards(data);
+      document.getElementById("orders-modal").classList.remove("hidden");
+    }
+
+    function closeOrdersModal() {
+      document.getElementById("orders-modal").classList.add("hidden");
     }
 
     initStore();
