@@ -1,1 +1,0 @@
-GitHub Pages frontend for eBuy.in with Supabase Email OTP. See ../SUPABASE-EMAIL-OTP-SETUP-HINDI.txt
