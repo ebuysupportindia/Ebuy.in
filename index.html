@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>eBuy.in - Online Shopping</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="./">eBuy<span>.in</span></a>
+  <form id="searchForm"><input id="search" placeholder="Search products..." aria-label="Search products"><button>Search</button></form>
+  <nav><button id="loginBtn" class="light">Login</button><button id="cartBtn" class="light">Cart <b id="cartCount">0</b></button></nav>
+</header>
+<section class="hero"><div><small>WELCOME TO EBUY</small><h1>Everything you need.<br><span>One place.</span></h1><p>Discover products at great prices.</p><a href="#products" class="cta">Shop now</a></div><div class="hero-art">🛍️</div></section>
+<main>
+  <section class="section-head"><div><small>EXPLORE</small><h2>Shop by category</h2></div></section>
+  <div id="categories" class="categories"><button data-cat="All" class="active">All</button></div>
+  <section id="products"><div class="section-head"><div><small>OUR COLLECTION</small><h2>Popular products</h2></div><span id="resultCount"></span></div><div id="productGrid" class="grid"><p>Loading products...</p></div></section>
+</main>
+<footer><b>eBuy.in</b><p>Online shopping made simple.</p><small>© <span id="year"></span> eBuy.in</small></footer>
+<div id="modal" class="modal hidden"><div class="panel"><button class="close" id="closeModal">✕</button><div id="modalBody"></div></div></div>
+<div id="toast" class="toast"></div>
+</body></html>
