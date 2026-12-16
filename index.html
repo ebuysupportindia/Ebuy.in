@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>eBuy.in — Shop Everything</title>
+  <meta name="description" content="Shop fashion, electronics, home, beauty and more at eBuy.in.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#">eBuy<span>.in</span></a>
+  <input id="search" placeholder="Search products..." aria-label="Search products">
+  <button id="loginBtn">Login with Email OTP</button><button id="cartBtn">Cart (<span id="cartCount">0</span>)</button>
+</header>
+<nav id="categories" class="categories"></nav>
+<main>
+  <section class="hero"><div><p class="eyebrow">WELCOME TO EBUY.IN</p><h1>Everything you need.<br>All in one place.</h1><p>Discover products across fashion, electronics, home and more.</p><a href="#products" class="cta">Shop now</a></div></section>
+  <div class="section-head"><h2>Shop all products</h2><span id="resultCount"></span></div>
+  <section id="products" class="products"><p>Loading products…</p></section>
+</main>
+<footer>© <span id="year"></span> eBuy.in · Contact: support@ebuysupportindia.com</footer>
+<dialog id="loginDialog"><form method="dialog" class="dialog"><button class="x">×</button><h2>Login with Email OTP</h2><label>Your name</label><input id="customerName" autocomplete="name" placeholder="Your full name"><label>Email address</label><input id="email" type="email" autocomplete="email" placeholder="you@example.com"><button type="button" id="sendOtp">Send OTP</button><label>OTP</label><input id="otp" inputmode="numeric" placeholder="Enter OTP"><button type="button" id="verifyOtp">Verify & Login</button><p id="loginMessage"></p></form></dialog>
+<dialog id="cartDialog"><form method="dialog" class="dialog"><button class="x">×</button><h2>Your cart</h2><div id="cartItems"></div><p id="cartTotal"></p><p class="hint">Checkout endpoint is available in the API. Connect a checkout form with your delivery address before accepting orders.</p><button>Close</button></form></dialog>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><script src="app.js"></script>
+</body></html>
