@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>eBuy.in — Store, Orders & Tracking</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#2563eb" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
@@ -16,13 +18,19 @@
 </head>
 <body class="text-slate-900 pb-20">
 
-  <!-- Top Header -->
+  <!-- Clean Top Header (Search & Track Bar Removed) -->
   <header class="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 py-3">
     <div class="max-w-5xl mx-auto flex items-center justify-between gap-2 flex-wrap">
       <a href="index.html" class="text-2xl font-extrabold tracking-tight">
         <span class="text-blue-600">eBuy</span><span class="text-slate-900">.in</span>
       </a>
-      <div class="flex items-center gap-1.5 sm:gap-2">
+      <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+        <button id="install-app-btn" onclick="installPwaApp()" class="hidden px-3 py-1.5 text-xs sm:text-sm font-bold bg-emerald-600 text-white rounded-xl hover:bg-emerald-700">
+          Install App
+        </button>
+        <button onclick="enableOfferNotifications()" class="px-3 py-1.5 text-xs sm:text-sm font-semibold bg-amber-100 text-amber-900 border border-amber-300 rounded-xl hover:bg-amber-200">
+          Offers 🔔
+        </button>
         <button onclick="openMyOrders()" class="px-3 py-1.5 text-xs sm:text-sm font-semibold border border-slate-300 rounded-xl hover:bg-slate-50">
           My Orders
         </button>
@@ -38,21 +46,20 @@
         </button>
       </div>
     </div>
-
-    <!-- Search + Track Order Box -->
-    <div class="max-w-5xl mx-auto mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
-      <div class="flex">
-        <input id="search-input" type="text" placeholder="Search name, UAN, SKU, article..." oninput="filterProducts()" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-l-xl focus:outline-none focus:border-blue-600" />
-        <button onclick="filterProducts()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm px-4 rounded-r-xl">Search</button>
-      </div>
-      <div class="flex">
-        <input id="track-input" type="text" placeholder="Track Order No (e.g. EBUY-849201)" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-l-xl focus:outline-none focus:border-blue-600" />
-        <button onclick="trackOrderByNumber()" class="bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm px-4 rounded-r-xl">Track</button>
-      </div>
-    </div>
   </header>
 
   <main class="max-w-5xl mx-auto px-4 pt-5">
+    <!-- Offer Strip -->
+    <div id="offer-strip" class="mb-4 bg-amber-50 border border-amber-300 text-amber-950 px-4 py-3 rounded-2xl flex items-center justify-between gap-3">
+      <div class="text-xs sm:text-sm">
+        <span class="font-extrabold bg-amber-400 text-slate-900 px-2 py-0.5 rounded-md mr-1.5">FLASH OFFER</span>
+        <span id="offer-text">Up to 50% OFF on shirts, watches & earbuds + Instant Order ID!</span>
+      </div>
+      <button onclick="triggerSampleOfferNotification()" class="shrink-0 text-xs font-bold bg-amber-600 text-white px-3 py-1.5 rounded-lg hover:bg-amber-700">
+        Notify Me
+      </button>
+    </div>
+
     <!-- User Session Banner -->
     <div id="user-bar" class="hidden mb-4 bg-blue-50 border border-blue-200 text-blue-900 px-4 py-2.5 rounded-2xl text-xs sm:text-sm flex items-center justify-between">
       <span>Logged in as: <strong id="user-email-label"></strong></span>
@@ -103,8 +110,8 @@
         </button>
       </div>
       <div id="otp-step-2" class="hidden mt-3">
-        <p class="text-xs text-green-700 bg-green-50 p-2.5 rounded-xl mb-2">OTP sent! Enter the 6-digit code from your email.</p>
-        <label class="text-xs font-semibold text-slate-600">6-Digit OTP</label>
+        <p class="text-xs text-green-700 bg-green-50 p-2.5 rounded-xl mb-2">OTP sent! Enter the code from your email.</p>
+        <label class="text-xs font-semibold text-slate-600">OTP Code</label>
         <input id="auth-otp" type="text" maxlength="8" placeholder="123456" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm tracking-widest font-bold text-center" />
         <button onclick="verifyEmailOtp()" id="verify-otp-btn" class="w-full mt-3 bg-green-600 hover:bg-green-700 text-white font-bold py-2.5 rounded-xl text-sm">
           Verify & Continue
@@ -164,7 +171,6 @@
           </div>
         </div>
 
-        <!-- Payment Method: COD or UPI -->
         <div>
           <label class="text-xs font-semibold text-slate-600">Payment Method *</label>
           <select id="cust-payment" onchange="toggleUpiBox()" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm bg-white font-semibold">
@@ -173,7 +179,6 @@
           </select>
         </div>
 
-        <!-- UPI Payment Box -->
         <div id="upi-box" class="hidden bg-blue-50 border border-blue-200 rounded-xl p-3 space-y-2">
           <div class="text-xs text-blue-950">
             <p class="font-bold">Pay Amount: <span id="upi-pay-amount">₹0</span></p>
@@ -187,7 +192,7 @@
             <input id="upi-ref-input" type="text" placeholder="e.g. 601234567890" class="w-full mt-1 px-3 py-1.5 bg-white border rounded-lg text-xs" />
           </div>
           <div class="flex items-center justify-between pt-1">
-            <span class="text-xs font-bold">Payment Status: <span id="upi-status-badge" class="text-amber-700">Unpaid / Pending</span></span>
+            <span class="text-xs font-bold">Status: <span id="upi-status-badge" class="text-amber-700">Unpaid / Pending</span></span>
             <button type="button" onclick="checkUpiPaymentStatus()" class="text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg">
               Check Payment Status
             </button>
@@ -205,9 +210,13 @@
   <div id="orders-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
     <div onclick="closeOrdersModal()" class="absolute inset-0 bg-black/50"></div>
     <div class="relative bg-white w-full max-w-2xl rounded-2xl p-6 shadow-xl z-10 max-h-[88vh] overflow-y-auto">
-      <div class="flex justify-between items-center mb-4">
-        <h3 id="orders-modal-title" class="text-xl font-extrabold">Orders & Live Tracking</h3>
+      <div class="flex justify-between items-center mb-3">
+        <h3 id="orders-modal-title" class="text-xl font-extrabold">My Orders & Tracking</h3>
         <button onclick="closeOrdersModal()" class="text-xl font-bold text-slate-400">&times;</button>
+      </div>
+      <div class="flex gap-2 mb-4">
+        <input id="modal-track-input" type="text" placeholder="Search Order No (e.g. EBUY-849201)" class="w-full px-3 py-2 border rounded-xl text-xs" />
+        <button onclick="trackOrderFromModal()" class="bg-slate-900 text-white text-xs font-bold px-4 rounded-xl">Track</button>
       </div>
       <div id="orders-modal-body" class="space-y-4"></div>
     </div>
@@ -220,6 +229,67 @@
     let selectedCategory = "All";
     let cart = JSON.parse(localStorage.getItem("ebuy_cart") || "[]");
     let upiVerifiedPaid = false;
+    let deferredInstallPrompt = null;
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      document.getElementById("install-app-btn")?.classList.remove("hidden");
+    });
+
+    window.addEventListener("appinstalled", () => {
+      deferredInstallPrompt = null;
+      document.getElementById("install-app-btn")?.classList.add("hidden");
+      alert("eBuy.in App installed successfully!");
+    });
+
+    async function installPwaApp() {
+      if (!deferredInstallPrompt) {
+        return alert("Android Chrome menu (⋮) -> 'Install app' ya iPhone Safari Share -> 'Add to Home Screen' use karein.");
+      }
+      deferredInstallPrompt.prompt();
+      const { outcome } = await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      if (outcome === "accepted") document.getElementById("install-app-btn")?.classList.add("hidden");
+    }
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch((err) => console.error("SW error:", err));
+      });
+    }
+
+    async function enableOfferNotifications() {
+      if (!("Notification" in window)) return alert("Notifications not supported.");
+      const permission = await Notification.requestPermission();
+      if (permission === "granted") {
+        showOfferPush("eBuy.in Special Offer!", "Flat discount chal raha hai — abhi check karein!");
+      } else {
+        alert("Notification permission blocked hai.");
+      }
+    }
+
+    async function showOfferPush(title, body) {
+      if (!("Notification" in window) || Notification.permission !== "granted") return;
+      const reg = await navigator.serviceWorker.getRegistration();
+      const options = {
+        body,
+        icon: "https://placehold.co/192x192/2563eb/ffffff?text=eBuy",
+        badge: "https://placehold.co/96x96/2563eb/ffffff?text=eBuy"
+      };
+      if (reg && reg.showNotification) reg.showNotification(title, options);
+      else new Notification(title, options);
+    }
+
+    async function triggerSampleOfferNotification() {
+      if (Notification.permission !== "granted") return enableOfferNotifications();
+      const topDeal = allProducts && allProducts.length ? allProducts[0] : null;
+      if (topDeal) {
+        showOfferPush(`Offer: ${topDeal.name} @ ₹${topDeal.price}`, `${topDeal.discount_percent || 20}% OFF — Limited stock!`);
+      } else {
+        showOfferPush("eBuy.in Flash Deal", "Naye offers live hain!");
+      }
+    }
 
     function showStatus(title, desc) {
       const box = document.getElementById("status-box");
@@ -233,8 +303,7 @@
     }
 
     function generateRandomOrderNumber() {
-      const rand = Math.floor(100000 + Math.random() * 900000);
-      return `EBUY-${rand}`;
+      return `EBUY-${Math.floor(100000 + Math.random() * 900000)}`;
     }
 
     async function initStore() {
@@ -244,11 +313,9 @@
         return;
       }
       db = window.supabase.createClient(SUPABASE_CONFIG.URL, SUPABASE_CONFIG.ANON_KEY);
-
       const { data: { session } } = await db.auth.getSession();
       setSessionUser(session?.user || null);
       db.auth.onAuthStateChange((_event, sess) => setSessionUser(sess?.user || null));
-
       loadProducts();
     }
 
@@ -283,10 +350,7 @@
       const btn = document.getElementById("send-otp-btn");
       btn.disabled = true;
       btn.textContent = "Sending OTP...";
-      const { error } = await db.auth.signInWithOtp({
-        email,
-        options: { shouldCreateUser: true }
-      });
+      const { error } = await db.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
       btn.disabled = false;
       btn.textContent = "Send OTP Code";
       if (error) return alert("OTP Error: " + error.message);
@@ -343,16 +407,7 @@
     }
 
     function filterProducts() {
-      const q = document.getElementById("search-input").value.toLowerCase().trim();
-      const filtered = allProducts.filter(p => {
-        const matchCat = selectedCategory === "All" || p.category === selectedCategory;
-        const matchQ = !q ||
-          (p.name || "").toLowerCase().includes(q) ||
-          (p.uan_code || "").toLowerCase().includes(q) ||
-          (p.sku || "").toLowerCase().includes(q) ||
-          (p.article || "").toLowerCase().includes(q);
-        return matchCat && matchQ;
-      });
+      const filtered = allProducts.filter(p => selectedCategory === "All" || p.category === selectedCategory);
       renderProducts(filtered);
     }
 
@@ -489,7 +544,7 @@
     function checkUpiPaymentStatus() {
       const ref = document.getElementById("upi-ref-input").value.trim();
       if (ref.length < 6) {
-        return alert("Please pay via UPI ID first and enter a valid UPI Reference / UTR number (min 6 chars) to verify payment status.");
+        return alert("Please pay via UPI ID first and enter a valid UPI Reference / UTR number (min 6 chars).");
       }
       upiVerifiedPaid = true;
       const badge = document.getElementById("upi-status-badge");
@@ -550,7 +605,7 @@
       closeCheckout();
       document.getElementById("checkout-form").reset();
       alert(`Order Placed! Your Order Number is: ${orderNumber}`);
-      trackOrderByNumber(orderNumber);
+      openMyOrders(orderNumber);
     }
 
     function renderOrderCards(orders) {
@@ -592,24 +647,25 @@
       `).join("");
     }
 
-    async function trackOrderByNumber(forcedNum) {
-      const num = (forcedNum || document.getElementById("track-input").value || "").trim().toUpperCase();
-      if (!num) return alert("Enter an Order Number like EBUY-123456");
+    async function trackOrderFromModal() {
+      const num = document.getElementById("modal-track-input").value.trim().toUpperCase();
+      if (!num) return openMyOrders();
       const { data, error } = await db.from("orders").select("*").eq("order_number", num);
       if (error) return alert(error.message);
       document.getElementById("orders-modal-title").textContent = `Tracking: ${num}`;
       renderOrderCards(data);
-      document.getElementById("orders-modal").classList.remove("hidden");
     }
 
-    async function openMyOrders() {
+    async function openMyOrders(highlightNum) {
       let query = db.from("orders").select("*").order("created_at", { ascending: false }).limit(20);
       if (currentUser?.email) {
         query = db.from("orders").select("*").eq("customer_email", currentUser.email).order("created_at", { ascending: false });
       }
       const { data, error } = await query;
       if (error) return alert(error.message);
-      document.getElementById("orders-modal-title").textContent = currentUser?.email ? `My Orders (${currentUser.email})` : "Recent Orders";
+      document.getElementById("orders-modal-title").textContent = highlightNum
+        ? `Order Confirmed: ${highlightNum}`
+        : (currentUser?.email ? `My Orders (${currentUser.email})` : "Recent Orders");
       renderOrderCards(data);
       document.getElementById("orders-modal").classList.remove("hidden");
     }
