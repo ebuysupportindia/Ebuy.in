@@ -1,10 +1,7 @@
-// Supabase Project Settings -> API: copy Project URL and Publishable key (or legacy anon key).
-// These are public browser values. NEVER put the service_role/secret key here.
-
-window.EBUY_SUPABASE_URL = "https://hedhbrgajkbdbqwazzuc.supabase.co";
-
-window.EBUY_SUPABASE_ANON_KEY = "sb_publishable_16anTkJH__E7qoSqbBlCAQ_t_Jcm1C_";
-
-window.EBUY_API_BASE = "https://YOUR-BACKEND-URL/api";
-
-
+// config.js
+const SUPABASE_CONFIG = {
+  URL: "https://YOUR_PROJECT_ID.supabase.co",
+  ANON_KEY: "YOUR_SUPABASE_ANON_OR_PUBLISHABLE_KEY",
+  STORE_NAME: "eBuy.in",
+  ADMIN_PIN: "1234" // Admin panel login PIN (ise zaroor change karein)
+};
