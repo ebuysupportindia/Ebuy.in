@@ -16,16 +16,13 @@
 </head>
 <body class="text-slate-900 pb-16">
 
-  <!-- Top Navbar -->
   <header class="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 py-3">
     <div class="max-w-5xl mx-auto flex items-center justify-between gap-3">
       <a href="index.html" class="text-2xl font-extrabold tracking-tight">
         <span class="text-blue-600">eBuy</span><span class="text-slate-900">.in</span>
       </a>
       <div class="flex items-center gap-2">
-        <a href="admin.html" class="px-3.5 py-1.5 text-sm font-semibold border border-slate-300 rounded-xl hover:bg-slate-50">
-          Admin
-        </a>
+        <a href="admin.html" class="px-3.5 py-1.5 text-sm font-semibold border border-slate-300 rounded-xl hover:bg-slate-50">Admin</a>
         <button onclick="toggleCart(true)" class="px-3.5 py-1.5 text-sm font-semibold border border-slate-300 rounded-xl hover:bg-slate-50 flex items-center gap-1.5">
           <span>Cart</span>
           <span id="cart-count" class="bg-blue-600 text-white text-xs font-bold px-1.5 py-0.5 rounded-full">0</span>
@@ -33,53 +30,32 @@
       </div>
     </div>
 
-    <!-- Search Bar -->
     <div class="max-w-5xl mx-auto mt-3 flex">
-      <input
-        id="search-input"
-        type="text"
-        placeholder="Search products..."
-        oninput="filterProducts()"
-        class="w-full px-4 py-2.5 text-sm border border-slate-300 rounded-l-xl focus:outline-none focus:border-blue-600"
-      />
-      <button onclick="filterProducts()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm px-5 rounded-r-xl">
-        Search
-      </button>
+      <input id="search-input" type="text" placeholder="Search products..." oninput="filterProducts()" class="w-full px-4 py-2.5 text-sm border border-slate-300 rounded-l-xl focus:outline-none focus:border-blue-600" />
+      <button onclick="filterProducts()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm px-5 rounded-r-xl">Search</button>
     </div>
   </header>
 
   <main class="max-w-5xl mx-auto px-4 pt-5">
-    <!-- Hero Banner -->
     <section class="bg-gradient-to-br from-blue-600 to-blue-700 text-white rounded-3xl p-7 shadow-sm">
       <p class="text-xs font-bold tracking-widest uppercase text-blue-200">WELCOME TO EBUY</p>
-      <h1 class="text-3xl sm:text-4xl font-extrabold mt-2 leading-tight">
-        Everything you need.<br />One place.
-      </h1>
-      <p class="text-blue-100 text-sm sm:text-base mt-3">
-        Discover products at great prices with fast doorstep delivery.
-      </p>
-      <a href="#products-section" class="inline-block mt-5 bg-white text-blue-600 font-bold text-sm px-6 py-3 rounded-xl shadow hover:bg-blue-50 transition">
-        Shop now
-      </a>
+      <h1 class="text-3xl sm:text-4xl font-extrabold mt-2 leading-tight">Everything you need.<br />One place.</h1>
+      <p class="text-blue-100 text-sm sm:text-base mt-3">Discover products at great prices with fast doorstep delivery.</p>
+      <a href="#products-section" class="inline-block mt-5 bg-white text-blue-600 font-bold text-sm px-6 py-3 rounded-xl shadow hover:bg-blue-50 transition">Shop now</a>
     </section>
 
-    <!-- Categories -->
     <section class="mt-8">
       <p class="text-xs font-bold tracking-widest uppercase text-slate-400">EXPLORE</p>
       <h2 class="text-2xl font-extrabold mt-0.5">Shop by category</h2>
       <div id="category-list" class="flex gap-2 overflow-x-auto no-scrollbar mt-4 pb-1">
-        <button onclick="selectCategory('All')" class="cat-btn active px-5 py-2 rounded-full text-sm font-semibold bg-blue-600 text-white">
-          All
-        </button>
+        <button onclick="selectCategory('All')" class="px-5 py-2 rounded-full text-sm font-semibold bg-blue-600 text-white">All</button>
       </div>
     </section>
 
-    <!-- Products Grid -->
     <section id="products-section" class="mt-8">
       <p class="text-xs font-bold tracking-widest uppercase text-slate-400">OUR COLLECTION</p>
       <h2 class="text-2xl font-extrabold mt-0.5">Popular products</h2>
 
-      <!-- Status / Setup Box -->
       <div id="status-box" class="hidden mt-4 bg-white border border-slate-200 rounded-2xl p-5">
         <p id="status-title" class="font-bold text-slate-900">Loading products...</p>
         <p id="status-desc" class="text-sm text-slate-500 mt-1">Connecting to store database...</p>
@@ -97,17 +73,13 @@
         <h3 class="text-lg font-extrabold">Your Cart</h3>
         <button onclick="toggleCart(false)" class="text-slate-500 hover:text-slate-900 font-bold text-xl px-2">&times;</button>
       </div>
-
       <div id="cart-items" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
-
       <div id="cart-footer" class="p-4 border-t bg-slate-50 hidden">
         <div class="flex justify-between font-bold text-base mb-3">
           <span>Total Amount</span>
           <span id="cart-total">₹0</span>
         </div>
-        <button onclick="openCheckout()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl">
-          Proceed to Checkout
-        </button>
+        <button onclick="openCheckout()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl">Proceed to Checkout</button>
       </div>
     </div>
   </div>
@@ -150,9 +122,7 @@
             <option value="UPI">UPI on Delivery</option>
           </select>
         </div>
-        <button id="place-order-btn" type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl mt-2">
-          Confirm Order
-        </button>
+        <button id="place-order-btn" type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl mt-2">Confirm Order</button>
       </form>
     </div>
   </div>
@@ -176,33 +146,20 @@
 
     async function initStore() {
       updateCartUI();
-
       if (typeof SUPABASE_CONFIG === "undefined" || !SUPABASE_CONFIG.URL || SUPABASE_CONFIG.URL.includes("YOUR_PROJECT_ID")) {
-        showStatus(
-          "Supabase setup pending.",
-          "Open config.js and add your Project URL and Publishable/anon key, then refresh."
-        );
+        showStatus("Supabase setup pending.", "Open config.js and add your Project URL and Publishable/anon key, then refresh.");
         return;
       }
-
       try {
         db = window.supabase.createClient(SUPABASE_CONFIG.URL, SUPABASE_CONFIG.ANON_KEY);
         showStatus("Loading products...", "Fetching latest catalog from store...");
-
-        const { data, error } = await db
-          .from("products")
-          .select("*")
-          .eq("in_stock", true)
-          .order("created_at", { ascending: false });
-
+        const { data, error } = await db.from("products").select("*").eq("in_stock", true).order("created_at", { ascending: false });
         if (error) throw error;
-
         allProducts = data || [];
         if (allProducts.length === 0) {
           showStatus("No products found.", "Open Admin panel to add your first product!");
           return;
         }
-
         hideStatus();
         renderCategories();
         renderProducts(allProducts);
@@ -214,16 +171,11 @@
 
     function renderCategories() {
       const cats = ["All", ...new Set(allProducts.map(p => p.category).filter(Boolean))];
-      const container = document.getElementById("category-list");
-      container.innerHTML = cats.map(cat => `
+      document.getElementById("category-list").innerHTML = cats.map(cat => `
         <button onclick="selectCategory('${cat.replace(/'/g, "\\'")}')"
           class="px-5 py-2 rounded-full text-sm font-semibold whitespace-nowrap transition ${
-            selectedCategory === cat
-              ? "bg-blue-600 text-white"
-              : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50"
-          }">
-          ${cat}
-        </button>
+            selectedCategory === cat ? "bg-blue-600 text-white" : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50"
+          }">${cat}</button>
       `).join("");
     }
 
@@ -249,7 +201,6 @@
         grid.innerHTML = `<p class="col-span-full text-sm text-slate-500 py-6">No matching products found.</p>`;
         return;
       }
-
       grid.innerHTML = list.map(p => {
         const img = p.image_url || "https://placehold.co/400x400/e2e8f0/475569?text=Product";
         const discount = p.mrp && p.mrp > p.price ? Math.round(((p.mrp - p.price) / p.mrp) * 100) : 0;
@@ -271,9 +222,7 @@
                 <span class="text-base font-extrabold text-slate-900">₹${p.price}</span>
                 ${p.mrp && p.mrp > p.price ? `<span class="text-xs text-slate-400 line-through">₹${p.mrp}</span>` : ""}
               </div>
-              <button onclick="addToCart('${p.id}')" class="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold py-2.5 rounded-xl transition">
-                Add to Cart
-              </button>
+              <button onclick="addToCart('${p.id}')" class="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold py-2.5 rounded-xl transition">Add to Cart</button>
             </div>
           </div>
         `;
@@ -283,13 +232,9 @@
     function addToCart(productId) {
       const product = allProducts.find(p => p.id === productId);
       if (!product) return;
-
       const existing = cart.find(item => item.id === productId);
-      if (existing) {
-        existing.qty += 1;
-      } else {
-        cart.push({ id: product.id, name: product.name, price: Number(product.price), image_url: product.image_url, qty: 1 });
-      }
+      if (existing) existing.qty += 1;
+      else cart.push({ id: product.id, name: product.name, price: Number(product.price), image_url: product.image_url, qty: 1 });
       saveCart();
       toggleCart(true);
     }
@@ -298,9 +243,7 @@
       const item = cart.find(i => i.id === productId);
       if (!item) return;
       item.qty += delta;
-      if (item.qty <= 0) {
-        cart = cart.filter(i => i.id !== productId);
-      }
+      if (item.qty <= 0) cart = cart.filter(i => i.id !== productId);
       saveCart();
     }
 
@@ -310,21 +253,16 @@
     }
 
     function updateCartUI() {
-      const count = cart.reduce((sum, i) => sum + i.qty, 0);
-      document.getElementById("cart-count").textContent = count;
-
+      document.getElementById("cart-count").textContent = cart.reduce((sum, i) => sum + i.qty, 0);
       const itemsBox = document.getElementById("cart-items");
       const footer = document.getElementById("cart-footer");
-
       if (cart.length === 0) {
         itemsBox.innerHTML = `<div class="text-center text-slate-400 py-16 text-sm">Your cart is empty.</div>`;
         footer.classList.add("hidden");
         return;
       }
-
       footer.classList.remove("hidden");
       let total = 0;
-
       itemsBox.innerHTML = cart.map(item => {
         total += item.price * item.qty;
         return `
@@ -342,7 +280,6 @@
           </div>
         `;
       }).join("");
-
       document.getElementById("cart-total").textContent = `₹${total}`;
     }
 
@@ -362,11 +299,9 @@
     async function placeOrder(e) {
       e.preventDefault();
       if (!db || cart.length === 0) return;
-
       const btn = document.getElementById("place-order-btn");
       btn.disabled = true;
       btn.textContent = "Placing Order...";
-
       const totalAmount = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
       const orderPayload = {
         customer_name: document.getElementById("cust-name").value.trim(),
@@ -379,17 +314,10 @@
         total_amount: totalAmount,
         status: "Pending"
       };
-
       const { error } = await db.from("orders").insert([orderPayload]);
-
       btn.disabled = false;
       btn.textContent = "Confirm Order";
-
-      if (error) {
-        alert("Order failed: " + error.message);
-        return;
-      }
-
+      if (error) return alert("Order failed: " + error.message);
       cart = [];
       saveCart();
       closeCheckout();
