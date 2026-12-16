@@ -1,26 +1,403 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>eBuy.in - Online Shopping</title>
-<link rel="stylesheet" href="style.css">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js"></script>
-<script defer src="app.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>eBuy.in — Everything you need. One place.</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
 </head>
-<body>
-<header class="top">
-  <a class="brand" href="./">eBuy<span>.in</span></a>
-  <form id="searchForm"><input id="search" placeholder="Search products..." aria-label="Search products"><button>Search</button></form>
-  <nav><button id="loginBtn" class="light">Login</button><button id="cartBtn" class="light">Cart <b id="cartCount">0</b></button></nav>
-</header>
-<section class="hero"><div><small>WELCOME TO EBUY</small><h1>Everything you need.<br><span>One place.</span></h1><p>Discover products at great prices.</p><a href="#products" class="cta">Shop now</a></div><div class="hero-art">🛍️</div></section>
-<main>
-  <section class="section-head"><div><small>EXPLORE</small><h2>Shop by category</h2></div></section>
-  <div id="categories" class="categories"><button data-cat="All" class="active">All</button></div>
-  <section id="products"><div class="section-head"><div><small>OUR COLLECTION</small><h2>Popular products</h2></div><span id="resultCount"></span></div><div id="productGrid" class="grid"><p>Loading products...</p></div></section>
-</main>
-<footer><b>eBuy.in</b><p>Online shopping made simple.</p><small>© <span id="year"></span> eBuy.in</small></footer>
-<div id="modal" class="modal hidden"><div class="panel"><button class="close" id="closeModal">✕</button><div id="modalBody"></div></div></div>
-<div id="toast" class="toast"></div>
-</body></html>
+<body class="text-slate-900 pb-16">
+
+  <!-- Top Navbar -->
+  <header class="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 py-3">
+    <div class="max-w-5xl mx-auto flex items-center justify-between gap-3">
+      <a href="index.html" class="text-2xl font-extrabold tracking-tight">
+        <span class="text-blue-600">eBuy</span><span class="text-slate-900">.in</span>
+      </a>
+      <div class="flex items-center gap-2">
+        <a href="admin.html" class="px-3.5 py-1.5 text-sm font-semibold border border-slate-300 rounded-xl hover:bg-slate-50">
+          Admin
+        </a>
+        <button onclick="toggleCart(true)" class="px-3.5 py-1.5 text-sm font-semibold border border-slate-300 rounded-xl hover:bg-slate-50 flex items-center gap-1.5">
+          <span>Cart</span>
+          <span id="cart-count" class="bg-blue-600 text-white text-xs font-bold px-1.5 py-0.5 rounded-full">0</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Search Bar -->
+    <div class="max-w-5xl mx-auto mt-3 flex">
+      <input
+        id="search-input"
+        type="text"
+        placeholder="Search products..."
+        oninput="filterProducts()"
+        class="w-full px-4 py-2.5 text-sm border border-slate-300 rounded-l-xl focus:outline-none focus:border-blue-600"
+      />
+      <button onclick="filterProducts()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm px-5 rounded-r-xl">
+        Search
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 pt-5">
+    <!-- Hero Banner -->
+    <section class="bg-gradient-to-br from-blue-600 to-blue-700 text-white rounded-3xl p-7 shadow-sm">
+      <p class="text-xs font-bold tracking-widest uppercase text-blue-200">WELCOME TO EBUY</p>
+      <h1 class="text-3xl sm:text-4xl font-extrabold mt-2 leading-tight">
+        Everything you need.<br />One place.
+      </h1>
+      <p class="text-blue-100 text-sm sm:text-base mt-3">
+        Discover products at great prices with fast doorstep delivery.
+      </p>
+      <a href="#products-section" class="inline-block mt-5 bg-white text-blue-600 font-bold text-sm px-6 py-3 rounded-xl shadow hover:bg-blue-50 transition">
+        Shop now
+      </a>
+    </section>
+
+    <!-- Categories -->
+    <section class="mt-8">
+      <p class="text-xs font-bold tracking-widest uppercase text-slate-400">EXPLORE</p>
+      <h2 class="text-2xl font-extrabold mt-0.5">Shop by category</h2>
+      <div id="category-list" class="flex gap-2 overflow-x-auto no-scrollbar mt-4 pb-1">
+        <button onclick="selectCategory('All')" class="cat-btn active px-5 py-2 rounded-full text-sm font-semibold bg-blue-600 text-white">
+          All
+        </button>
+      </div>
+    </section>
+
+    <!-- Products Grid -->
+    <section id="products-section" class="mt-8">
+      <p class="text-xs font-bold tracking-widest uppercase text-slate-400">OUR COLLECTION</p>
+      <h2 class="text-2xl font-extrabold mt-0.5">Popular products</h2>
+
+      <!-- Status / Setup Box -->
+      <div id="status-box" class="hidden mt-4 bg-white border border-slate-200 rounded-2xl p-5">
+        <p id="status-title" class="font-bold text-slate-900">Loading products...</p>
+        <p id="status-desc" class="text-sm text-slate-500 mt-1">Connecting to store database...</p>
+      </div>
+
+      <div id="products-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 mt-4"></div>
+    </section>
+  </main>
+
+  <!-- Cart Drawer -->
+  <div id="cart-modal" class="fixed inset-0 z-50 hidden">
+    <div onclick="toggleCart(false)" class="absolute inset-0 bg-black/40"></div>
+    <div class="absolute right-0 top-0 h-full w-full max-w-md bg-white shadow-2xl flex flex-col">
+      <div class="p-4 border-b flex items-center justify-between">
+        <h3 class="text-lg font-extrabold">Your Cart</h3>
+        <button onclick="toggleCart(false)" class="text-slate-500 hover:text-slate-900 font-bold text-xl px-2">&times;</button>
+      </div>
+
+      <div id="cart-items" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
+
+      <div id="cart-footer" class="p-4 border-t bg-slate-50 hidden">
+        <div class="flex justify-between font-bold text-base mb-3">
+          <span>Total Amount</span>
+          <span id="cart-total">₹0</span>
+        </div>
+        <button onclick="openCheckout()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl">
+          Proceed to Checkout
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Checkout Modal -->
+  <div id="checkout-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+    <div onclick="closeCheckout()" class="absolute inset-0 bg-black/50"></div>
+    <div class="relative bg-white w-full max-w-md rounded-2xl p-6 shadow-xl z-10 max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center mb-4">
+        <h3 class="text-xl font-extrabold">Delivery Details</h3>
+        <button onclick="closeCheckout()" class="text-slate-500 text-xl font-bold">&times;</button>
+      </div>
+      <form id="checkout-form" onsubmit="placeOrder(event)" class="space-y-3">
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Full Name</label>
+          <input required id="cust-name" type="text" placeholder="Enter your name" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm" />
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Mobile Number</label>
+          <input required id="cust-phone" type="tel" pattern="[0-9]{10}" placeholder="10-digit mobile number" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm" />
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Full Address</label>
+          <textarea required id="cust-address" rows="2" placeholder="House no, Street, Landmark" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"></textarea>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-xs font-semibold text-slate-600">City</label>
+            <input required id="cust-city" type="text" placeholder="City" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-600">Pincode</label>
+            <input required id="cust-pincode" type="text" pattern="[0-9]{6}" placeholder="6-digit PIN" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Payment Mode</label>
+          <select id="cust-payment" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm bg-white">
+            <option value="COD">Cash on Delivery (COD)</option>
+            <option value="UPI">UPI on Delivery</option>
+          </select>
+        </div>
+        <button id="place-order-btn" type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl mt-2">
+          Confirm Order
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    let db = null;
+    let allProducts = [];
+    let selectedCategory = "All";
+    let cart = JSON.parse(localStorage.getItem("ebuy_cart") || "[]");
+
+    function showStatus(title, desc) {
+      const box = document.getElementById("status-box");
+      box.classList.remove("hidden");
+      document.getElementById("status-title").textContent = title;
+      document.getElementById("status-desc").textContent = desc;
+    }
+
+    function hideStatus() {
+      document.getElementById("status-box").classList.add("hidden");
+    }
+
+    async function initStore() {
+      updateCartUI();
+
+      if (typeof SUPABASE_CONFIG === "undefined" || !SUPABASE_CONFIG.URL || SUPABASE_CONFIG.URL.includes("YOUR_PROJECT_ID")) {
+        showStatus(
+          "Supabase setup pending.",
+          "Open config.js and add your Project URL and Publishable/anon key, then refresh."
+        );
+        return;
+      }
+
+      try {
+        db = window.supabase.createClient(SUPABASE_CONFIG.URL, SUPABASE_CONFIG.ANON_KEY);
+        showStatus("Loading products...", "Fetching latest catalog from store...");
+
+        const { data, error } = await db
+          .from("products")
+          .select("*")
+          .eq("in_stock", true)
+          .order("created_at", { ascending: false });
+
+        if (error) throw error;
+
+        allProducts = data || [];
+        if (allProducts.length === 0) {
+          showStatus("No products found.", "Open Admin panel to add your first product!");
+          return;
+        }
+
+        hideStatus();
+        renderCategories();
+        renderProducts(allProducts);
+      } catch (err) {
+        console.error(err);
+        showStatus("Connection error", err.message || "Check your Supabase URL, Key, and RLS policies.");
+      }
+    }
+
+    function renderCategories() {
+      const cats = ["All", ...new Set(allProducts.map(p => p.category).filter(Boolean))];
+      const container = document.getElementById("category-list");
+      container.innerHTML = cats.map(cat => `
+        <button onclick="selectCategory('${cat.replace(/'/g, "\\'")}')"
+          class="px-5 py-2 rounded-full text-sm font-semibold whitespace-nowrap transition ${
+            selectedCategory === cat
+              ? "bg-blue-600 text-white"
+              : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50"
+          }">
+          ${cat}
+        </button>
+      `).join("");
+    }
+
+    function selectCategory(cat) {
+      selectedCategory = cat;
+      renderCategories();
+      filterProducts();
+    }
+
+    function filterProducts() {
+      const q = document.getElementById("search-input").value.toLowerCase().trim();
+      const filtered = allProducts.filter(p => {
+        const matchCat = selectedCategory === "All" || p.category === selectedCategory;
+        const matchQuery = !q || p.name.toLowerCase().includes(q) || (p.description && p.description.toLowerCase().includes(q));
+        return matchCat && matchQuery;
+      });
+      renderProducts(filtered);
+    }
+
+    function renderProducts(list) {
+      const grid = document.getElementById("products-grid");
+      if (list.length === 0) {
+        grid.innerHTML = `<p class="col-span-full text-sm text-slate-500 py-6">No matching products found.</p>`;
+        return;
+      }
+
+      grid.innerHTML = list.map(p => {
+        const img = p.image_url || "https://placehold.co/400x400/e2e8f0/475569?text=Product";
+        const discount = p.mrp && p.mrp > p.price ? Math.round(((p.mrp - p.price) / p.mrp) * 100) : 0;
+        return `
+          <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col justify-between shadow-xs hover:shadow-md transition">
+            <div>
+              <div class="relative aspect-square bg-slate-100">
+                <img src="${img}" alt="${p.name}" class="w-full h-full object-cover" loading="lazy" />
+                ${discount > 0 ? `<span class="absolute top-2 left-2 bg-green-600 text-white text-[11px] font-bold px-2 py-0.5 rounded-full">${discount}% OFF</span>` : ""}
+              </div>
+              <div class="p-3">
+                <span class="text-[11px] font-semibold text-blue-600 uppercase">${p.category || "General"}</span>
+                <h3 class="font-bold text-sm text-slate-900 line-clamp-2 mt-0.5">${p.name}</h3>
+                <p class="text-xs text-slate-500 line-clamp-1 mt-1">${p.description || ""}</p>
+              </div>
+            </div>
+            <div class="px-3 pb-3 pt-1">
+              <div class="flex items-baseline gap-1.5 mb-2.5">
+                <span class="text-base font-extrabold text-slate-900">₹${p.price}</span>
+                ${p.mrp && p.mrp > p.price ? `<span class="text-xs text-slate-400 line-through">₹${p.mrp}</span>` : ""}
+              </div>
+              <button onclick="addToCart('${p.id}')" class="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold py-2.5 rounded-xl transition">
+                Add to Cart
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function addToCart(productId) {
+      const product = allProducts.find(p => p.id === productId);
+      if (!product) return;
+
+      const existing = cart.find(item => item.id === productId);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        cart.push({ id: product.id, name: product.name, price: Number(product.price), image_url: product.image_url, qty: 1 });
+      }
+      saveCart();
+      toggleCart(true);
+    }
+
+    function changeQty(productId, delta) {
+      const item = cart.find(i => i.id === productId);
+      if (!item) return;
+      item.qty += delta;
+      if (item.qty <= 0) {
+        cart = cart.filter(i => i.id !== productId);
+      }
+      saveCart();
+    }
+
+    function saveCart() {
+      localStorage.setItem("ebuy_cart", JSON.stringify(cart));
+      updateCartUI();
+    }
+
+    function updateCartUI() {
+      const count = cart.reduce((sum, i) => sum + i.qty, 0);
+      document.getElementById("cart-count").textContent = count;
+
+      const itemsBox = document.getElementById("cart-items");
+      const footer = document.getElementById("cart-footer");
+
+      if (cart.length === 0) {
+        itemsBox.innerHTML = `<div class="text-center text-slate-400 py-16 text-sm">Your cart is empty.</div>`;
+        footer.classList.add("hidden");
+        return;
+      }
+
+      footer.classList.remove("hidden");
+      let total = 0;
+
+      itemsBox.innerHTML = cart.map(item => {
+        total += item.price * item.qty;
+        return `
+          <div class="flex items-center gap-3 border border-slate-200 rounded-xl p-2.5">
+            <img src="${item.image_url || 'https://placehold.co/100'}" class="w-14 h-14 rounded-lg object-cover bg-slate-100" />
+            <div class="flex-1 min-w-0">
+              <p class="font-bold text-sm truncate">${item.name}</p>
+              <p class="text-xs text-slate-500">₹${item.price} × ${item.qty}</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="changeQty('${item.id}', -1)" class="w-7 h-7 rounded-lg bg-slate-100 font-bold">-</button>
+              <span class="text-sm font-bold w-5 text-center">${item.qty}</span>
+              <button onclick="changeQty('${item.id}', 1)" class="w-7 h-7 rounded-lg bg-slate-100 font-bold">+</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      document.getElementById("cart-total").textContent = `₹${total}`;
+    }
+
+    function toggleCart(open) {
+      document.getElementById("cart-modal").classList.toggle("hidden", !open);
+    }
+
+    function openCheckout() {
+      toggleCart(false);
+      document.getElementById("checkout-modal").classList.remove("hidden");
+    }
+
+    function closeCheckout() {
+      document.getElementById("checkout-modal").classList.add("hidden");
+    }
+
+    async function placeOrder(e) {
+      e.preventDefault();
+      if (!db || cart.length === 0) return;
+
+      const btn = document.getElementById("place-order-btn");
+      btn.disabled = true;
+      btn.textContent = "Placing Order...";
+
+      const totalAmount = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+      const orderPayload = {
+        customer_name: document.getElementById("cust-name").value.trim(),
+        phone: document.getElementById("cust-phone").value.trim(),
+        address: document.getElementById("cust-address").value.trim(),
+        city: document.getElementById("cust-city").value.trim(),
+        pincode: document.getElementById("cust-pincode").value.trim(),
+        payment_method: document.getElementById("cust-payment").value,
+        items: cart,
+        total_amount: totalAmount,
+        status: "Pending"
+      };
+
+      const { error } = await db.from("orders").insert([orderPayload]);
+
+      btn.disabled = false;
+      btn.textContent = "Confirm Order";
+
+      if (error) {
+        alert("Order failed: " + error.message);
+        return;
+      }
+
+      cart = [];
+      saveCart();
+      closeCheckout();
+      document.getElementById("checkout-form").reset();
+      alert("Order placed successfully! Thank you for shopping on eBuy.in.");
+    }
+
+    initStore();
+  </script>
+</body>
+</html>
