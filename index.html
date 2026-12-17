@@ -72,7 +72,7 @@
     <section class="bg-gradient-to-br from-blue-600 to-blue-700 text-white rounded-3xl p-6 sm:p-7 shadow-sm">
       <p class="text-xs font-bold tracking-widest uppercase text-blue-200">WELCOME TO EBUY.IN</p>
       <h1 class="text-2xl sm:text-4xl font-extrabold mt-2 leading-tight">Everything you need.<br />One place.</h1>
-      <p class="text-blue-100 text-sm mt-2">Email OTP login, direct UPI & COD, instant eBuy.in invoice.</p>
+      <p class="text-blue-100 text-sm mt-2">Email OTP login, direct order placement &amp; instant eBuy.in invoice.</p>
     </section>
 
     <!-- Multi-Category Bar -->
@@ -147,7 +147,7 @@
           <input id="auth-otp" type="text" maxlength="8" placeholder="Enter OTP" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm tracking-widest font-bold text-center" />
         </div>
         <button onclick="verifyEmailOtp()" id="verify-otp-btn" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-xl text-sm">
-          Verify OTP & Login
+          Verify OTP &amp; Login
         </button>
         <button type="button" onclick="backToOtpStep1()" class="w-full text-xs text-slate-500 py-1 hover:underline">
           Change Email / Details
@@ -175,12 +175,12 @@
     </div>
   </div>
 
-  <!-- Checkout Modal (Direct UPI Payment -> Order Complete -> Invoice to Customer Email) -->
+  <!-- Checkout Modal (Direct Order Place -> Invoice to Customer Email) -->
   <div id="checkout-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
     <div onclick="closeCheckout()" class="absolute inset-0 bg-black/50"></div>
     <div class="relative bg-white w-full max-w-lg rounded-2xl p-6 shadow-xl z-10 max-h-[92vh] overflow-y-auto">
       <div class="flex justify-between items-center mb-3">
-        <h3 class="text-xl font-extrabold">Checkout & Payment</h3>
+        <h3 class="text-xl font-extrabold">Checkout &amp; Direct Order</h3>
         <button onclick="closeCheckout()" class="text-xl font-bold text-slate-400">&times;</button>
       </div>
 
@@ -217,26 +217,8 @@
           </div>
         </div>
 
-        <!-- Payment Order: First UPI, Then COD -->
-        <div>
-          <label class="text-xs font-semibold text-slate-600">Payment Method (UPI First, Then COD) *</label>
-          <select id="cust-payment" onchange="toggleUpiBox()" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm bg-white font-semibold">
-            <option value="UPI">1. UPI Payment (Recommended - Direct Pay)</option>
-            <option value="COD">2. Cash on Delivery (COD)</option>
-          </select>
-        </div>
-
-        <!-- Direct UPI Payment Box -->
-        <div id="upi-box" class="bg-blue-50 border border-blue-200 rounded-xl p-3">
-          <p class="text-xs font-bold text-blue-950">Pay Amount: <span id="upi-pay-amount">₹0</span></p>
-          <p class="text-xs text-blue-950 mt-0.5">UPI ID: <strong id="store-upi-display" class="select-all"></strong></p>
-          <a id="upi-intent-link" href="#" class="inline-block mt-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg">
-            Pay via UPI App
-          </a>
-        </div>
-
         <button id="place-order-btn" type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl mt-2">
-          Complete Order & Send eBuy.in Invoice
+          Place Order &amp; Send eBuy.in Invoice
         </button>
       </form>
     </div>
@@ -247,7 +229,7 @@
     <div onclick="closeOrdersModal()" class="absolute inset-0 bg-black/50"></div>
     <div class="relative bg-white w-full max-w-2xl rounded-2xl p-6 shadow-xl z-10 max-h-[88vh] overflow-y-auto">
       <div class="flex justify-between items-center mb-3">
-        <h3 id="orders-modal-title" class="text-xl font-extrabold">My Orders & Tracking</h3>
+        <h3 id="orders-modal-title" class="text-xl font-extrabold">My Orders &amp; Tracking</h3>
         <button onclick="closeOrdersModal()" class="text-xl font-bold text-slate-400">&times;</button>
       </div>
       <div class="flex gap-2 mb-4">
@@ -329,7 +311,7 @@
       const top = allProducts[0];
       showOfferPush(
         top ? `Offer: ${top.name} @ ₹${top.price}` : "Flash Offer on eBuy.in!",
-        "Direct UPI checkout & instant eBuy.in invoice on your email."
+        "Direct order checkout & instant eBuy.in invoice on your email."
       );
     }
 
@@ -615,21 +597,6 @@
       if (open) renderCart();
     }
 
-    function updateUpiIntentBox() {
-      const total = getCartTotal();
-      const upiId = SUPABASE_CONFIG.UPI_ID || "8882489089-2@axl";
-      const upiName = encodeURIComponent(SUPABASE_CONFIG.UPI_NAME || SUPABASE_CONFIG.STORE_NAME || "eBuy.in");
-      document.getElementById("upi-pay-amount").textContent = `₹${total.toLocaleString("en-IN")}`;
-      document.getElementById("store-upi-display").textContent = upiId;
-      document.getElementById("upi-intent-link").href = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${upiName}&am=${total}&cu=INR`;
-    }
-
-    function toggleUpiBox() {
-      const method = document.getElementById("cust-payment").value;
-      document.getElementById("upi-box").classList.toggle("hidden", method !== "UPI");
-      updateUpiIntentBox();
-    }
-
     function openCheckout() {
       if (!cart.length) return alert("Your cart is empty.");
       toggleCart(false);
@@ -645,8 +612,6 @@
         document.getElementById("cust-email").value = currentUser.email;
       }
 
-      document.getElementById("cust-payment").value = "UPI";
-      toggleUpiBox();
       document.getElementById("checkout-modal").classList.remove("hidden");
     }
 
@@ -671,7 +636,7 @@
         payment_method: order.payment_method,
         payment_status: order.payment_status,
         delivery_address: `${order.address}, ${order.city} - ${order.pincode}`,
-        gps_coords: "Direct UPI Checkout",
+        gps_coords: "Direct Order Checkout",
         items_summary: itemsText,
         brand_name: SUPABASE_CONFIG.STORE_NAME || "eBuy.in",
         email: SUPABASE_CONFIG.STORE_EMAIL || "ebuysupportindia@gmail.com"
@@ -702,10 +667,8 @@
       e.preventDefault();
       if (!cart.length) return alert("Cart is empty.");
 
-      const paymentMethod = document.getElementById("cust-payment").value;
       const orderNumber = "EBUY-" + Math.floor(100000 + Math.random() * 900000);
       const totalAmount = getCartTotal();
-      const paymentStatus = paymentMethod === "UPI" ? "Paid via UPI" : "COD Pending";
 
       const customerPayload = {
         name: document.getElementById("cust-name").value.trim(),
@@ -728,8 +691,8 @@
         address: customerPayload.address,
         city: customerPayload.city,
         pincode: customerPayload.pincode,
-        payment_method: paymentMethod,
-        payment_status: paymentStatus,
+        payment_method: "Direct Order",
+        payment_status: "Confirmed",
         order_status: "Order Placed",
         items: cart,
         total_amount: totalAmount,
@@ -738,7 +701,7 @@
 
       const btn = document.getElementById("place-order-btn");
       btn.disabled = true;
-      btn.textContent = "Completing Order & Sending Invoice...";
+      btn.textContent = "Placing Order & Sending Invoice...";
 
       try {
         const localOrders = JSON.parse(localStorage.getItem("ebuy_local_orders") || "[]");
@@ -765,7 +728,7 @@
         alert("Order failed: " + (err.message || "Unexpected error."));
       } finally {
         btn.disabled = false;
-        btn.textContent = "Complete Order & Send eBuy.in Invoice";
+        btn.textContent = "Place Order & Send eBuy.in Invoice";
       }
     }
 
@@ -791,12 +754,12 @@
           <div class="text-right">
             <p class="font-extrabold text-sm">${order.order_number}</p>
             <p class="text-slate-500 text-[11px]">${new Date(order.created_at).toLocaleString("en-IN")}</p>
-            <span class="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">${order.payment_method} • ${order.payment_status}</span>
+            <span class="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">${order.payment_status}</span>
           </div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl">
           <div>
-            <p class="text-[10px] font-bold uppercase text-slate-400">Billed & Shipped To</p>
+            <p class="text-[10px] font-bold uppercase text-slate-400">Billed &amp; Shipped To</p>
             <p class="font-bold text-slate-900 mt-0.5">${order.customer_name}</p>
             <p class="text-slate-600">${order.address}, ${order.city} - ${order.pincode}</p>
             <p class="text-slate-600">Phone: ${order.customer_phone || order.phone || ""} | Email: ${order.customer_email}</p>
@@ -870,7 +833,7 @@
               </div>
               <div class="text-xs text-slate-700 flex flex-wrap justify-between gap-2">
                 <span><b>${o.customer_name}</b> • ${o.city} (${o.pincode})</span>
-                <span>${o.payment_method} (${o.payment_status}) • <b>₹${Number(o.total_amount).toLocaleString("en-IN")}</b></span>
+                <span>${o.payment_status} • <b>₹${Number(o.total_amount).toLocaleString("en-IN")}</b></span>
               </div>
               <div class="flex justify-end">
                 <button onclick='openInvoiceModal(${JSON.stringify(o).replace(/'/g, "&#39;")})' class="text-xs font-bold bg-white border border-slate-300 px-3 py-1.5 rounded-xl hover:bg-slate-100">
