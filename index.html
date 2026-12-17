@@ -683,7 +683,7 @@
 
     async function insertOrderWithSchemaFallback(dbClient, fullRecord) {
       let payload = { ...fullRecord };
-      for (let attempt = 0; attempt < 8; attempt++) {
+      for (let attempt = 0; attempt < 10; attempt++) {
         const { error } = await dbClient.from("orders").insert([payload]);
         if (!error) return { savedToDb: true, error: null };
 
@@ -724,6 +724,7 @@
         customer_name: customerPayload.name,
         customer_email: customerPayload.email,
         customer_phone: customerPayload.phone,
+        phone: customerPayload.phone,
         address: customerPayload.address,
         city: customerPayload.city,
         pincode: customerPayload.pincode,
@@ -798,7 +799,7 @@
             <p class="text-[10px] font-bold uppercase text-slate-400">Billed & Shipped To</p>
             <p class="font-bold text-slate-900 mt-0.5">${order.customer_name}</p>
             <p class="text-slate-600">${order.address}, ${order.city} - ${order.pincode}</p>
-            <p class="text-slate-600">Phone: ${order.customer_phone} | Email: ${order.customer_email}</p>
+            <p class="text-slate-600">Phone: ${order.customer_phone || order.phone || ""} | Email: ${order.customer_email}</p>
           </div>
           <div>
             <p class="text-[10px] font-bold uppercase text-slate-400">Order Status</p>
