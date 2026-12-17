@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>eBuy.in — Store, Orders & Tracking</title>
+  <title>eBuy.in — Multi-Category Store</title>
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#2563eb" />
   <script src="https://cdn.tailwindcss.com"></script>
@@ -18,7 +18,7 @@
 </head>
 <body class="text-slate-900 pb-20">
 
-  <!-- Clean Top Header (Offers Icon Removed) -->
+  <!-- Clean Top Header -->
   <header class="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 py-3">
     <div class="max-w-5xl mx-auto flex items-center justify-between gap-2 flex-wrap">
       <a href="index.html" class="text-2xl font-extrabold tracking-tight">
@@ -50,7 +50,7 @@
     <div id="offer-strip" class="mb-4 bg-amber-50 border border-amber-300 text-amber-950 px-4 py-3 rounded-2xl flex items-center justify-between gap-3">
       <div class="text-xs sm:text-sm">
         <span class="font-extrabold bg-amber-400 text-slate-900 px-2 py-0.5 rounded-md mr-1.5">FLASH OFFER</span>
-        <span id="offer-text">Up to 50% OFF on shirts, watches & earbuds + Instant Order ID!</span>
+        <span>Multi-category deals live — Up to 57% OFF across Electronics, Fashion, Footwear & Home!</span>
       </div>
       <button onclick="triggerSampleOfferNotification()" class="shrink-0 text-xs font-bold bg-amber-600 text-white px-3 py-1.5 rounded-lg hover:bg-amber-700">
         Notify Me
@@ -70,7 +70,7 @@
       <p class="text-blue-100 text-sm mt-2">Verified UAN/SKU products, instant order IDs, COD & UPI payment.</p>
     </section>
 
-    <!-- Categories -->
+    <!-- Multi-Category Bar -->
     <section class="mt-7">
       <p class="text-xs font-bold tracking-widest uppercase text-slate-400">EXPLORE</p>
       <h2 class="text-xl sm:text-2xl font-extrabold mt-0.5">Shop by category</h2>
@@ -79,14 +79,29 @@
       </div>
     </section>
 
-    <!-- Products -->
+    <!-- Multi-Category Product Section -->
     <section class="mt-7">
-      <p class="text-xs font-bold tracking-widest uppercase text-slate-400">OUR COLLECTION</p>
-      <h2 class="text-xl sm:text-2xl font-extrabold mt-0.5">Popular products</h2>
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p class="text-xs font-bold tracking-widest uppercase text-slate-400">OUR COLLECTION</p>
+          <h2 id="active-section-title" class="text-xl sm:text-2xl font-extrabold mt-0.5">All Products</h2>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="product-count-badge" class="text-xs font-bold bg-slate-200 text-slate-700 px-2.5 py-1.5 rounded-xl">0 items</span>
+          <select id="sort-select" onchange="applyProductFilters()" class="px-3 py-1.5 text-xs font-semibold bg-white border border-slate-300 rounded-xl">
+            <option value="newest">Sort: Latest</option>
+            <option value="price-low">Price: Low to High</option>
+            <option value="price-high">Price: High to Low</option>
+            <option value="discount">Biggest Discount</option>
+          </select>
+        </div>
+      </div>
+
       <div id="status-box" class="hidden mt-4 bg-white border border-slate-200 rounded-2xl p-5">
         <p id="status-title" class="font-bold text-slate-900">Loading...</p>
         <p id="status-desc" class="text-sm text-slate-500 mt-1"></p>
       </div>
+
       <div id="products-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 mt-4"></div>
     </section>
   </main>
@@ -136,7 +151,7 @@
     </div>
   </div>
 
-  <!-- Checkout Modal (COD + UPI Payment & Status Check) -->
+  <!-- Checkout Modal -->
   <div id="checkout-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
     <div onclick="closeCheckout()" class="absolute inset-0 bg-black/50"></div>
     <div class="relative bg-white w-full max-w-md rounded-2xl p-6 shadow-xl z-10 max-h-[90vh] overflow-y-auto">
@@ -256,16 +271,6 @@
       });
     }
 
-    async function enableOfferNotifications() {
-      if (!("Notification" in window)) return alert("Notifications not supported.");
-      const permission = await Notification.requestPermission();
-      if (permission === "granted") {
-        showOfferPush("eBuy.in Special Offer!", "Flat discount chal raha hai — abhi check karein!");
-      } else {
-        alert("Notification permission blocked hai.");
-      }
-    }
-
     async function showOfferPush(title, body) {
       if (!("Notification" in window) || Notification.permission !== "granted") return;
       const reg = await navigator.serviceWorker.getRegistration();
@@ -279,7 +284,11 @@
     }
 
     async function triggerSampleOfferNotification() {
-      if (Notification.permission !== "granted") return enableOfferNotifications();
+      if (!("Notification" in window)) return alert("Notifications not supported.");
+      if (Notification.permission !== "granted") {
+        const perm = await Notification.requestPermission();
+        if (perm !== "granted") return alert("Notification permission blocked hai.");
+      }
       const topDeal = allProducts && allProducts.length ? allProducts[0] : null;
       if (topDeal) {
         showOfferPush(`Offer: ${topDeal.name} @ ₹${topDeal.price}`, `${topDeal.discount_percent || 20}% OFF — Limited stock!`);
@@ -377,48 +386,65 @@
     }
 
     async function loadProducts() {
-      showStatus("Loading products...", "Fetching catalog...");
+      showStatus("Loading products...", "Fetching multi-category catalog...");
       const { data, error } = await db.from("products").select("*").eq("in_stock", true).order("created_at", { ascending: false });
       if (error) return showStatus("Database error", error.message);
       allProducts = data || [];
       if (!allProducts.length) return showStatus("No products yet", "Add products from Admin panel.");
       hideStatus();
       renderCategories();
-      renderProducts(allProducts);
+      applyProductFilters();
     }
 
     function renderCategories() {
-      const cats = ["All", ...new Set(allProducts.map(p => p.category).filter(Boolean))];
-      document.getElementById("category-list").innerHTML = cats.map(cat => `
-        <button onclick="selectCategory('${cat.replace(/'/g, "\\'")}')"
-          class="px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap ${
-            selectedCategory === cat ? "bg-blue-600 text-white" : "bg-white border border-slate-200 text-slate-700"
-          }">${cat}</button>
-      `).join("");
+      const counts = {};
+      allProducts.forEach(p => {
+        const c = p.category || "General";
+        counts[c] = (counts[c] || 0) + 1;
+      });
+      const cats = ["All", ...Object.keys(counts)];
+      document.getElementById("category-list").innerHTML = cats.map(cat => {
+        const countLabel = cat === "All" ? allProducts.length : counts[cat];
+        return `
+          <button onclick="selectCategory('${cat.replace(/'/g, "\\'")}')"
+            class="px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap transition ${
+              selectedCategory === cat ? "bg-blue-600 text-white" : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50"
+            }">${cat} (${countLabel})</button>
+        `;
+      }).join("");
     }
 
     function selectCategory(cat) {
       selectedCategory = cat;
       renderCategories();
-      filterProducts();
+      applyProductFilters();
     }
 
-    function filterProducts() {
-      const filtered = allProducts.filter(p => selectedCategory === "All" || p.category === selectedCategory);
-      renderProducts(filtered);
+    function applyProductFilters() {
+      const sortVal = document.getElementById("sort-select")?.value || "newest";
+      let list = allProducts.filter(p => selectedCategory === "All" || (p.category || "General") === selectedCategory);
+
+      if (sortVal === "price-low") list.sort((a, b) => Number(a.price) - Number(b.price));
+      else if (sortVal === "price-high") list.sort((a, b) => Number(b.price) - Number(a.price));
+      else if (sortVal === "discount") list.sort((a, b) => Number(b.discount_percent || 0) - Number(a.discount_percent || 0));
+
+      document.getElementById("active-section-title").textContent =
+        selectedCategory === "All" ? "All Categories" : selectedCategory;
+      document.getElementById("product-count-badge").textContent = `${list.length} item${list.length === 1 ? "" : "s"}`;
+      renderProducts(list);
     }
 
     function renderProducts(list) {
       const grid = document.getElementById("products-grid");
       if (!list.length) {
-        grid.innerHTML = `<p class="col-span-full text-sm text-slate-500 py-6">No matching products.</p>`;
+        grid.innerHTML = `<p class="col-span-full text-sm text-slate-500 py-6">No products in this category.</p>`;
         return;
       }
       grid.innerHTML = list.map(p => {
         const img = p.image_url || "https://placehold.co/400x400/e2e8f0/475569?text=Product";
         const disc = p.discount_percent || (p.mrp && p.mrp > p.price ? Math.round(((p.mrp - p.price) / p.mrp) * 100) : 0);
         return `
-          <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col justify-between shadow-xs">
+          <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col justify-between shadow-xs hover:shadow-md transition">
             <div>
               <div class="relative aspect-square bg-slate-100">
                 <img src="${img}" alt="${p.name}" class="w-full h-full object-cover" loading="lazy" />
