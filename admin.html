@@ -7,117 +7,493 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+  </style>
 </head>
-<body class="bg-slate-100 text-slate-900 min-h-screen">
+<body class="text-slate-900 pb-20">
 
-  <!-- PIN Login -->
-  <div id="loginBox" class="min-h-screen flex items-center justify-center p-4">
-    <div class="bg-white p-6 rounded-2xl shadow-lg w-full max-w-xs space-y-4 text-center">
-      <h1 class="text-xl font-extrabold text-blue-600">eBuy.in Admin</h1>
-      <input id="pinInput" type="password" placeholder="Enter Admin PIN" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-center text-lg tracking-widest outline-none focus:ring-2 focus:ring-blue-500" />
-      <button onclick="verifyPin()" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2.5 rounded-xl font-semibold">Login</button>
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 py-3">
+    <div class="max-w-6xl mx-auto flex items-center justify-between gap-2 flex-wrap">
+      <div class="flex items-center gap-2">
+        <a href="index.html" class="text-2xl font-extrabold tracking-tight">
+          <span class="text-blue-600">eBuy</span><span class="text-slate-900">.in</span>
+        </a>
+        <span class="text-xs font-bold bg-slate-900 text-white px-2.5 py-0.5 rounded-full">ADMIN</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <a href="index.html" class="px-3 py-1.5 text-xs sm:text-sm font-semibold border border-slate-300 rounded-xl hover:bg-slate-50">
+          ← Back to Store
+        </a>
+        <button id="admin-logout-btn" onclick="adminLogout()" class="hidden px-3 py-1.5 text-xs sm:text-sm font-bold text-red-600 border border-red-200 bg-red-50 rounded-xl hover:bg-red-100">
+          Lock Panel
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- PIN Login Gate -->
+  <div id="pin-gate" class="max-w-sm mx-auto mt-16 px-4">
+    <div class="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm text-center space-y-3">
+      <h1 class="text-xl font-extrabold">Admin Login</h1>
+      <p class="text-xs text-slate-500">Enter your <code>ADMIN_PIN</code> from <code>config.js</code> (Default: 1234)</p>
+      <input id="admin-pin-input" type="password" placeholder="Enter Admin PIN" onkeydown="if(event.key==='Enter') unlockAdmin()"
+        class="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-center text-lg font-bold tracking-widest" />
+      <button onclick="unlockAdmin()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-sm">
+        Unlock Admin Panel
+      </button>
     </div>
   </div>
 
-  <!-- Admin Dashboard -->
-  <div id="dashboard" class="hidden max-w-6xl mx-auto p-4 space-y-6">
-    <div class="flex items-center justify-between bg-white px-5 py-3 rounded-2xl shadow-sm border border-slate-200">
-      <h1 class="text-lg font-extrabold text-blue-600">eBuy.in Admin Panel</h1>
-      <a href="index.html" class="text-sm font-semibold text-blue-600 hover:underline">View Store &rarr;</a>
-    </div>
+  <!-- Main Admin Dashboard -->
+  <main id="admin-dashboard" class="hidden max-w-6xl mx-auto px-4 pt-6 space-y-6">
 
-    <!-- Add Product -->
-    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-3">
-      <h2 class="text-base font-bold">Add New Product</h2>
-      <div class="grid sm:grid-cols-4 gap-3">
-        <input id="pName" type="text" placeholder="Product Name" class="border rounded-xl px-3 py-2 text-sm" />
-        <input id="pPrice" type="number" placeholder="Price (₹)" class="border rounded-xl px-3 py-2 text-sm" />
-        <input id="pCat" type="text" placeholder="Category" class="border rounded-xl px-3 py-2 text-sm" />
-        <input id="pImg" type="text" placeholder="Image URL" class="border rounded-xl px-3 py-2 text-sm" />
+    <!-- Stats Row -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div class="bg-white border border-slate-200 rounded-2xl p-4">
+        <p class="text-xs font-semibold text-slate-500">Total Orders</p>
+        <p id="stat-orders" class="text-2xl font-extrabold mt-1">0</p>
       </div>
-      <button onclick="addProduct()" class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-xl text-sm font-semibold">Save Product</button>
-    </div>
-
-    <!-- Orders List -->
-    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-3">
-      <div class="flex items-center justify-between">
-        <h2 class="text-base font-bold">Recent Orders</h2>
-        <button onclick="loadOrders()" class="text-xs bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg font-semibold">Refresh</button>
+      <div class="bg-white border border-slate-200 rounded-2xl p-4">
+        <p class="text-xs font-semibold text-slate-500">Pending / Placed</p>
+        <p id="stat-pending" class="text-2xl font-extrabold text-amber-600 mt-1">0</p>
       </div>
-      <div id="ordersList" class="space-y-3 text-sm"></div>
+      <div class="bg-white border border-slate-200 rounded-2xl p-4">
+        <p class="text-xs font-semibold text-slate-500">Revenue (Paid+All)</p>
+        <p id="stat-revenue" class="text-2xl font-extrabold text-emerald-600 mt-1">₹0</p>
+      </div>
+      <div class="bg-white border border-slate-200 rounded-2xl p-4">
+        <p class="text-xs font-semibold text-slate-500">Total Products</p>
+        <p id="stat-products" class="text-2xl font-extrabold text-blue-600 mt-1">0</p>
+      </div>
     </div>
 
-    <!-- Products List -->
-    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-3">
-      <h2 class="text-base font-bold">Products Catalog</h2>
-      <div id="adminProducts" class="grid sm:grid-cols-3 gap-3 text-sm"></div>
+    <!-- Tabs -->
+    <div class="flex gap-2 border-b border-slate-200 pb-2">
+      <button id="tab-orders-btn" onclick="switchTab('orders')" class="px-4 py-2 text-sm font-bold rounded-xl bg-blue-600 text-white">
+        Orders & Dispatch
+      </button>
+      <button id="tab-products-btn" onclick="switchTab('products')" class="px-4 py-2 text-sm font-bold rounded-xl bg-white border border-slate-200 text-slate-700">
+        Products Catalog
+      </button>
+    </div>
+
+    <!-- Orders Tab -->
+    <section id="tab-orders" class="space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <input id="order-search" type="text" oninput="renderOrders()" placeholder="Search Order No, Name, Email, Phone..."
+          class="w-full sm:w-80 px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-sm" />
+        <button onclick="loadOrders()" class="px-4 py-2 text-xs font-bold bg-slate-900 text-white rounded-xl hover:bg-slate-800">
+          Refresh Orders
+        </button>
+      </div>
+      <div id="orders-container" class="space-y-4"></div>
+    </section>
+
+    <!-- Products Tab -->
+    <section id="tab-products" class="hidden space-y-6">
+      <!-- Add Product Form -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-5">
+        <h2 class="text-lg font-extrabold mb-3">Add New Product</h2>
+        <form id="add-product-form" onsubmit="addProduct(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+          <input required id="p-name" type="text" placeholder="Product Name *" class="px-3 py-2 border rounded-xl sm:col-span-2" />
+          <input required id="p-category" type="text" placeholder="Category (e.g. Fashion) *" class="px-3 py-2 border rounded-xl" />
+          <input id="p-uan" type="text" placeholder="UAN Code" class="px-3 py-2 border rounded-xl" />
+          <input id="p-sku" type="text" placeholder="SKU" class="px-3 py-2 border rounded-xl" />
+          <input id="p-article" type="text" placeholder="Article No" class="px-3 py-2 border rounded-xl" />
+          <input id="p-size" type="text" placeholder="Size (e.g. L / UK 8)" class="px-3 py-2 border rounded-xl" />
+          <input required id="p-mrp" type="number" placeholder="MRP (₹) *" class="px-3 py-2 border rounded-xl" />
+          <input required id="p-price" type="number" placeholder="Selling Price (₹) *" class="px-3 py-2 border rounded-xl" />
+          <input id="p-image" type="url" placeholder="Image URL (https://...)" class="px-3 py-2 border rounded-xl sm:col-span-2" />
+          <button type="submit" id="add-prod-btn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl">
+            + Add Product
+          </button>
+        </form>
+      </div>
+
+      <!-- Product List -->
+      <div id="products-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+  </main>
+
+  <!-- Admin Invoice Modal -->
+  <div id="invoice-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+    <div onclick="closeInvoiceModal()" class="absolute inset-0 bg-black/50"></div>
+    <div class="relative bg-white w-full max-w-xl rounded-2xl p-6 shadow-xl z-10 max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center mb-3">
+        <span class="text-xs font-bold bg-blue-100 text-blue-800 px-2.5 py-1 rounded-full">INVOICE • eBuy.in</span>
+        <button onclick="closeInvoiceModal()" class="text-xl font-bold text-slate-400">&times;</button>
+      </div>
+      <div id="invoice-printable-area" class="border border-slate-200 rounded-2xl p-5 bg-white text-xs space-y-3"></div>
+      <div class="flex gap-2 mt-4">
+        <button onclick="printInvoice()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-xs">
+          Print / Save PDF Invoice
+        </button>
+        <button onclick="closeInvoiceModal()" class="px-4 py-2.5 border rounded-xl font-bold text-xs">
+          Close
+        </button>
+      </div>
     </div>
   </div>
 
   <script>
-    const { createClient } = supabase;
-    const supabaseClient = createClient(SUPABASE_CONFIG.URL, SUPABASE_CONFIG.ANON_KEY);
+    let db = null;
+    let allOrders = [];
+    let allProducts = [];
 
-    function verifyPin() {
-      if (document.getElementById("pinInput").value === SUPABASE_CONFIG.ADMIN_PIN) {
-        document.getElementById("loginBox").classList.add("hidden");
-        document.getElementById("dashboard").classList.remove("hidden");
-        loadOrders();
-        loadAdminProducts();
-      } else {
-        alert("Wrong PIN!");
+    function initAdmin() {
+      if (typeof SUPABASE_CONFIG === "undefined" || !SUPABASE_CONFIG.URL || SUPABASE_CONFIG.URL.includes("YOUR_PROJECT_ID")) {
+        alert("Please configure SUPABASE_CONFIG in config.js first.");
+        return;
+      }
+      db = window.supabase.createClient(SUPABASE_CONFIG.URL, SUPABASE_CONFIG.ANON_KEY);
+
+      if (sessionStorage.getItem("ebuy_admin_unlocked") === "true") {
+        showDashboard();
       }
     }
 
-    async function addProduct() {
-      const name = document.getElementById("pName").value.trim();
-      const price = Number(document.getElementById("pPrice").value);
-      const category = document.getElementById("pCat").value.trim() || "General";
-      const image_url = document.getElementById("pImg").value.trim();
-      if (!name || !price) return alert("Enter name and price.");
-
-      const { error } = await supabaseClient.from("products").insert([{ name, price, category, image_url }]);
-      if (error) return alert(error.message);
-      document.getElementById("pName").value = "";
-      document.getElementById("pPrice").value = "";
-      document.getElementById("pCat").value = "";
-      document.getElementById("pImg").value = "";
-      loadAdminProducts();
+    function unlockAdmin() {
+      const entered = document.getElementById("admin-pin-input").value.trim();
+      const expected = String(SUPABASE_CONFIG.ADMIN_PIN || "1234");
+      if (entered !== expected) return alert("Wrong Admin PIN!");
+      sessionStorage.setItem("ebuy_admin_unlocked", "true");
+      showDashboard();
     }
 
-    async function deleteProduct(id) {
-      await supabaseClient.from("products").delete().eq("id", id);
-      loadAdminProducts();
+    function adminLogout() {
+      sessionStorage.removeItem("ebuy_admin_unlocked");
+      location.reload();
     }
 
-    async function loadAdminProducts() {
-      const { data } = await supabaseClient.from("products").select("*").order("created_at", { ascending: false });
-      document.getElementById("adminProducts").innerHTML = (data || []).map(p => `
-        <div class="border rounded-xl p-3 flex items-center justify-between gap-2">
-          <div>
-            <p class="font-bold">${p.name}</p>
-            <p class="text-xs text-slate-500">₹${p.price} • ${p.category || "General"}</p>
-          </div>
-          <button onclick="deleteProduct('${p.id}')" class="text-xs text-red-600 font-semibold hover:underline">Delete</button>
-        </div>
-      `).join("") || `<p class="text-slate-500">No products yet.</p>`;
+    function showDashboard() {
+      document.getElementById("pin-gate").classList.add("hidden");
+      document.getElementById("admin-dashboard").classList.remove("hidden");
+      document.getElementById("admin-logout-btn").classList.remove("hidden");
+      loadOrders();
+      loadProducts();
+    }
+
+    function switchTab(tab) {
+      const isOrders = tab === "orders";
+      document.getElementById("tab-orders").classList.toggle("hidden", !isOrders);
+      document.getElementById("tab-products").classList.toggle("hidden", isOrders);
+
+      document.getElementById("tab-orders-btn").className = isOrders
+        ? "px-4 py-2 text-sm font-bold rounded-xl bg-blue-600 text-white"
+        : "px-4 py-2 text-sm font-bold rounded-xl bg-white border border-slate-200 text-slate-700";
+      document.getElementById("tab-products-btn").className = !isOrders
+        ? "px-4 py-2 text-sm font-bold rounded-xl bg-blue-600 text-white"
+        : "px-4 py-2 text-sm font-bold rounded-xl bg-white border border-slate-200 text-slate-700";
     }
 
     async function loadOrders() {
-      const { data } = await supabaseClient.from("orders").select("*").order("created_at", { ascending: false });
-      document.getElementById("ordersList").innerHTML = (data || []).map(o => `
-        <div class="border border-slate-200 rounded-xl p-4 bg-slate-50 space-y-1">
-          <div class="flex flex-wrap justify-between gap-2">
-            <span class="font-bold text-blue-600">${o.order_number}</span>
-            <span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${o.payment_status === 'PAID' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}">${o.payment_method} • ${o.payment_status}</span>
-          </div>
-          <p><b>Customer:</b> ${o.customer_name} (${o.customer_email})</p>
-          <p><b>Address:</b> ${o.delivery_address}</p>
-          <p class="whitespace-pre-line text-xs bg-white p-2 rounded-lg border mt-1">${o.items_summary}</p>
-          <p class="font-bold pt-1">Total: ${o.total_amount}</p>
-        </div>
-      `).join("") || `<p class="text-slate-500">No orders yet.</p>`;
+      const { data, error } = await db.from("orders").select("*").order("created_at", { ascending: false });
+      if (error) return alert("Error loading orders: " + error.message);
+      allOrders = data || [];
+      updateStats();
+      renderOrders();
     }
+
+    async function loadProducts() {
+      const { data, error } = await db.from("products").select("*").order("created_at", { ascending: false });
+      if (error) return alert("Error loading products: " + error.message);
+      allProducts = data || [];
+      updateStats();
+      renderProducts();
+    }
+
+    function updateStats() {
+      document.getElementById("stat-orders").textContent = allOrders.length;
+      document.getElementById("stat-pending").textContent = allOrders.filter(o => o.order_status === "Placed" || o.order_status === "Packed").length;
+      const rev = allOrders.reduce((s, o) => s + Number(o.total_amount || 0), 0);
+      document.getElementById("stat-revenue").textContent = `₹${rev}`;
+      document.getElementById("stat-products").textContent = allProducts.length;
+    }
+
+    function renderOrders() {
+      const q = (document.getElementById("order-search").value || "").trim().toLowerCase();
+      const filtered = allOrders.filter(o =>
+        !q ||
+        (o.order_number || "").toLowerCase().includes(q) ||
+        (o.customer_name || "").toLowerCase().includes(q) ||
+        (o.customer_email || "").toLowerCase().includes(q) ||
+        (o.phone || "").includes(q)
+      );
+
+      const box = document.getElementById("orders-container");
+      if (!filtered.length) {
+        box.innerHTML = `<div class="bg-white border rounded-2xl p-8 text-center text-sm text-slate-500">No orders found.</div>`;
+        return;
+      }
+
+      box.innerHTML = filtered.map(o => {
+        const mapsUrl = o.gps_coords
+          ? `https://www.google.com/maps?q=${encodeURIComponent(o.gps_coords.replace(/\s+/g, ""))}`
+          : null;
+
+        return `
+          <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-3">
+            <div class="flex flex-wrap items-start justify-between gap-2 border-b pb-3">
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-lg font-extrabold text-blue-700">${o.order_number}</span>
+                  <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800">${o.order_status}</span>
+                  <span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${o.payment_status === 'Paid' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                    ${o.payment_status} (${o.payment_method})
+                  </span>
+                </div>
+                <p class="text-xs text-slate-500 mt-1">Placed: ${o.created_at ? new Date(o.created_at).toLocaleString() : "-"}</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="text-lg font-extrabold text-slate-900">₹${o.total_amount}</span>
+                <button onclick="openInvoice('${o.id}')" class="px-3 py-1.5 text-xs font-bold bg-slate-900 text-white rounded-xl hover:bg-slate-800">
+                  Invoice
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div class="bg-slate-50 rounded-xl p-3 space-y-1">
+                <p class="font-bold text-slate-800">Customer Details</p>
+                <p><b>Name:</b> ${o.customer_name}</p>
+                <p><b>Email:</b> ${o.customer_email || "-"}</p>
+                <p><b>Phone:</b> <a href="tel:${o.phone}" class="text-blue-600 font-bold underline">${o.phone}</a></p>
+                ${o.upi_ref ? `<p><b>UPI Ref:</b> ${o.upi_ref}</p>` : ""}
+              </div>
+              <div class="bg-slate-50 rounded-xl p-3 space-y-1">
+                <p class="font-bold text-slate-800">Delivery Location</p>
+                <p>${o.address}, ${o.city} - ${o.pincode}</p>
+                <p><b>Current Hub/Status:</b> ${o.current_location || "-"}</p>
+                ${mapsUrl
+                  ? `<a target="_blank" href="${mapsUrl}" class="inline-block mt-1 text-blue-600 font-bold underline">📍 Open Customer Pin on Google Maps (${o.gps_coords})</a>`
+                  : `<span class="text-slate-400">No GPS pin attached</span>`
+                }
+              </div>
+            </div>
+
+            <div class="bg-slate-50 rounded-xl p-3 text-xs space-y-1">
+              <p class="font-bold text-slate-800 mb-1">Ordered Items</p>
+              ${(o.items || []).map(i => `
+                <div class="flex justify-between gap-2 border-b last:border-0 pb-1">
+                  <span>• <b>${i.name}</b> <span class="text-slate-500">(Size: ${i.size || "-"}, SKU: ${i.sku || "-"}, UAN: ${i.uan_code || "-"})</span></span>
+                  <span class="shrink-0 font-bold">${i.qty} × ₹${i.price} = ₹${i.qty * i.price}</span>
+                </div>
+              `).join("")}
+            </div>
+
+            <!-- Action Controls -->
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button onclick="updateOrderStatus('${o.id}', 'Packed', 'Order Packed at eBuy.in Hub')"
+                class="px-3 py-1.5 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl">
+                Mark Packed
+              </button>
+              <button onclick="updateOrderGps('${o.id}')"
+                class="px-3 py-1.5 text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white rounded-xl">
+                Update Live GPS
+              </button>
+              <button onclick="updateOrderStatus('${o.id}', 'Dispatched', 'Dispatched / Out for Delivery')"
+                class="px-3 py-1.5 text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white rounded-xl">
+                Dispatch
+              </button>
+              <button onclick="markOrderDelivered('${o.id}')"
+                class="px-3 py-1.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl">
+                Mark Delivered
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function updateOrderStatus(orderId, newStatus, locationText, extraFields = {}) {
+      const order = allOrders.find(o => o.id === orderId);
+      if (!order) return;
+
+      const history = Array.isArray(order.tracking_history) ? [...order.tracking_history] : [];
+      history.push({
+        status: newStatus,
+        location: locationText,
+        gps: extraFields.gps_coords || order.gps_coords || null,
+        time: new Date().toLocaleString()
+      });
+
+      const payload = {
+        order_status: newStatus,
+        current_location: locationText,
+        tracking_history: history,
+        ...extraFields
+      };
+
+      const { error } = await db.from("orders").update(payload).eq("id", orderId);
+      if (error) return alert("Update failed: " + error.message);
+      loadOrders();
+    }
+
+    function updateOrderGps(orderId) {
+      if (!navigator.geolocation) return alert("Geolocation not supported in this browser.");
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const coords = `${pos.coords.latitude.toFixed(6)}, ${pos.coords.longitude.toFixed(6)}`;
+          updateOrderStatus(orderId, "In Transit", `Live Rider GPS (${coords})`, { gps_coords: coords });
+        },
+        (err) => alert("GPS Error: " + err.message),
+        { enableHighAccuracy: true }
+      );
+    }
+
+    function markOrderDelivered(orderId) {
+      const order = allOrders.find(o => o.id === orderId);
+      if (!order) return;
+      const extra = order.payment_method === "COD" ? { payment_status: "Paid" } : {};
+      updateOrderStatus(orderId, "Delivered", "Delivered to Customer", extra);
+    }
+
+    function openInvoice(orderId) {
+      const o = allOrders.find(x => x.id === orderId);
+      if (!o) return;
+
+      const rowsHtml = (o.items || []).map(i => `
+        <tr class="border-b">
+          <td class="py-2 pr-2">
+            <div class="font-bold text-slate-900">${i.name}</div>
+            <div class="text-[11px] text-slate-500">UAN: ${i.uan_code || "-"} • SKU: ${i.sku || "-"} • Art: ${i.article || "-"} • Size: ${i.size || "-"}</div>
+          </td>
+          <td class="py-2 text-center">${i.qty}</td>
+          <td class="py-2 text-right">₹${i.price}</td>
+          <td class="py-2 text-right font-bold">₹${i.price * i.qty}</td>
+        </tr>
+      `).join("");
+
+      document.getElementById("invoice-printable-area").innerHTML = `
+        <div class="flex justify-between items-start border-b pb-3">
+          <div>
+            <h2 class="text-2xl font-extrabold text-blue-600">eBuy.in</h2>
+            <p class="text-[11px] text-slate-500">${SUPABASE_CONFIG.STORE_ADDRESS || "eBuy.in Official Store"}</p>
+            <p class="text-[11px] text-slate-500">Email: ${SUPABASE_CONFIG.STORE_EMAIL || "support@ebuy.in"}</p>
+          </div>
+          <div class="text-right">
+            <p class="font-extrabold text-sm text-slate-900">TAX / ORDER INVOICE</p>
+            <p class="font-bold text-blue-700 mt-0.5">Order #: ${o.order_number}</p>
+            <p class="text-[11px] text-slate-500">${o.created_at ? new Date(o.created_at).toLocaleString() : new Date().toLocaleString()}</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl">
+          <div>
+            <p class="font-bold text-slate-700">Billed & Shipped To:</p>
+            <p class="font-bold text-slate-900 mt-0.5">${o.customer_name}</p>
+            <p>Email: ${o.customer_email || "-"}</p>
+            <p>Phone: ${o.phone}</p>
+            <p class="mt-1">${o.address}, ${o.city} - ${o.pincode}</p>
+            ${o.gps_coords ? `<p class="text-[11px] text-blue-700 mt-0.5">GPS: ${o.gps_coords}</p>` : ""}
+          </div>
+          <div class="sm:text-right">
+            <p class="font-bold text-slate-700">Payment Summary:</p>
+            <p class="mt-0.5">Method: <b>${o.payment_method}</b></p>
+            <p>Status: <b class="${o.payment_status === 'Paid' ? 'text-emerald-700' : 'text-amber-700'}">${o.payment_status}</b></p>
+            ${o.upi_ref ? `<p>UPI Ref: <b>${o.upi_ref}</b></p>` : ""}
+          </div>
+        </div>
+        <table class="w-full text-left">
+          <thead>
+            <tr class="border-b text-slate-500">
+              <th class="py-1.5">Item</th>
+              <th class="py-1.5 text-center">Qty</th>
+              <th class="py-1.5 text-right">Rate</th>
+              <th class="py-1.5 text-right">Amount</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+        <div class="flex justify-between items-center pt-2 border-t text-sm font-extrabold">
+          <span>Grand Total</span>
+          <span class="text-blue-700">₹${o.total_amount}</span>
+        </div>
+      `;
+
+      document.getElementById("invoice-modal").classList.remove("hidden");
+    }
+
+    function closeInvoiceModal() {
+      document.getElementById("invoice-modal").classList.add("hidden");
+    }
+
+    function printInvoice() {
+      const content = document.getElementById("invoice-printable-area").innerHTML;
+      const win = window.open("", "_blank", "width=700,height=800");
+      win.document.write(`
+        <html><head><title>eBuy.in Invoice</title>
+        <script src="https://cdn.tailwindcss.com"><\/script></head>
+        <body class="p-6">${content}<script>window.print();<\/script></body></html>
+      `);
+      win.document.close();
+    }
+
+    async function addProduct(e) {
+      e.preventDefault();
+      const mrp = Number(document.getElementById("p-mrp").value);
+      const price = Number(document.getElementById("p-price").value);
+      const discount = mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
+
+      const payload = {
+        name: document.getElementById("p-name").value.trim(),
+        category: document.getElementById("p-category").value.trim(),
+        uan_code: document.getElementById("p-uan").value.trim(),
+        sku: document.getElementById("p-sku").value.trim(),
+        article: document.getElementById("p-article").value.trim(),
+        size: document.getElementById("p-size").value.trim(),
+        mrp,
+        price,
+        discount_percent: discount,
+        image_url: document.getElementById("p-image").value.trim() || null,
+        in_stock: true
+      };
+
+      const btn = document.getElementById("add-prod-btn");
+      btn.disabled = true;
+      btn.textContent = "Saving...";
+      const { error } = await db.from("products").insert([payload]);
+      btn.disabled = false;
+      btn.textContent = "+ Add Product";
+
+      if (error) return alert("Error adding product: " + error.message);
+      document.getElementById("add-product-form").reset();
+      loadProducts();
+    }
+
+    async function deleteProduct(id) {
+      if (!confirm("Delete this product?")) return;
+      const { error } = await db.from("products").delete().eq("id", id);
+      if (error) return alert("Delete failed: " + error.message);
+      loadProducts();
+    }
+
+    function renderProducts() {
+      const box = document.getElementById("products-list");
+      if (!allProducts.length) {
+        box.innerHTML = `<p class="text-sm text-slate-500">No products yet.</p>`;
+        return;
+      }
+      box.innerHTML = allProducts.map(p => `
+        <div class="bg-white border border-slate-200 rounded-2xl p-3 flex items-center gap-3">
+          <img src="${p.image_url || 'https://placehold.co/100'}" class="w-16 h-16 rounded-xl object-cover bg-slate-100" />
+          <div class="flex-1 min-w-0">
+            <p class="text-[11px] font-bold text-blue-600 uppercase">${p.category || "General"}</p>
+            <p class="text-sm font-bold truncate">${p.name}</p>
+            <p class="text-xs text-slate-500">₹${p.price} <span class="line-through">₹${p.mrp || p.price}</span></p>
+            <p class="text-[11px] text-slate-400">SKU: ${p.sku || "-"} • Size: ${p.size || "-"}</p>
+          </div>
+          <button onclick="deleteProduct('${p.id}')" class="px-2.5 py-1.5 text-xs font-bold text-red-600 bg-red-50 rounded-lg hover:bg-red-100">
+            Del
+          </button>
+        </div>
+      `).join("");
+    }
+
+    initAdmin();
   </script>
 </body>
 </html>
