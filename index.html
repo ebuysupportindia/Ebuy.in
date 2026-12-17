@@ -681,6 +681,23 @@
       return { sent: true };
     }
 
+    async function insertOrderWithSchemaFallback(dbClient, fullRecord) {
+      let payload = { ...fullRecord };
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const { error } = await dbClient.from("orders").insert([payload]);
+        if (!error) return { savedToDb: true, error: null };
+
+        const msg = error.message || "";
+        const colMatch = msg.match(/Could not find the '([^']+)' column/);
+        if (colMatch && colMatch[1] && Object.prototype.hasOwnProperty.call(payload, colMatch[1])) {
+          delete payload[colMatch[1]];
+          continue;
+        }
+        return { savedToDb: false, error };
+      }
+      return { savedToDb: false, error: new Error("Could not match 'orders' table columns.") };
+    }
+
     async function placeOrder(e) {
       e.preventDefault();
       if (!cart.length) return alert("Cart is empty.");
@@ -723,13 +740,13 @@
       btn.textContent = "Completing Order & Sending Invoice...";
 
       try {
+        const localOrders = JSON.parse(localStorage.getItem("ebuy_local_orders") || "[]");
+        localOrders.unshift(orderRecord);
+        localStorage.setItem("ebuy_local_orders", JSON.stringify(localOrders));
+
         if (db) {
-          const { error } = await db.from("orders").insert([orderRecord]);
-          if (error) throw error;
-        } else {
-          const localOrders = JSON.parse(localStorage.getItem("ebuy_local_orders") || "[]");
-          localOrders.unshift(orderRecord);
-          localStorage.setItem("ebuy_local_orders", JSON.stringify(localOrders));
+          const { error } = await insertOrderWithSchemaFallback(db, orderRecord);
+          if (error) console.warn("Supabase insert warning:", error.message);
         }
 
         try {
@@ -744,7 +761,7 @@
         openInvoiceModal(orderRecord);
       } catch (err) {
         console.error(err);
-        alert("Order failed: " + (err.message || "Check Supabase 'orders' table."));
+        alert("Order failed: " + (err.message || "Unexpected error."));
       } finally {
         btn.disabled = false;
         btn.textContent = "Complete Order & Send eBuy.in Invoice";
