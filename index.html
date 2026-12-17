@@ -3,334 +3,364 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>eBuy.in — Official Store</title>
+  <title>eBuy.in — Store, Orders & Invoice</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#2563eb" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
   <script src="config.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
 </head>
-<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+<body class="text-slate-900 pb-20">
 
-  <!-- Header -->
-  <header class="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-sm">
-    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
-      <div class="flex items-center gap-2">
-        <span class="text-2xl font-extrabold text-blue-600 tracking-tight">eBuy.in</span>
-      </div>
-      <div class="flex items-center gap-3">
-        <a href="admin.html" class="text-xs font-medium text-slate-500 hover:text-slate-800">Admin</a>
-        <button onclick="openCart()" class="relative bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-sm font-semibold transition">
-          Cart (<span id="cartCount">0</span>)
+  <!-- Clean Top Header -->
+  <header class="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 py-3">
+    <div class="max-w-5xl mx-auto flex items-center justify-between gap-2 flex-wrap">
+      <a href="index.html" class="text-2xl font-extrabold tracking-tight">
+        <span class="text-blue-600">eBuy</span><span class="text-slate-900">.in</span>
+      </a>
+      <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+        <button id="install-app-btn" onclick="installPwaApp()" class="hidden px-3 py-1.5 text-xs sm:text-sm font-bold bg-emerald-600 text-white rounded-xl hover:bg-emerald-700">
+          Install App
+        </button>
+        <button onclick="openMyOrders()" class="px-3 py-1.5 text-xs sm:text-sm font-semibold border border-slate-300 rounded-xl hover:bg-slate-50">
+          My Orders
+        </button>
+        <button id="auth-btn" onclick="openAuthModal()" class="px-3 py-1.5 text-xs sm:text-sm font-semibold bg-blue-50 text-blue-700 border border-blue-200 rounded-xl hover:bg-blue-100">
+          Login / Signup
+        </button>
+        <a href="admin.html" class="px-3 py-1.5 text-xs sm:text-sm font-semibold border border-slate-300 rounded-xl hover:bg-slate-50">
+          Admin
+        </a>
+        <button onclick="toggleCart(true)" class="px-3 py-1.5 text-xs sm:text-sm font-semibold border border-slate-300 rounded-xl hover:bg-slate-50 flex items-center gap-1">
+          <span>Cart</span>
+          <span id="cart-count" class="bg-blue-600 text-white text-xs font-bold px-1.5 py-0.5 rounded-full">0</span>
         </button>
       </div>
     </div>
   </header>
 
-  <!-- Main Content -->
-  <main class="max-w-6xl mx-auto px-4 py-6 flex-1 w-full">
-    <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
-      <h1 class="text-xl font-bold text-slate-800">Featured Products</h1>
-      <div id="categoryFilters" class="flex flex-wrap gap-2"></div>
+  <main class="max-w-5xl mx-auto px-4 pt-5">
+    <!-- Offer Strip -->
+    <div id="offer-strip" class="mb-4 bg-amber-50 border border-amber-300 text-amber-950 px-4 py-3 rounded-2xl flex items-center justify-between gap-3">
+      <div class="text-xs sm:text-sm">
+        <span class="font-extrabold bg-amber-400 text-slate-900 px-2 py-0.5 rounded-md mr-1.5">FLASH OFFER</span>
+        <span>Multi-category deals live — Instant eBuy.in Invoice on every order!</span>
+      </div>
+      <button onclick="triggerSampleOfferNotification()" class="shrink-0 text-xs font-bold bg-amber-600 text-white px-3 py-1.5 rounded-lg hover:bg-amber-700">
+        Notify Me
+      </button>
     </div>
 
-    <div id="productsGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-      <p class="col-span-full text-center text-slate-500 py-10">Loading products...</p>
+    <!-- Always Logged-In User Bar -->
+    <div id="user-bar" class="hidden mb-4 bg-emerald-50 border border-emerald-200 text-emerald-950 px-4 py-2.5 rounded-2xl text-xs sm:text-sm flex items-center justify-between gap-2">
+      <div>
+        <span class="font-bold bg-emerald-600 text-white text-[11px] px-2 py-0.5 rounded-full mr-1.5">LOGGED IN</span>
+        <strong id="user-email-label"></strong>
+        <span id="user-name-badge" class="text-emerald-800 ml-1"></span>
+      </div>
+      <button onclick="logoutUser()" class="font-bold text-red-600 hover:underline text-xs">Logout</button>
     </div>
+
+    <!-- Hero -->
+    <section class="bg-gradient-to-br from-blue-600 to-blue-700 text-white rounded-3xl p-6 sm:p-7 shadow-sm">
+      <p class="text-xs font-bold tracking-widest uppercase text-blue-200">WELCOME TO EBUY.IN</p>
+      <h1 class="text-2xl sm:text-4xl font-extrabold mt-2 leading-tight">Everything you need.<br />One place.</h1>
+      <p class="text-blue-100 text-sm mt-2">Email OTP login, Google Maps location picker, UPI & COD, instant eBuy.in invoice.</p>
+    </section>
+
+    <!-- Multi-Category Bar -->
+    <section class="mt-7">
+      <p class="text-xs font-bold tracking-widest uppercase text-slate-400">EXPLORE</p>
+      <h2 class="text-xl sm:text-2xl font-extrabold mt-0.5">Shop by category</h2>
+      <div id="category-list" class="flex gap-2 overflow-x-auto no-scrollbar mt-3 pb-1">
+        <button onclick="selectCategory('All')" class="px-4 py-2 rounded-full text-sm font-semibold bg-blue-600 text-white">All</button>
+      </div>
+    </section>
+
+    <!-- Multi-Category Products -->
+    <section class="mt-7">
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p class="text-xs font-bold tracking-widest uppercase text-slate-400">OUR COLLECTION</p>
+          <h2 id="active-section-title" class="text-xl sm:text-2xl font-extrabold mt-0.5">All Categories</h2>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="product-count-badge" class="text-xs font-bold bg-slate-200 text-slate-700 px-2.5 py-1.5 rounded-xl">0 items</span>
+          <select id="sort-select" onchange="applyProductFilters()" class="px-3 py-1.5 text-xs font-semibold bg-white border border-slate-300 rounded-xl">
+            <option value="newest">Sort: Latest</option>
+            <option value="price-low">Price: Low to High</option>
+            <option value="price-high">Price: High to Low</option>
+            <option value="discount">Biggest Discount</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="status-box" class="hidden mt-4 bg-white border border-slate-200 rounded-2xl p-5">
+        <p id="status-title" class="font-bold text-slate-900">Loading...</p>
+        <p id="status-desc" class="text-sm text-slate-500 mt-1"></p>
+      </div>
+
+      <div id="products-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 mt-4"></div>
+    </section>
   </main>
 
-  <!-- Cart & Checkout Drawer / Modal -->
-  <div id="cartModal" class="fixed inset-0 z-40 hidden bg-black/50 flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-lg rounded-2xl shadow-xl overflow-hidden max-h-[92vh] flex flex-col">
-      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-        <h2 class="text-lg font-bold">Your Cart &amp; Checkout</h2>
-        <button onclick="closeCart()" class="text-slate-500 hover:text-slate-800 text-xl font-bold">&times;</button>
+  <!-- Login / Signup Modal with Email OTP + Customer Details -->
+  <div id="auth-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+    <div onclick="closeAuthModal()" class="absolute inset-0 bg-black/50"></div>
+    <div class="relative bg-white w-full max-w-sm rounded-2xl p-6 shadow-xl z-10 max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center mb-3">
+        <h3 class="text-lg font-extrabold">Login / Signup (Email OTP)</h3>
+        <button onclick="closeAuthModal()" class="text-xl font-bold text-slate-400">&times;</button>
       </div>
 
-      <div class="p-5 overflow-y-auto flex-1 space-y-4">
-        <div id="cartItems" class="space-y-2 text-sm"></div>
-        <div class="border-t pt-3 flex justify-between font-bold text-base">
-          <span>Grand Total</span>
-          <span id="cartTotal">₹0</span>
+      <div id="otp-step-1" class="space-y-2.5">
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Customer Name</label>
+          <input id="auth-name" type="text" placeholder="Full Name" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm" />
         </div>
-
-        <!-- Customer Details -->
-        <div class="space-y-3 pt-2 border-t border-slate-200">
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Full Name</label>
-            <input id="customerName" type="text" placeholder="Enter your name" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Email Address (for Invoice)</label>
-            <input id="customerEmail" type="email" placeholder="you@example.com" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Full Delivery Address</label>
-            <textarea id="deliveryAddress" rows="3" placeholder="House/Flat No, Street, Landmark, City, Pincode" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
-          </div>
-
-          <!-- Payment Method -->
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-2">Payment Method</label>
-            <div class="grid grid-cols-2 gap-3">
-              <label class="flex items-center gap-2 border rounded-xl p-3 cursor-pointer">
-                <input type="radio" name="paymentMethod" value="UPI" checked onchange="toggleUpiBox()" class="accent-blue-600" />
-                <span class="text-sm font-medium">UPI Payment</span>
-              </label>
-              <label class="flex items-center gap-2 border rounded-xl p-3 cursor-pointer">
-                <input type="radio" name="paymentMethod" value="COD" onchange="toggleUpiBox()" class="accent-blue-600" />
-                <span class="text-sm font-medium">Cash on Delivery</span>
-              </label>
-            </div>
-          </div>
-
-          <!-- UPI Box -->
-          <div id="upiBox" class="bg-blue-50 border border-blue-200 rounded-xl p-3 text-center">
-            <p class="text-xs text-blue-800 font-medium mb-1">Pay via any UPI App to:</p>
-            <p class="text-sm font-bold text-blue-900 select-all" id="upiIdText">8882489089-2@axl</p>
-            <a id="upiPayLink" href="#" class="inline-block mt-2 bg-blue-600 text-white text-xs font-semibold px-4 py-2 rounded-lg hover:bg-blue-700">
-              Open UPI App to Pay
-            </a>
-          </div>
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Mobile Number</label>
+          <input id="auth-phone" type="tel" pattern="[0-9]{10}" placeholder="10-digit mobile number" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm" />
         </div>
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Email Address *</label>
+          <input id="auth-email" type="email" required placeholder="customer@example.com" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm" />
+        </div>
+        <button onclick="sendEmailOtp()" id="send-otp-btn" class="w-full mt-2 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-sm">
+          Send Login OTP to Email
+        </button>
       </div>
 
-      <div class="px-5 py-4 border-t border-slate-200 bg-slate-50">
-        <button id="placeOrderBtn" onclick="placeOrderAndSendInvoice()" class="w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-3 rounded-xl transition">
-          Confirm Payment &amp; Place Order
+      <div id="otp-step-2" class="hidden mt-3 space-y-2.5">
+        <p class="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 p-2.5 rounded-xl">
+          OTP sent to <strong id="otp-sent-email"></strong>! Enter code to verify and stay logged in.
+        </p>
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Email OTP Code</label>
+          <input id="auth-otp" type="text" maxlength="8" placeholder="Enter OTP" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm tracking-widest font-bold text-center" />
+        </div>
+        <button onclick="verifyEmailOtp()" id="verify-otp-btn" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-xl text-sm">
+          Verify OTP & Login
+        </button>
+        <button type="button" onclick="backToOtpStep1()" class="w-full text-xs text-slate-500 py-1 hover:underline">
+          Change Email / Details
         </button>
       </div>
     </div>
   </div>
 
-  <!-- Invoice Success Modal -->
-  <div id="invoiceModal" class="fixed inset-0 z-50 hidden bg-black/60 flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 space-y-4">
-      <div class="border-b pb-3">
-        <h3 class="text-xl font-extrabold text-blue-600">eBuy.in</h3>
-        <p class="text-xs text-slate-500">Order Confirmed &amp; Tax Invoice</p>
+  <!-- Cart Drawer -->
+  <div id="cart-modal" class="fixed inset-0 z-50 hidden">
+    <div onclick="toggleCart(false)" class="absolute inset-0 bg-black/40"></div>
+    <div class="absolute right-0 top-0 h-full w-full max-w-md bg-white shadow-2xl flex flex-col">
+      <div class="p-4 border-b flex items-center justify-between">
+        <h3 class="text-lg font-extrabold">Your Cart</h3>
+        <button onclick="toggleCart(false)" class="text-slate-500 font-bold text-xl px-2">&times;</button>
       </div>
-      <div id="invoiceContent" class="text-sm space-y-1.5 whitespace-pre-line"></div>
-      <div class="flex gap-2 pt-2">
-        <button onclick="window.print()" class="flex-1 bg-slate-800 text-white py-2.5 rounded-xl text-sm font-semibold">Print / Save PDF</button>
-        <button onclick="closeInvoiceModal()" class="flex-1 bg-blue-600 text-white py-2.5 rounded-xl text-sm font-semibold">Done</button>
+      <div id="cart-items" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
+      <div id="cart-footer" class="p-4 border-t bg-slate-50 hidden">
+        <div class="flex justify-between font-bold text-base mb-3">
+          <span>Total Amount</span>
+          <span id="cart-total">₹0</span>
+        </div>
+        <button onclick="openCheckout()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl">Proceed to Checkout</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Checkout Modal (Google Maps Picker + UPI First then COD + Email Invoice) -->
+  <div id="checkout-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+    <div onclick="closeCheckout()" class="absolute inset-0 bg-black/50"></div>
+    <div class="relative bg-white w-full max-w-lg rounded-2xl p-6 shadow-xl z-10 max-h-[92vh] overflow-y-auto">
+      <div class="flex justify-between items-center mb-3">
+        <h3 class="text-xl font-extrabold">Checkout, Map Location & Payment</h3>
+        <button onclick="closeCheckout()" class="text-xl font-bold text-slate-400">&times;</button>
+      </div>
+
+      <form id="checkout-form" onsubmit="placeOrder(event)" class="space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="text-xs font-semibold text-slate-600">Customer Name *</label>
+            <input required id="cust-name" type="text" placeholder="Full Name" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-600">Customer Email (Invoice Mail) *</label>
+            <input required id="cust-email" type="email" placeholder="customer@mail.com" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm" />
+          </div>
+        </div>
+
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Mobile Number *</label>
+          <input required id="cust-phone" type="tel" pattern="[0-9]{10}" placeholder="10-digit mobile" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm" />
+        </div>
+
+        <!-- Google Maps Location Picker -->
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <label class="text-xs font-bold text-slate-800">Pick Location on Google Maps *</label>
+            <button type="button" onclick="useCurrentGpsOnMap()" class="text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg">
+              Use My Current GPS
+            </button>
+          </div>
+          <input id="map-search-input" type="text" placeholder="Search place / area on Google Maps..." class="w-full px-3 py-1.5 bg-white border rounded-xl text-xs" />
+          <div id="google-map-canvas" class="w-full h-48 rounded-xl border border-slate-300 bg-slate-200 flex items-center justify-center text-xs text-slate-600 text-center p-3">
+            Google Map loading... (Add GOOGLE_MAPS_API_KEY in config.js for interactive map)
+          </div>
+          <div class="text-[11px] text-slate-600 flex justify-between flex-wrap gap-1">
+            <span>Selected Coords: <b id="picked-coords-label">Not picked yet</b></span>
+            <span id="picked-map-link-wrap"></span>
+          </div>
+        </div>
+
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Full Delivery Address *</label>
+          <textarea required id="cust-address" rows="2" placeholder="House no, Street, Landmark" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"></textarea>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-xs font-semibold text-slate-600">City *</label>
+            <input required id="cust-city" type="text" placeholder="City" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-600">Pincode *</label>
+            <input required id="cust-pincode" type="text" pattern="[0-9]{6}" placeholder="6-digit PIN" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm" />
+          </div>
+        </div>
+
+        <!-- Payment Order: First UPI, Then COD -->
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Payment Method (UPI First, Then COD) *</label>
+          <select id="cust-payment" onchange="toggleUpiBox()" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm bg-white font-semibold">
+            <option value="UPI">1. UPI Payment (Recommended - Instant Pay)</option>
+            <option value="COD">2. Cash on Delivery (COD)</option>
+          </select>
+        </div>
+
+        <!-- UPI Payment Box -->
+        <div id="upi-box" class="bg-blue-50 border border-blue-200 rounded-xl p-3 space-y-2">
+          <div class="text-xs text-blue-950">
+            <p class="font-bold">Pay Amount: <span id="upi-pay-amount">₹0</span></p>
+            <p class="mt-0.5">UPI ID: <strong id="store-upi-display" class="select-all"></strong></p>
+            <a id="upi-intent-link" href="#" class="inline-block mt-1.5 bg-blue-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg">
+              Pay via UPI App
+            </a>
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-700">UPI UTR / Transaction Ref</label>
+            <input id="upi-ref-input" type="text" placeholder="Enter 12-digit UPI UTR after payment" class="w-full mt-1 px-3 py-1.5 bg-white border rounded-lg text-xs" />
+          </div>
+          <div class="flex items-center justify-between pt-1">
+            <span class="text-xs font-bold">Status: <span id="upi-status-badge" class="text-amber-700">Pending</span></span>
+            <button type="button" onclick="checkUpiPaymentStatus()" class="text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg">
+              Check Payment Status
+            </button>
+          </div>
+        </div>
+
+        <button id="place-order-btn" type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl mt-2">
+          Place Order & Send eBuy.in Invoice
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Orders Modal -->
+  <div id="orders-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+    <div onclick="closeOrdersModal()" class="absolute inset-0 bg-black/50"></div>
+    <div class="relative bg-white w-full max-w-2xl rounded-2xl p-6 shadow-xl z-10 max-h-[88vh] overflow-y-auto">
+      <div class="flex justify-between items-center mb-3">
+        <h3 id="orders-modal-title" class="text-xl font-extrabold">My Orders & Tracking</h3>
+        <button onclick="closeOrdersModal()" class="text-xl font-bold text-slate-400">&times;</button>
+      </div>
+      <div class="flex gap-2 mb-4">
+        <input id="modal-track-input" type="text" placeholder="Search Order No (e.g. EBUY-849201)" class="w-full px-3 py-2 border rounded-xl text-xs" />
+        <button onclick="trackOrderFromModal()" class="bg-slate-900 text-white text-xs font-bold px-4 rounded-xl">Track</button>
+      </div>
+      <div id="orders-modal-body" class="space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- eBuy.in Invoice Modal -->
+  <div id="invoice-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+    <div onclick="closeInvoiceModal()" class="absolute inset-0 bg-black/50"></div>
+    <div class="relative bg-white w-full max-w-xl rounded-2xl p-6 shadow-xl z-10 max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center mb-3">
+        <span class="text-xs font-bold bg-blue-100 text-blue-800 px-2.5 py-1 rounded-full">INVOICE • eBuy.in</span>
+        <button onclick="closeInvoiceModal()" class="text-xl font-bold text-slate-400">&times;</button>
+      </div>
+      <div id="invoice-printable-area" class="border border-slate-200 rounded-2xl p-5 bg-white text-xs space-y-3"></div>
+      <div class="flex gap-2 mt-4">
+        <button onclick="printInvoice()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-xs">
+          Print / Save PDF Invoice
+        </button>
+        <button onclick="closeInvoiceModal()" class="px-4 py-2.5 border rounded-xl font-bold text-xs">
+          Close
+        </button>
       </div>
     </div>
   </div>
 
   <script>
-    const { createClient } = supabase;
-    const supabaseClient = createClient(SUPABASE_CONFIG.URL, SUPABASE_CONFIG.ANON_KEY);
-
+    let db = null;
+    let currentUser = null;
+    let savedCustomer = JSON.parse(localStorage.getItem("ebuy_customer_profile") || "null");
     let allProducts = [];
+    let selectedCategory = "All";
     let cart = JSON.parse(localStorage.getItem("ebuy_cart") || "[]");
-    let activeCategory = "All";
+    let upiVerifiedPaid = false;
+    let deferredInstallPrompt = null;
 
-    document.getElementById("upiIdText").textContent = SUPABASE_CONFIG.UPI_ID;
+    let gMap = null;
+    let gMarker = null;
+    let pickedLatLng = null;
+    let googleMapsScriptLoaded = false;
 
-    async function loadProducts() {
-      const { data, error } = await supabaseClient.from("products").select("*").order("created_at", { ascending: false });
-      const grid = document.getElementById("productsGrid");
-      if (error || !data || data.length === 0) {
-        grid.innerHTML = `<p class="col-span-full text-center text-slate-500 py-10">No products found. Add products from Admin Panel.</p>`;
-        return;
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      document.getElementById("install-app-btn")?.classList.remove("hidden");
+    });
+
+    window.addEventListener("appinstalled", () => {
+      deferredInstallPrompt = null;
+      document.getElementById("install-app-btn")?.classList.add("hidden");
+    });
+
+    async function installPwaApp() {
+      if (!deferredInstallPrompt) return alert("Use browser menu -> Install app / Add to Home Screen.");
+      deferredInstallPrompt.prompt();
+      const { outcome } = await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      if (outcome === "accepted") document.getElementById("install-app-btn")?.classList.add("hidden");
+    }
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch((err) => console.error("SW error:", err));
+      });
+    }
+
+    async function showOfferPush(title, body) {
+      if (!("Notification" in window) || Notification.permission !== "granted") return;
+      const reg = await navigator.serviceWorker.getRegistration();
+      const opts = { body, icon: "https://placehold.co/192x192/2563eb/ffffff?text=eBuy" };
+      if (reg && reg.showNotification) reg.showNotification(title, opts);
+      else new Notification(title, opts);
+    }
+
+    async function triggerSampleOfferNotification() {
+      if (!("Notification" in window)) return alert("Notifications not supported.");
+      if (Notification.permission !== "granted") {
+        const perm = await Notification.requestPermission();
+        if (perm !== "granted") return alert("Notification permission blocked.");
       }
-      allProducts = data;
-      renderCategories();
-      renderProducts();
-    }
-
-    function renderCategories() {
-      const cats = ["All", ...new Set(allProducts.map(p => p.category || "General"))];
-      document.getElementById("categoryFilters").innerHTML = cats.map(c => `
-        <button onclick="filterCategory('${c}')" class="px-3 py-1.5 rounded-full text-xs font-semibold transition ${
-          activeCategory === c ? "bg-blue-600 text-white" : "bg-white border border-slate-300 text-slate-700 hover:bg-slate-100"
-        }">${c}</button>
-      `).join("");
-    }
-
-    function filterCategory(cat) {
-      activeCategory = cat;
-      renderCategories();
-      renderProducts();
-    }
-
-    function renderProducts() {
-      const list = activeCategory === "All" ? allProducts : allProducts.filter(p => (p.category || "General") === activeCategory);
-      document.getElementById("productsGrid").innerHTML = list.map(p => `
-        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm flex flex-col">
-          <img src="${p.image_url || 'https://via.placeholder.com/300x200?text=eBuy.in'}" alt="${p.name}" class="w-full h-40 object-cover bg-slate-100" />
-          <div class="p-3 flex-1 flex flex-col">
-            <span class="text-[11px] font-medium text-blue-600 mb-0.5">${p.category || "General"}</span>
-            <h3 class="text-sm font-bold text-slate-800 line-clamp-2 flex-1">${p.name}</h3>
-            <p class="text-base font-extrabold text-slate-900 mt-2">₹${p.price}</p>
-            <button onclick='addToCart(${JSON.stringify({ id: p.id, name: p.name, price: Number(p.price) })})' class="mt-2.5 w-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold py-2 rounded-xl transition">
-              Add to Cart
-            </button>
-          </div>
-        </div>
-      `).join("");
-    }
-
-    function addToCart(product) {
-      const existing = cart.find(i => i.id === product.id);
-      if (existing) existing.qty += 1;
-      else cart.push({ ...product, qty: 1 });
-      saveCart();
-      updateCartUI();
-    }
-
-    function updateQty(id, delta) {
-      const item = cart.find(i => i.id === id);
-      if (!item) return;
-      item.qty += delta;
-      if (item.qty <= 0) cart = cart.filter(i => i.id !== id);
-      saveCart();
-      updateCartUI();
-    }
-
-    function saveCart() {
-      localStorage.setItem("ebuy_cart", JSON.stringify(cart));
-    }
-
-    function updateCartUI() {
-      const count = cart.reduce((s, i) => s + i.qty, 0);
-      const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
-      document.getElementById("cartCount").textContent = count;
-      document.getElementById("cartTotal").textContent = `₹${total}`;
-      document.getElementById("upiPayLink").href = `upi://pay?pa=${encodeURIComponent(SUPABASE_CONFIG.UPI_ID)}&pn=${encodeURIComponent(SUPABASE_CONFIG.UPI_NAME)}&am=${total}&cu=INR`;
-
-      const container = document.getElementById("cartItems");
-      if (cart.length === 0) {
-        container.innerHTML = `<p class="text-slate-500 text-center py-4">Your cart is empty.</p>`;
-        return;
-      }
-      container.innerHTML = cart.map(i => `
-        <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
-          <div>
-            <p class="font-semibold text-slate-800">${i.name}</p>
-            <p class="text-xs text-slate-500">₹${i.price} x ${i.qty} = ₹${i.price * i.qty}</p>
-          </div>
-          <div class="flex items-center gap-2">
-            <button onclick="updateQty('${i.id}', -1)" class="w-6 h-6 bg-slate-200 rounded-md font-bold">-</button>
-            <span class="text-xs font-bold">${i.qty}</span>
-            <button onclick="updateQty('${i.id}', 1)" class="w-6 h-6 bg-slate-200 rounded-md font-bold">+</button>
-          </div>
-        </div>
-      `).join("");
-    }
-
-    function openCart() {
-      updateCartUI();
-      document.getElementById("cartModal").classList.remove("hidden");
-    }
-
-    function closeCart() {
-      document.getElementById("cartModal").classList.add("hidden");
-    }
-
-    function toggleUpiBox() {
-      const method = document.querySelector('input[name="paymentMethod"]:checked').value;
-      document.getElementById("upiBox").classList.toggle("hidden", method !== "UPI");
-    }
-
-    async function placeOrderAndSendInvoice() {
-      if (cart.length === 0) {
-        alert("Cart is empty!");
-        return;
-      }
-      const customerName = document.getElementById("customerName").value.trim();
-      const customerEmail = document.getElementById("customerEmail").value.trim();
-      const deliveryAddress = document.getElementById("deliveryAddress").value.trim();
-      const paymentMethod = document.querySelector('input[name="paymentMethod"]:checked').value;
-
-      if (!customerName || !customerEmail || !deliveryAddress) {
-        alert("Please fill Name, Email, and Full Delivery Address.");
-        return;
-      }
-
-      const totalNum = cart.reduce((s, i) => s + i.price * i.qty, 0);
-      const totalAmount = `₹${totalNum}`;
-      const itemsSummary = cart.map(i => `${i.name} x${i.qty} = ₹${i.price * i.qty}`).join("\n");
-      const orderNumber = `EBUY-${Date.now().toString().slice(-6)}`;
-      const paymentStatus = paymentMethod === "UPI" ? "PAID" : "COD - PENDING";
-
-      const btn = document.getElementById("placeOrderBtn");
-      btn.disabled = true;
-      btn.textContent = "Processing & Sending Invoice...";
-
-      try {
-        // 1. Save Order to Supabase
-        const { error: dbError } = await supabaseClient.from("orders").insert([{
-          order_number: orderNumber,
-          customer_name: customerName,
-          customer_email: customerEmail,
-          delivery_address: deliveryAddress,
-          payment_method: paymentMethod,
-          payment_status: paymentStatus,
-          items_summary: itemsSummary,
-          total_amount: totalAmount
-        }]);
-        if (dbError) throw dbError;
-
-        // 2. Automatically send EmailJS Invoice
-        if (
-          SUPABASE_CONFIG.EMAILJS_PUBLIC_KEY &&
-          !SUPABASE_CONFIG.EMAILJS_PUBLIC_KEY.includes("PASTE_")
-        ) {
-          emailjs.init(SUPABASE_CONFIG.EMAILJS_PUBLIC_KEY);
-          await emailjs.send(
-            SUPABASE_CONFIG.EMAILJS_SERVICE_ID,
-            SUPABASE_CONFIG.EMAILJS_TEMPLATE_ID,
-            {
-              brand_name: SUPABASE_CONFIG.STORE_NAME,
-              order_number: orderNumber,
-              payment_method: paymentMethod,
-              payment_status: paymentStatus,
-              total_amount: totalAmount,
-              customer_name: customerName,
-              to_email: customerEmail,
-              delivery_address: deliveryAddress,
-              gps_coords: "Address provided",
-              items_summary: itemsSummary,
-              email: SUPABASE_CONFIG.STORE_EMAIL
-            }
-          );
-        }
-
-        // 3. Clear cart & Show Invoice Modal
-        cart = [];
-        saveCart();
-        updateCartUI();
-        closeCart();
-
-        document.getElementById("invoiceContent").innerHTML = `
-          <p><b>Order Number:</b> ${orderNumber}</p>
-          <p><b>Customer:</b> ${customerName}</p>
-          <p><b>Email:</b> ${customerEmail}</p>
-          <p><b>Payment:</b> ${paymentMethod} (${paymentStatus})</p>
-          <p><b>Address:</b> ${deliveryAddress}</p>
-          <hr class="my-2"/>
-          <p><b>Items Ordered:</b>\n${itemsSummary}</p>
-          <hr class="my-2"/>
-          <p class="text-base font-bold">Grand Total: ${totalAmount}</p>
-          <p class="text-xs text-green-700 font-medium mt-2">Invoice sent to ${customerEmail}!</p>
-        `;
-        document.getElementById("invoiceModal").classList.remove("hidden");
-      } catch (err) {
-        console.error(err);
-        alert("Error: " + (err.message || err));
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Confirm Payment & Place Order";
-      }
-    }
-
-    function closeInvoiceModal() {
-      document.getElementById("invoiceModal").classList.add("hidden");
-    }
-
-    updateCartUI();
-    loadProducts();
-  </script>
-</body>
-</html>
+      const top = allProducts[0];
+      showOfferPush(top ? `Offer: ${top.name} @ ₹
