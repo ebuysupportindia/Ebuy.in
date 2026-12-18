@@ -293,25 +293,27 @@
 
   <!-- eBuy.in Invoice Modal -->
   <div id="invoice-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
-    <div onclick="closeInvoiceModal()" class="absolute inset-0 bg-black/50"></div>
+    <div onclick="continueToShopping()" class="absolute inset-0 bg-black/50"></div>
     <div class="relative bg-white w-full max-w-xl rounded-2xl p-6 shadow-xl z-10 max-h-[90vh] overflow-y-auto">
       <div class="flex justify-between items-center mb-3">
         <span class="text-xs font-bold bg-blue-100 text-blue-800 px-2.5 py-1 rounded-full">INVOICE • eBuy.in</span>
-        <button onclick="closeInvoiceModal()" class="text-xl font-bold text-slate-400">&times;</button>
+        <button onclick="continueToShopping()" class="text-xl font-bold text-slate-400">&times;</button>
       </div>
       <div id="invoice-printable-area" class="border border-slate-200 rounded-2xl p-5 bg-white text-xs space-y-3"></div>
       <div class="flex gap-2 mt-4">
         <button onclick="printInvoice()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-xs">
           Print / Save PDF Invoice
         </button>
-        <button onclick="closeInvoiceModal()" class="px-4 py-2.5 border rounded-xl font-bold text-xs">
-          Close
+        <button onclick="continueToShopping()" class="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-bold text-xs">
+          Continue to Shopping
         </button>
       </div>
     </div>
   </div>
 
   <script>
+    const ADMIN_INVOICE_EMAIL = "ebuysupportindia@gmail.com";
+
     let db = null;
     let currentUser = null;
     let savedCustomer = JSON.parse(localStorage.getItem("ebuy_customer_profile") || "null");
@@ -320,6 +322,7 @@
     let cart = JSON.parse(localStorage.getItem("ebuy_cart") || "[]");
     let upiVerifiedPaid = false;
     let deferredInstallPrompt = null;
+    let cachedOrdersList = [];
 
     // Leaflet Map state
     let leafMap = null;
@@ -841,18 +844,14 @@
         tracking_history: [{ status: "Placed", location: custAddress, gps: gpsCoordsStr, time: new Date().toLocaleString() }]
       };
 
-      // Open UPI app intent
       const upiUrl = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${upiName}&am=${totalAmount}&cu=INR&tn=${encodeURIComponent(orderNumber)}`;
       window.location.href = upiUrl;
 
-      // Save order in Supabase
       const { error } = await db.from("orders").insert([orderPayload]);
       if (error) return alert("Order save failed: " + error.message);
 
-      // Send invoice email to customer
       await sendEmailInvoiceToCustomer(orderPayload);
 
-      // Clear cart, close checkout, and auto-redirect to homepage
       cart = [];
       saveCart();
       closeCheckout();
@@ -874,23 +873,34 @@
 
       if (!hasEmailJs) return { sent: false, reason: "EmailJS not configured" };
 
+      const baseParams = {
+        customer_name: orderObj.customer_name,
+        customer_email: orderObj.customer_email,
+        brand_name: SUPABASE_CONFIG.STORE_NAME || "eBuy.in",
+        order_number: orderObj.order_number,
+        total_amount: `₹${orderObj.total_amount}`,
+        payment_method: orderObj.payment_method,
+        payment_status: orderObj.payment_status,
+        delivery_address: `${orderObj.address}, ${orderObj.city} - ${orderObj.pincode}`,
+        gps_coords: orderObj.gps_coords || "N/A",
+        items_summary: itemsSummary
+      };
+
       try {
         await emailjs.send(
           SUPABASE_CONFIG.EMAILJS_SERVICE_ID,
           SUPABASE_CONFIG.EMAILJS_TEMPLATE_ID,
-          {
-            to_email: orderObj.customer_email,
-            customer_name: orderObj.customer_name,
-            brand_name: SUPABASE_CONFIG.STORE_NAME || "eBuy.in",
-            order_number: orderObj.order_number,
-            total_amount: `₹${orderObj.total_amount}`,
-            payment_method: orderObj.payment_method,
-            payment_status: orderObj.payment_status,
-            delivery_address: `${orderObj.address}, ${orderObj.city} - ${orderObj.pincode}`,
-            gps_coords: orderObj.gps_coords || "N/A",
-            items_summary: itemsSummary
-          }
+          { ...baseParams, to_email: orderObj.customer_email }
         );
+
+        if (orderObj.customer_email.toLowerCase() !== ADMIN_INVOICE_EMAIL) {
+          await emailjs.send(
+            SUPABASE_CONFIG.EMAILJS_SERVICE_ID,
+            SUPABASE_CONFIG.EMAILJS_TEMPLATE_ID,
+            { ...baseParams, to_email: ADMIN_INVOICE_EMAIL }
+          );
+        }
+
         return { sent: true };
       } catch (err) {
         return { sent: false, reason: err.message };
@@ -915,7 +925,7 @@
           <div>
             <h2 class="text-2xl font-extrabold text-blue-600">eBuy.in</h2>
             <p class="text-[11px] text-slate-500">${SUPABASE_CONFIG.STORE_ADDRESS || "eBuy.in Official Store"}</p>
-            <p class="text-[11px] text-slate-500">Email: ${SUPABASE_CONFIG.STORE_EMAIL || "support@ebuy.in"}</p>
+            <p class="text-[11px] text-slate-500">Email: ${ADMIN_INVOICE_EMAIL}</p>
           </div>
           <div class="text-right">
             <p class="font-extrabold text-sm text-slate-900">TAX / ORDER INVOICE</p>
@@ -964,6 +974,15 @@
       document.getElementById("invoice-modal").classList.remove("hidden");
     }
 
+    function continueToShopping() {
+      closeInvoiceModal();
+      closeOrdersModal();
+      selectedCategory = "All";
+      renderCategories();
+      applyProductFilters();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
     function closeInvoiceModal() {
       document.getElementById("invoice-modal").classList.add("hidden");
     }
@@ -977,6 +996,13 @@
         <body class="p-6">${content}<script>window.print();<\/script></body></html>
       `);
       win.document.close();
+    }
+
+    function downloadInvoiceFromOrder(orderNumber) {
+      const orderObj = cachedOrdersList.find(o => o.order_number === orderNumber);
+      if (!orderObj) return alert("Order invoice data nahi mila.");
+      showEbuyInvoiceModal(orderObj, `Copy sent to ${orderObj.customer_email} & ${ADMIN_INVOICE_EMAIL}`);
+      setTimeout(() => printInvoice(), 250);
     }
 
     async function placeOrder(e) {
@@ -1035,7 +1061,7 @@
 
       const mailRes = await sendEmailInvoiceToCustomer(orderPayload);
       const mailStatusText = mailRes.sent
-        ? `Invoice emailed to ${custEmail}`
+        ? `Invoice emailed to ${custEmail} & ${ADMIN_INVOICE_EMAIL}`
         : `Invoice ready for ${custEmail} (configure EmailJS in config.js for auto-email)`;
 
       cart = [];
@@ -1045,12 +1071,13 @@
     }
 
     function renderOrderCards(orders) {
+      cachedOrdersList = orders || [];
       const body = document.getElementById("orders-modal-body");
-      if (!orders || !orders.length) {
+      if (!cachedOrdersList.length) {
         body.innerHTML = `<p class="text-sm text-slate-500">No orders found.</p>`;
         return;
       }
-      body.innerHTML = orders.map(o => `
+      body.innerHTML = cachedOrdersList.map(o => `
         <div class="border border-slate-200 rounded-2xl p-4 bg-slate-50 space-y-2">
           <div class="flex flex-wrap justify-between items-center gap-2">
             <div>
@@ -1072,6 +1099,9 @@
             ${(o.items || []).map(i => `<div>• ${i.name} (Size: ${i.size || "-"}, SKU: ${i.sku || "-"}) × ${i.qty} = ₹${i.price * i.qty}</div>`).join("")}
             <div class="font-extrabold pt-1 border-t">Total: ₹${o.total_amount}</div>
           </div>
+          <button onclick="downloadInvoiceFromOrder('${o.order_number}')" class="mt-2 w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded-xl text-xs">
+            Download Invoice (PDF / Print)
+          </button>
         </div>
       `).join("");
     }
