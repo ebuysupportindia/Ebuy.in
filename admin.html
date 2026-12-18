@@ -15,18 +15,48 @@
 </head>
 <body class="text-slate-900 pb-12">
 
+  <!-- ADMIN LOCK SCREEN -->
+  <div id="admin-lock-screen" class="fixed inset-0 z-50 bg-slate-900/95 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl p-6 shadow-2xl space-y-4">
+      <div class="text-center space-y-1">
+        <div class="inline-flex items-center gap-1.5">
+          <span class="text-2xl font-extrabold text-[#2874f0]">eBuy.in</span>
+          <span class="px-2 py-0.5 rounded-full bg-slate-900 text-white text-[10px] font-extrabold">ADMIN</span>
+        </div>
+        <h2 class="text-base font-extrabold text-slate-900 pt-1">Admin Panel Locked</h2>
+        <p id="lock-reason-msg" class="text-xs text-slate-500">Continue karne ke liye Admin PIN enter karein.</p>
+      </div>
+
+      <form onsubmit="unlockAdminPanel(event)" class="space-y-3">
+        <input id="admin-pin-input" type="password" inputmode="numeric" required placeholder="Enter Admin PIN"
+          class="w-full px-4 py-3 border border-slate-300 rounded-xl text-center text-lg font-extrabold tracking-widest outline-none focus:border-[#2874f0]" />
+        <p id="admin-pin-error" class="hidden text-xs font-bold text-rose-600 text-center">Galat PIN! Dobara try karein.</p>
+        <button type="submit" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white font-extrabold py-3 rounded-xl text-sm">
+          Unlock Admin Panel
+        </button>
+      </form>
+
+      <a href="index.html" class="block text-center text-xs font-bold text-slate-500 hover:text-slate-800">
+        &larr; Back to Store
+      </a>
+    </div>
+  </div>
+
   <!-- Header -->
   <header class="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 py-3">
     <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-2">
         <span class="text-xl font-extrabold text-[#2874f0]">eBuy.in</span>
         <span class="px-2 py-0.5 rounded-full bg-slate-900 text-white text-[10px] font-extrabold">ADMIN</span>
+        <span id="session-timer-badge" class="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-[10px] font-extrabold" title="Auto-lock timer">
+          10:00
+        </span>
       </div>
       <div class="flex items-center gap-2">
         <a href="index.html" class="px-3 py-1.5 rounded-full border border-slate-300 text-xs font-bold hover:bg-slate-50">
           &larr; Back to Store
         </a>
-        <button onclick="lockAdminPanel()" class="px-3 py-1.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold">
+        <button onclick="lockAdminPanel('Aapne panel manually lock kiya.')" class="px-3 py-1.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold">
           Lock Panel
         </button>
       </div>
@@ -118,8 +148,115 @@
 
   <script>
     const FALLBACK_IMG = "https://placehold.co/400x400/f1f5f9/475569?text=eBuy";
+    // --- AUTO-LOCK & SESSION SETTINGS ---
+    const INACTIVITY_TIMEOUT_MS = 10 * 60 * 1000; // 10 minutes (change to 5 * 60 * 1000 for 5 min)
+    const DEFAULT_ADMIN_PIN = "1234"; // Change here or set ADMIN_PIN in config.js
+    const SESSION_KEY = "ebuy_admin_unlocked_at";
+
     let db = null;
     let adminProducts = [];
+    let inactivityInterval = null;
+    let lastActivityAt = Date.now();
+    let isUnlocked = false;
+
+    function getAdminPin() {
+      return (typeof SUPABASE_CONFIG !== "undefined" && SUPABASE_CONFIG.ADMIN_PIN)
+        ? String(SUPABASE_CONFIG.ADMIN_PIN)
+        : DEFAULT_ADMIN_PIN;
+    }
+
+    function formatCountdown(ms) {
+      const totalSec = Math.max(0, Math.floor(ms / 1000));
+      const m = String(Math.floor(totalSec / 60)).padStart(2, "0");
+      const s = String(totalSec % 60).padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    function resetInactivityTimer() {
+      if (!isUnlocked) return;
+      lastActivityAt = Date.now();
+      sessionStorage.setItem(SESSION_KEY, String(lastActivityAt));
+    }
+
+    function startSessionWatch() {
+      stopSessionWatch();
+      lastActivityAt = Date.now();
+      sessionStorage.setItem(SESSION_KEY, String(lastActivityAt));
+
+      const badge = document.getElementById("session-timer-badge");
+      if (badge) badge.textContent = formatCountdown(INACTIVITY_TIMEOUT_MS);
+
+      inactivityInterval = setInterval(() => {
+        if (!isUnlocked) return;
+        const stored = Number(sessionStorage.getItem(SESSION_KEY) || lastActivityAt);
+        const elapsed = Date.now() - stored;
+        const remaining = INACTIVITY_TIMEOUT_MS - elapsed;
+
+        if (badge) {
+          badge.textContent = formatCountdown(remaining);
+          badge.className = remaining <= 60000
+            ? "px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-600 text-[10px] font-extrabold"
+            : "px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-[10px] font-extrabold";
+        }
+
+        if (remaining <= 0) {
+          lockAdminPanel("Inactivity ke kaaran session auto-lock ho gaya.");
+        }
+      }, 1000);
+    }
+
+    function stopSessionWatch() {
+      if (inactivityInterval) {
+        clearInterval(inactivityInterval);
+        inactivityInterval = null;
+      }
+    }
+
+    function bindActivityEvents() {
+      ["mousemove", "mousedown", "keydown", "scroll", "touchstart", "click"].forEach((evt) => {
+        window.addEventListener(evt, resetInactivityTimer, { passive: true });
+      });
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible" && isUnlocked) {
+          const stored = Number(sessionStorage.getItem(SESSION_KEY) || 0);
+          if (!stored || Date.now() - stored >= INACTIVITY_TIMEOUT_MS) {
+            lockAdminPanel("Inactivity ke kaaran session auto-lock ho gaya.");
+          }
+        }
+      });
+    }
+
+    function unlockAdminPanel(e) {
+      e.preventDefault();
+      const input = document.getElementById("admin-pin-input");
+      const errEl = document.getElementById("admin-pin-error");
+      const entered = input.value.trim();
+
+      if (entered !== getAdminPin()) {
+        errEl.classList.remove("hidden");
+        input.value = "";
+        input.focus();
+        return;
+      }
+
+      errEl.classList.add("hidden");
+      input.value = "";
+      isUnlocked = true;
+      document.getElementById("admin-lock-screen").classList.add("hidden");
+      startSessionWatch();
+      loadAdminProducts();
+      loadAdminOrders();
+    }
+
+    function lockAdminPanel(reasonMsg = "Continue karne ke liye Admin PIN enter karein.") {
+      isUnlocked = false;
+      stopSessionWatch();
+      sessionStorage.removeItem(SESSION_KEY);
+      document.getElementById("lock-reason-msg").textContent = reasonMsg;
+      document.getElementById("admin-pin-error").classList.add("hidden");
+      document.getElementById("admin-pin-input").value = "";
+      document.getElementById("admin-lock-screen").classList.remove("hidden");
+    }
 
     function initAdmin() {
       if (typeof SUPABASE_CONFIG === "undefined" || !SUPABASE_CONFIG.URL || SUPABASE_CONFIG.URL.includes("YOUR_PROJECT_ID")) {
@@ -129,8 +266,19 @@
       db = window.supabase.createClient(SUPABASE_CONFIG.URL, SUPABASE_CONFIG.ANON_KEY, {
         auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
       });
-      loadAdminProducts();
-      loadAdminOrders();
+
+      bindActivityEvents();
+
+      const stored = Number(sessionStorage.getItem(SESSION_KEY) || 0);
+      if (stored && Date.now() - stored < INACTIVITY_TIMEOUT_MS) {
+        isUnlocked = true;
+        document.getElementById("admin-lock-screen").classList.add("hidden");
+        startSessionWatch();
+        loadAdminProducts();
+        loadAdminOrders();
+      } else {
+        lockAdminPanel("Continue karne ke liye Admin PIN enter karein.");
+      }
     }
 
     function switchAdminTab(tab) {
@@ -143,10 +291,6 @@
       document.getElementById("tab-orders").className = !isProd
         ? "px-4 py-2 rounded-xl text-xs font-extrabold bg-[#2874f0] text-white"
         : "px-4 py-2 rounded-xl text-xs font-extrabold bg-white border border-slate-300 text-slate-700";
-    }
-
-    function lockAdminPanel() {
-      window.location.href = "index.html";
     }
 
     function downloadSampleCsv() {
@@ -250,6 +394,7 @@
 
     async function addSingleProduct(e) {
       e.preventDefault();
+      if (!isUnlocked) return lockAdminPanel();
       const btn = document.getElementById("add-product-btn");
       const mrp = Number(document.getElementById("p-mrp").value || 0);
       const price = Number(document.getElementById("p-price").value || 0);
@@ -286,6 +431,7 @@
     }
 
     async function uploadProductsFromExcel() {
+      if (!isUnlocked) return lockAdminPanel();
       const fileInput = document.getElementById("excel-file-input");
       const statusEl = document.getElementById("bulk-upload-status");
       const btn = document.getElementById("bulk-upload-btn");
@@ -366,6 +512,7 @@
     }
 
     async function deleteProduct(id) {
+      if (!isUnlocked) return lockAdminPanel();
       if (!confirm("Delete this product?")) return;
       const { error } = await db.from("products").delete().eq("id", id);
       if (error) return alert(error.message);
@@ -399,6 +546,7 @@
     }
 
     async function updateOrderStatus(orderNumber, status) {
+      if (!isUnlocked) return lockAdminPanel();
       const { error } = await db.from("orders").update({ order_status: status }).eq("order_number", orderNumber);
       if (error) alert(error.message);
     }
