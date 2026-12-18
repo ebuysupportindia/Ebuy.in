@@ -203,7 +203,7 @@
           <input required id="cust-phone" type="tel" pattern="[0-9]{10}" placeholder="10-digit mobile" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm" />
         </div>
 
-        <!-- Leaflet / OpenStreetMap Location Picker -->
+        <!-- Leaflet / OpenStreetMap Location Picker (Map Canvas Hidden) -->
         <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2">
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <label class="text-xs font-bold text-slate-800">Pick Location on Map (Free, No API Key) *</label>
@@ -215,7 +215,7 @@
             <input id="map-search-input" type="text" onkeydown="if(event.key==='Enter'){event.preventDefault();searchMapPlace();}" placeholder="Search place / area (e.g. Connaught Place, Delhi)..." class="flex-1 px-3 py-1.5 bg-white border rounded-xl text-xs" />
             <button type="button" onclick="searchMapPlace()" class="px-3 py-1.5 bg-slate-900 text-white rounded-xl text-xs font-bold">Search</button>
           </div>
-          <div id="google-map-canvas" class="w-full h-48 rounded-xl border border-slate-300 bg-slate-200 z-0"></div>
+          <div id="google-map-canvas" class="hidden w-full h-48 rounded-xl border border-slate-300 bg-slate-200 z-0"></div>
           <div class="text-[11px] text-slate-600 flex justify-between flex-wrap gap-1">
             <span>Selected Coords: <b id="picked-coords-label">Not picked yet</b></span>
             <span id="picked-map-link-wrap"></span>
@@ -674,27 +674,11 @@
       document.getElementById("cart-modal").classList.toggle("hidden", !open);
     }
 
-    // Leaflet + OpenStreetMap Location Picker (No API key needed)
+    // Leaflet + OpenStreetMap Location Picker (Canvas hidden, GPS & Search active)
     function initLeafletMapPicker() {
       const defaultCenter = pickedLatLng || { lat: 28.6139, lng: 77.2090 };
-      if (!leafMap) {
-        leafMap = L.map("google-map-canvas").setView([defaultCenter.lat, defaultCenter.lng], 14);
-        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-          attribution: "&copy; OpenStreetMap"
-        }).addTo(leafMap);
-
-        leafMarker = L.marker([defaultCenter.lat, defaultCenter.lng], { draggable: true }).addTo(leafMap);
-        leafMarker.on("dragend", () => {
-          const pos = leafMarker.getLatLng();
-          setPickedLocation(pos.lat, pos.lng, true);
-        });
-
-        leafMap.on("click", (e) => {
-          leafMarker.setLatLng(e.latlng);
-          setPickedLocation(e.latlng.lat, e.latlng.lng, true);
-        });
-      }
-      setTimeout(() => leafMap.invalidateSize(), 150);
+      const mapEl = document.getElementById("google-map-canvas");
+      if (mapEl) mapEl.classList.add("hidden");
       setPickedLocation(defaultCenter.lat, defaultCenter.lng, false);
     }
 
