@@ -52,7 +52,7 @@
           <span class="font-bold">&rsaquo;</span>
         </button>
         <div class="flex items-center gap-1.5 shrink-0">
-          <button id="install-app-btn" onclick="installPwaApp()" class="hidden px-2 py-0.5 text-[10px] font-bold bg-emerald-600 text-white rounded-full">
+          <button id="install-app-btn" onclick="installPwaApp()" class="hidden px-2 py-0.5 text-[10px] font-bold bg-[#2874f0] text-white rounded-full">
             Install
           </button>
           <button id="auth-btn" onclick="openAuthModal()" class="px-2 py-0.5 text-[10px] font-bold bg-white text-[#2874f0] border border-blue-200 rounded-full">
@@ -76,14 +76,16 @@
 
   <main class="max-w-5xl mx-auto px-3 pt-3 space-y-4">
 
-    <!-- Profile Bar (Theme-Matched Blue/White) -->
-    <div id="user-bar" class="hidden bg-white border border-blue-200 text-slate-900 px-3.5 py-2 rounded-xl text-xs flex items-center justify-between gap-2 shadow-xs">
+    <!-- Profile Bar (Clean Theme-Matched CSS, No Green) -->
+    <div id="user-bar" class="hidden bg-white border border-slate-200 text-slate-900 px-3.5 py-2 rounded-2xl text-xs flex items-center justify-between gap-2 shadow-xs">
       <div class="flex items-center gap-2 min-w-0">
         <span class="w-6 h-6 rounded-full bg-[#2874f0] text-white flex items-center justify-center text-xs shrink-0">👤</span>
-        <span class="font-extrabold bg-[#ffe500] text-slate-900 text-[10px] px-2 py-0.5 rounded-full shrink-0 border border-yellow-300">PROFILE</span>
+        <span class="font-extrabold bg-blue-50 text-[#2874f0] border border-blue-200 text-[10px] px-2 py-0.5 rounded-full shrink-0">PROFILE</span>
         <strong id="user-name-label" class="truncate text-sm text-slate-900"></strong>
       </div>
-      <button onclick="logoutUser()" class="font-bold text-rose-600 shrink-0 hover:underline">Logout</button>
+      <button onclick="logoutUser()" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-600 border border-slate-200 font-bold shrink-0 transition-colors">
+        Logout
+      </button>
     </div>
 
     <!-- Icon Category Strip -->
@@ -210,11 +212,11 @@
         </button>
       </div>
       <div id="otp-step-2" class="hidden mt-3 space-y-2.5">
-        <p class="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 p-2.5 rounded-xl">
+        <p class="text-xs text-blue-900 bg-blue-50 border border-blue-200 p-2.5 rounded-xl">
           OTP sent to <strong id="otp-sent-email"></strong>! Enter code to verify and stay logged in.
         </p>
         <input id="auth-otp" type="text" maxlength="8" placeholder="Enter OTP" class="w-full px-3 py-2 border rounded-xl text-sm tracking-widest font-bold text-center" />
-        <button onclick="verifyEmailOtp()" id="verify-otp-btn" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-xl text-sm">
+        <button onclick="verifyEmailOtp()" id="verify-otp-btn" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-sm">
           Verify OTP & Login
         </button>
         <button type="button" onclick="backToOtpStep1()" class="w-full text-xs text-slate-500 py-1 hover:underline">
@@ -318,7 +320,7 @@
           </div>
           <div class="flex items-center justify-between pt-1">
             <span class="font-bold">Status: <span id="upi-status-badge" class="text-amber-700">Pending</span></span>
-            <button type="button" onclick="checkUpiPaymentStatus()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-1.5 rounded-lg">
+            <button type="button" onclick="checkUpiPaymentStatus()" class="bg-[#2874f0] hover:bg-blue-700 text-white font-bold px-3 py-1.5 rounded-lg">
               Check Payment Status
             </button>
           </div>
