@@ -117,7 +117,7 @@
           <span class="text-[10px] font-bold uppercase tracking-wider text-cyan-300">NEW LAUNCH</span>
           <div>
             <h3 class="text-xl font-extrabold leading-tight">Mobiles & Electronics</h3>
-            <p class="text-xs text-slate-300 mt-1">Instant eBuy.in Invoice + UPI & COD</p>
+            <p class="text-xs text-slate-300 mt-1">Instant eBuy.in 18% GST Invoice + UPI & COD</p>
           </div>
         </div>
       </div>
@@ -351,13 +351,13 @@
     </div>
   </div>
 
-  <!-- eBuy.in Invoice Modal (Colourful) -->
+  <!-- eBuy.in Invoice Modal (Colourful 18% GST) -->
   <div id="invoice-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
     <div onclick="continueToShopping()" class="absolute inset-0 bg-slate-950/60 backdrop-blur-[1px]"></div>
     <div class="relative bg-white w-full max-w-xl rounded-2xl overflow-hidden shadow-2xl z-10 max-h-[90vh] flex flex-col border border-blue-200">
       <div class="bg-gradient-to-r from-[#2874f0] via-[#3b82f6] to-[#1d4ed8] text-white px-5 py-3.5 flex justify-between items-center">
         <div class="flex items-center gap-2">
-          <span class="bg-[#ffe500] text-slate-900 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full">GST TAX INVOICE</span>
+          <span class="bg-[#ffe500] text-slate-900 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full">18% GST TAX INVOICE</span>
           <span class="text-xs font-bold tracking-wide">eBuy.in</span>
         </div>
         <button onclick="continueToShopping()" class="text-xl font-bold text-white/80 hover:text-white leading-none">&times;</button>
@@ -798,7 +798,7 @@
       const mrpSubtotal = items.reduce((s, i) => s + Number(i.mrp || i.price || 0) * Number(i.qty || 1), 0);
       const netAmount = Number(orderObj.total_amount || items.reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 1), 0));
       const discountAmt = Math.max(0, mrpSubtotal - netAmount);
-      const gstRate = Number(SUPABASE_CONFIG.GST_RATE || 18);
+      const gstRate = 18;
       const taxableAmt = Math.round((netAmount / (1 + gstRate / 100)) * 100) / 100;
       const totalGst = Math.max(0, Math.round((netAmount - taxableAmt) * 100) / 100);
       const halfGst = Math.round((totalGst / 2) * 100) / 100;
@@ -808,10 +808,11 @@
         netAmount,
         discountAmt,
         gstRate,
-        gstHalf: gstRate / 2,
+        gstHalf: 9,
         taxableAmt,
         cgstAmt: halfGst,
         sgstAmt: Math.round((totalGst - halfGst) * 100) / 100,
+        totalGst,
         offerName: discountAmt > 0 ? "eBuy Instant Deal" : "No Coupon Applied",
         gstin: SUPABASE_CONFIG.GSTIN || "07AABCE1234F1Z5"
       };
@@ -842,9 +843,10 @@
         subtotal_amount: `₹${b.mrpSubtotal.toLocaleString("en-IN")}`,
         discount_amount: `₹${b.discountAmt.toLocaleString("en-IN")}`,
         taxable_amount: `₹${b.taxableAmt.toLocaleString("en-IN")}`,
-        gst_rate_half: b.gstHalf,
+        gst_rate_half: 9,
         cgst_amount: `₹${b.cgstAmt.toLocaleString("en-IN")}`,
         sgst_amount: `₹${b.sgstAmt.toLocaleString("en-IN")}`,
+        gst_total_amount: `₹${b.totalGst.toLocaleString("en-IN")}`,
         delivery_charge: "FREE",
         total_amount: `₹${b.netAmount.toLocaleString("en-IN")}`,
         payment_method: orderObj.payment_method,
@@ -973,11 +975,11 @@
           <div style="display:flex;justify-content:space-between;"><span>Subtotal (MRP)</span><b>₹${b.mrpSubtotal.toLocaleString("en-IN")}</b></div>
           <div style="display:flex;justify-content:space-between;color:#15803d;"><span>Offer Discount</span><b>- ₹${b.discountAmt.toLocaleString("en-IN")}</b></div>
           <div style="display:flex;justify-content:space-between;"><span>Taxable Value</span><b>₹${b.taxableAmt.toLocaleString("en-IN")}</b></div>
-          <div style="display:flex;justify-content:space-between;"><span>CGST (${b.gstHalf}%) + SGST (${b.gstHalf}%)</span><b>₹${(b.cgstAmt + b.sgstAmt).toLocaleString("en-IN")}</b></div>
+          <div style="display:flex;justify-content:space-between;"><span>CGST (9%) + SGST (9%)</span><b>₹${b.totalGst.toLocaleString("en-IN")}</b></div>
           <div style="display:flex;justify-content:space-between;color:#2874f0;"><span>Delivery</span><b>FREE</b></div>
         </div>
         <div style="background:#eff6ff;border-top:2px solid #2874f0;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;">
-          <span style="font-weight:800;color:#1e3a8a;font-size:13px;">Grand Total (Incl. GST)</span>
+          <span style="font-weight:800;color:#1e3a8a;font-size:13px;">Grand Total (Incl. 18% GST)</span>
           <span style="font-weight:800;color:#2874f0;font-size:16px;">₹${b.netAmount.toLocaleString("en-IN")}</span>
         </div>
       `;
