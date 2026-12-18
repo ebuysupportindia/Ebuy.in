@@ -194,6 +194,7 @@
       const { data, error } = await db.from("orders").select("*").order("created_at", { ascending: false });
       if (error) return alert("Error loading orders: " + error.message);
       allOrders = data || [];
+      window.adminOrdersList = allOrders;
       updateStats();
       renderOrders();
     }
@@ -209,7 +210,9 @@
     function updateStats() {
       document.getElementById("stat-orders").textContent = allOrders.length;
       document.getElementById("stat-pending").textContent = allOrders.filter(o => o.order_status === "Placed" || o.order_status === "Packed").length;
-      const rev = allOrders.reduce((s, o) => s + Number(o.total_amount || 0), 0);
+      const rev = allOrders
+        .filter(o => o.order_status !== "Cancelled")
+        .reduce((s, o) => s + Number(o.total_amount || 0), 0);
       document.getElementById("stat-revenue").textContent = `₹${rev}`;
       document.getElementById("stat-products").textContent = allProducts.length;
     }
@@ -235,14 +238,26 @@
           ? `https://www.google.com/maps?q=${encodeURIComponent(o.gps_coords.replace(/\s+/g, ""))}`
           : null;
 
+        const orderBadgeClass = o.order_status === "Cancelled"
+          ? "bg-red-100 text-red-800"
+          : "bg-blue-100 text-blue-800";
+
+        const payBadgeClass = o.payment_status === "Paid"
+          ? "bg-emerald-100 text-emerald-800"
+          : o.payment_status === "Cancelled"
+            ? "bg-red-100 text-red-800"
+            : "bg-amber-100 text-amber-800";
+
+        const canCancel = o.order_status !== "Cancelled" && o.order_status !== "Delivered";
+
         return `
           <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-3">
             <div class="flex flex-wrap items-start justify-between gap-2 border-b pb-3">
               <div>
                 <div class="flex items-center gap-2 flex-wrap">
                   <span class="text-lg font-extrabold text-blue-700">${o.order_number}</span>
-                  <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800">${o.order_status}</span>
-                  <span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${o.payment_status === 'Paid' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                  <span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${orderBadgeClass}">${o.order_status}</span>
+                  <span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${payBadgeClass}">
                     ${o.payment_status} (${o.payment_method})
                   </span>
                 </div>
@@ -303,6 +318,12 @@
                 class="px-3 py-1.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl">
                 Mark Delivered
               </button>
+              ${canCancel ? `
+                <button onclick="cancelOrderByAdmin('${o.id}')"
+                  class="px-3.5 py-1.5 text-xs font-bold bg-red-600 hover:bg-red-700 text-white rounded-xl">
+                  Cancel Order
+                </button>
+              ` : ""}
             </div>
           </div>
         `;
@@ -331,6 +352,23 @@
       const { error } = await db.from("orders").update(payload).eq("id", orderId);
       if (error) return alert("Update failed: " + error.message);
       loadOrders();
+    }
+
+    async function cancelOrderByAdmin(orderId) {
+      const order = allOrders.find(o => o.id === orderId);
+      if (!order) return alert("Order nahi mila.");
+      if (order.order_status === "Cancelled" || order.order_status === "Delivered") {
+        return alert(`Order already ${order.order_status} hai.`);
+      }
+      if (!confirm(`Admin: Order ${order.order_number} cancel karein?`)) return;
+
+      const reason = prompt("Admin cancel note (optional):", "Cancelled by Admin") || "Cancelled by Admin";
+      const nextPaymentStatus = order.payment_status === "Paid" ? "Refund Pending" : "Cancelled";
+
+      await updateOrderStatus(orderId, "Cancelled", `Cancelled (${reason})`, {
+        payment_status: nextPaymentStatus
+      });
+      alert(`Order ${order.order_number} cancelled.`);
     }
 
     function updateOrderGps(orderId) {
@@ -373,7 +411,7 @@
           <div>
             <h2 class="text-2xl font-extrabold text-blue-600">eBuy.in</h2>
             <p class="text-[11px] text-slate-500">${SUPABASE_CONFIG.STORE_ADDRESS || "eBuy.in Official Store"}</p>
-            <p class="text-[11px] text-slate-500">Email: ${SUPABASE_CONFIG.STORE_EMAIL || "support@ebuy.in"}</p>
+            <p class="text-[11px] text-slate-500">Email: ${SUPABASE_CONFIG.STORE_EMAIL || "ebuysupportindia@gmail.com"}</p>
           </div>
           <div class="text-right">
             <p class="font-extrabold text-sm text-slate-900">TAX / ORDER INVOICE</p>
@@ -412,6 +450,7 @@
           <span>Grand Total</span>
           <span class="text-blue-700">₹${o.total_amount}</span>
         </div>
+        <p class="text-center text-[11px] text-slate-400 pt-2">Thank you for shopping with eBuy.in!</p>
       `;
 
       document.getElementById("invoice-modal").classList.remove("hidden");
@@ -436,18 +475,18 @@
       e.preventDefault();
       const mrp = Number(document.getElementById("p-mrp").value);
       const price = Number(document.getElementById("p-price").value);
-      const discount = mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
+      const discount_percent = mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
 
       const payload = {
         name: document.getElementById("p-name").value.trim(),
         category: document.getElementById("p-category").value.trim(),
-        uan_code: document.getElementById("p-uan").value.trim(),
-        sku: document.getElementById("p-sku").value.trim(),
-        article: document.getElementById("p-article").value.trim(),
-        size: document.getElementById("p-size").value.trim(),
+        uan_code: document.getElementById("p-uan").value.trim() || null,
+        sku: document.getElementById("p-sku").value.trim() || null,
+        article: document.getElementById("p-article").value.trim() || null,
+        size: document.getElementById("p-size").value.trim() || null,
         mrp,
         price,
-        discount_percent: discount,
+        discount_percent,
         image_url: document.getElementById("p-image").value.trim() || null,
         in_stock: true
       };
@@ -455,13 +494,41 @@
       const btn = document.getElementById("add-prod-btn");
       btn.disabled = true;
       btn.textContent = "Saving...";
+
       const { error } = await db.from("products").insert([payload]);
+
       btn.disabled = false;
       btn.textContent = "+ Add Product";
 
-      if (error) return alert("Error adding product: " + error.message);
+      if (error) return alert("Add product failed: " + error.message);
       document.getElementById("add-product-form").reset();
       loadProducts();
+    }
+
+    function renderProducts() {
+      const box = document.getElementById("products-list");
+      if (!allProducts.length) {
+        box.innerHTML = `<p class="col-span-full text-sm text-slate-500">No products in catalog.</p>`;
+        return;
+      }
+      box.innerHTML = allProducts.map(p => `
+        <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col justify-between">
+          <div>
+            <img src="${p.image_url || 'https://placehold.co/400x300'}" alt="${p.name}" class="w-full h-40 object-cover bg-slate-100" />
+            <div class="p-3.5 space-y-1">
+              <p class="text-[11px] font-bold text-blue-600 uppercase">${p.category || "General"}</p>
+              <h3 class="font-bold text-sm">${p.name}</h3>
+              <p class="text-xs text-slate-500">SKU: ${p.sku || "-"} • Size: ${p.size || "-"}</p>
+              <p class="text-sm font-extrabold">₹${p.price} <span class="text-xs font-normal text-slate-400 line-through">₹${p.mrp || p.price}</span></p>
+            </div>
+          </div>
+          <div class="px-3.5 pb-3.5">
+            <button onclick="deleteProduct('${p.id}')" class="w-full py-1.5 text-xs font-bold bg-red-50 text-red-600 border border-red-200 rounded-xl hover:bg-red-100">
+              Delete Product
+            </button>
+          </div>
+        </div>
+      `).join("");
     }
 
     async function deleteProduct(id) {
@@ -469,28 +536,6 @@
       const { error } = await db.from("products").delete().eq("id", id);
       if (error) return alert("Delete failed: " + error.message);
       loadProducts();
-    }
-
-    function renderProducts() {
-      const box = document.getElementById("products-list");
-      if (!allProducts.length) {
-        box.innerHTML = `<p class="text-sm text-slate-500">No products yet.</p>`;
-        return;
-      }
-      box.innerHTML = allProducts.map(p => `
-        <div class="bg-white border border-slate-200 rounded-2xl p-3 flex items-center gap-3">
-          <img src="${p.image_url || 'https://placehold.co/100'}" class="w-16 h-16 rounded-xl object-cover bg-slate-100" />
-          <div class="flex-1 min-w-0">
-            <p class="text-[11px] font-bold text-blue-600 uppercase">${p.category || "General"}</p>
-            <p class="text-sm font-bold truncate">${p.name}</p>
-            <p class="text-xs text-slate-500">₹${p.price} <span class="line-through">₹${p.mrp || p.price}</span></p>
-            <p class="text-[11px] text-slate-400">SKU: ${p.sku || "-"} • Size: ${p.size || "-"}</p>
-          </div>
-          <button onclick="deleteProduct('${p.id}')" class="px-2.5 py-1.5 text-xs font-bold text-red-600 bg-red-50 rounded-lg hover:bg-red-100">
-            Del
-          </button>
-        </div>
-      `).join("");
     }
 
     initAdmin();
