@@ -471,7 +471,7 @@
       if (otpSess?.email && Date.now() < (otpSess.expiresAt || 0)) {
         handleSessionUpdate({ email: otpSess.email, user_metadata: { full_name: savedCustomer?.name || "" } });
       } else {
-        handleSessionUpdate(currentUser);
+        handleSessionUpdate(null);
       }
 
       if (typeof emailjs !== "undefined" && typeof SUPABASE_CONFIG !== "undefined" && SUPABASE_CONFIG.EMAILJS_PUBLIC_KEY) {
@@ -481,17 +481,7 @@
         return showStatus("Supabase setup pending.", "Add URL & Anon Key in config.js");
       }
       db = window.supabase.createClient(SUPABASE_CONFIG.URL, SUPABASE_CONFIG.ANON_KEY, {
-        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
-      });
-      const { data: { session } } = await db.auth.getSession();
-      if (session?.user) {
-        handleSessionUpdate(session.user);
-      }
-      db.auth.onAuthStateChange((_ev, sess) => {
-        if (sess?.user) {
-          handleSessionUpdate(sess.user);
-          closeAuthModal();
-        }
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
       });
       loadProducts();
     }
@@ -512,7 +502,7 @@
         (metaName && metaName.trim()) ||
         (activeEmail ? activeEmail.split("@")[0] : "");
 
-      if (customerName) {
+      if (currentUser?.email && customerName) {
         bar.classList.remove("hidden");
         if (nameEl) nameEl.textContent = customerName;
       } else {
@@ -672,7 +662,6 @@
     }
 
     async function logoutUser() {
-      if (db) await db.auth.signOut().catch(() => {});
       clearInterval(otpCooldownTimer);
       currentUser = null;
       savedCustomer = null;
