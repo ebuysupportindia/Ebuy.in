@@ -17,6 +17,7 @@
     body { font-family: 'Inter', sans-serif; background-color: #f1f5f9; overflow-x: hidden; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    #google-map-canvas,
     #picked-coords-row,
     #picked-coords-label,
     #picked-map-link-wrap,
@@ -308,7 +309,7 @@
                 <input id="map-search-input" type="text" onkeydown="if(event.key==='Enter'){event.preventDefault();searchMapPlace();}" placeholder="Search place / area..." class="flex-1 min-w-0 px-3 py-1.5 bg-white border border-slate-300 rounded-xl text-xs outline-none" />
                 <button type="button" onclick="searchMapPlace()" class="px-3 py-1.5 bg-slate-900 text-white rounded-xl text-xs font-bold shrink-0">Search</button>
               </div>
-              <div id="google-map-canvas" class="hidden w-full h-40 rounded-xl border border-slate-300 bg-slate-200 z-0"></div>
+              <div id="google-map-canvas" class="hidden w-full h-40 rounded-xl border border-slate-300 bg-slate-200 z-0" style="display:none !important;"></div>
               <div id="picked-coords-row" class="hidden text-[11px] text-slate-600 items-center justify-between gap-2" style="display:none !important;">
                 <span class="truncate">Coords: <b id="picked-coords-label">Not picked yet</b></span>
                 <span id="picked-map-link-wrap" class="shrink-0"></span>
@@ -509,8 +510,7 @@
     let deferredInstallPrompt = null;
     let cachedOrdersList = [];
     let pickedLatLng = null;
-    let leafletMap = null;
-    let leafletMarker = null;
+    let currentExactLocation = "";
     let pendingOtpState = null;
     let otpCooldownTimer = null;
 
@@ -701,7 +701,7 @@
     }
 
     function forceHideCheckoutMeta() {
-      ["picked-coords-row", "merchant-upi-card"].forEach((id) => {
+      ["google-map-canvas", "picked-coords-row", "merchant-upi-card"].forEach((id) => {
         const el = document.getElementById(id);
         if (el) {
           el.classList.add("hidden");
@@ -1179,37 +1179,12 @@
       syncBodyScrollLock();
     }
 
-    function renderLeafletMap(lat, lng) {
-      const mapEl = document.getElementById("google-map-canvas");
-      if (!mapEl || typeof L === "undefined") return;
-      mapEl.classList.remove("hidden");
-
-      if (!leafletMap) {
-        leafletMap = L.map("google-map-canvas").setView([lat, lng], 16);
-        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-          maxZoom: 19,
-          attribution: "&copy; OpenStreetMap"
-        }).addTo(leafletMap);
-
-        leafletMarker = L.marker([lat, lng], { draggable: true }).addTo(leafletMap);
-        leafletMarker.on("dragend", () => {
-          const pos = leafletMarker.getLatLng();
-          setPickedLocation(pos.lat, pos.lng, true);
-        });
-        leafletMap.on("click", (e) => {
-          setPickedLocation(e.latlng.lat, e.latlng.lng, true);
-        });
-      } else {
-        leafletMap.setView([lat, lng], 16);
-        leafletMarker.setLatLng([lat, lng]);
-      }
-
-      setTimeout(() => leafletMap?.invalidateSize(), 150);
+    function renderLeafletMap(_lat, _lng) {
+      forceHideCheckoutMeta();
     }
 
     function initLeafletMapPicker() {
       const c = pickedLatLng || { lat: 28.6139, lng: 77.2090 };
-      renderLeafletMap(c.lat, c.lng);
       setPickedLocation(c.lat, c.lng, false);
     }
 
@@ -1219,7 +1194,7 @@
       const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`);
       const rows = await res.json();
       if (!rows?.length) return alert("Place nahi mila.");
-      setPickedLocation(parseFloat(rows[0].lat), parseFloat(rows[0].lon), false);
+      await setPickedLocation(parseFloat(rows[0].lat), parseFloat(rows[0].lon), true);
       if (!document.getElementById("cust-address").value.trim()) {
         document.getElementById("cust-address").value = rows[0].display_name;
       }
@@ -1266,8 +1241,12 @@
       pickedLatLng = { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) };
       renderLeafletMap(pickedLatLng.lat, pickedLatLng.lng);
 
-      document.getElementById("picked-coords-label").textContent = `${pickedLatLng.lat}, ${pickedLatLng.lng}`;
-      document.getElementById("picked-map-link-wrap").innerHTML = `<a target="_blank" href="https://www.openstreetmap.org/?mlat=${pickedLatLng.lat}&mlon=${pickedLatLng.lng}#map=16/${pickedLatLng.lat}/${pickedLatLng.lng}" class="text-[#2874f0] font-bold underline">Map</a>`;
+      const coordsEl = document.getElementById("picked-coords-label");
+      if (coordsEl) coordsEl.textContent = `${pickedLatLng.lat}, ${pickedLatLng.lng}`;
+      const linkWrap = document.getElementById("picked-map-link-wrap");
+      if (linkWrap) {
+        linkWrap.innerHTML = `<a target="_blank" href="https://www.openstreetmap.org/?mlat=${pickedLatLng.lat}&mlon=${pickedLatLng.lng}#map=16/${pickedLatLng.lat}/${pickedLatLng.lng}" class="text-[#2874f0] font-bold underline">Map</a>`;
+      }
       forceHideCheckoutMeta();
 
       if (!rev) return;
@@ -1281,8 +1260,12 @@
         if (geo.address && addrEl) addrEl.value = geo.address;
         if (geo.city && cityEl) cityEl.value = geo.city;
         if (geo.pincode && pinEl) pinEl.value = geo.pincode;
-      } else if (addrEl && !addrEl.value.trim()) {
-        addrEl.value = `GPS Pin (${pickedLatLng.lat}, ${pickedLatLng.lng})`;
+        currentExactLocation = [geo.address, geo.city, geo.pincode ? `- ${geo.pincode}` : ""]
+          .filter(Boolean)
+          .join(", ")
+          .replace(", - ", " - ");
+      } else {
+        currentExactLocation = addrEl?.value?.trim() || "";
       }
     }
 
@@ -1494,6 +1477,7 @@
       handleSessionUpdate(currentUser);
       syncAddressHeader();
       const gps = pickedLatLng ? `${pickedLatLng.lat}, ${pickedLatLng.lng}` : null;
+      const exactLoc = currentExactLocation || `${address}, ${city} - ${pincode}`;
       return {
         order_number: generateRandomOrderNumber(),
         customer_email: email,
@@ -1508,9 +1492,9 @@
         upi_ref: upiRef || null,
         payment_status: payStatus,
         order_status: "Placed",
-        current_location: gps ? `Map Pin (${gps})` : "Store Hub",
+        current_location: exactLoc,
         gps_coords: gps,
-        tracking_history: [{ status: "Placed", location: address, gps, time: new Date().toLocaleString() }]
+        tracking_history: [{ status: "Placed", location: exactLoc, gps, time: new Date().toLocaleString() }]
       };
     }
 
