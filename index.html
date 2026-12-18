@@ -242,7 +242,7 @@
     </div>
   </div>
 
-  <!-- Checkout Modal (Professional Fit: Phone + Desktop) -->
+  <!-- Checkout Modal (Professional Fit + Highlighted Payment Zone) -->
   <div id="checkout-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-2 sm:p-4">
     <div onclick="closeCheckout()" class="absolute inset-0 bg-slate-950/60 backdrop-blur-[1px]"></div>
     <div class="relative bg-white w-full max-w-4xl h-[92dvh] sm:h-auto sm:max-h-[90dvh] rounded-2xl shadow-2xl z-10 flex flex-col overflow-hidden border border-slate-200">
@@ -309,20 +309,30 @@
             </div>
           </div>
 
-          <!-- Right Column: Payment & UPI -->
+          <!-- Right Column: Highlighted Payment Zone -->
           <div class="space-y-3 min-w-0">
-            <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500">2. Payment Method</div>
+            <div class="text-xs font-extrabold uppercase tracking-wider text-[#1d4ed8]">2. Payment Method</div>
 
-            <div class="bg-white border border-slate-200 rounded-2xl p-3 space-y-3 shadow-2xs">
-              <div>
-                <label class="text-xs font-semibold text-slate-700">Select Mode (UPI Recommended)</label>
-                <select id="cust-payment" onchange="toggleUpiBox()" class="w-full mt-1 px-3 py-2.5 border border-slate-300 rounded-xl text-sm bg-slate-50 font-bold text-slate-900 focus:border-[#2874f0] outline-none">
-                  <option value="UPI">UPI Payment — Instant Pay</option>
-                  <option value="COD">Cash on Delivery (COD)</option>
+            <div class="bg-white border-2 border-[#2874f0] ring-4 ring-[#2874f0]/15 rounded-2xl overflow-hidden shadow-md">
+              <!-- Highlighted Payment Method Selector -->
+              <div class="p-3.5 bg-gradient-to-r from-[#eff6ff] via-[#dbeafe] to-[#eff6ff] border-b border-blue-200 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <label for="cust-payment" class="text-xs font-extrabold uppercase tracking-wide text-[#1d4ed8]">
+                    Payment Method (UPI First, Then COD) *
+                  </label>
+                  <span class="px-2 py-0.5 rounded-full bg-[#ffe500] text-slate-950 text-[10px] font-extrabold tracking-wide shadow-2xs shrink-0">
+                    INSTANT UPI
+                  </span>
+                </div>
+                <select id="cust-payment" onchange="toggleUpiBox()"
+                  class="w-full px-3.5 py-2.5 border-2 border-[#2874f0]/75 rounded-xl text-sm bg-white font-extrabold text-slate-900 shadow-2xs focus:border-[#1d4ed8] focus:ring-2 focus:ring-[#2874f0]/25 outline-none transition">
+                  <option value="UPI">1. UPI Payment (Recommended - Instant Pay)</option>
+                  <option value="COD">2. Cash on Delivery (COD)</option>
                 </select>
               </div>
 
-              <div id="upi-box" class="bg-gradient-to-br from-blue-50 to-indigo-50/60 border border-blue-200 rounded-xl p-3.5 space-y-3 text-xs">
+              <!-- Connected UPI Box -->
+              <div id="upi-box" class="bg-gradient-to-br from-blue-50/70 to-indigo-50/60 p-3.5 space-y-3 text-xs border-t-4 border-t-[#2874f0]">
                 <div class="flex items-start justify-between gap-3">
                   <div class="min-w-0">
                     <div class="text-[10px] font-bold uppercase tracking-wider text-[#2874f0]">Amount Payable</div>
@@ -331,7 +341,7 @@
                   <span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-extrabold text-[10px] shrink-0" id="upi-status-badge">Pending</span>
                 </div>
 
-                <div class="bg-white/90 border border-blue-100 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+                <div class="bg-white border border-blue-200 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
                   <div class="min-w-0">
                     <div class="text-[10px] font-semibold text-slate-500">Merchant UPI ID</div>
                     <div id="store-upi-display" class="font-extrabold text-slate-900 truncate select-all"></div>
