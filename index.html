@@ -115,11 +115,14 @@
           </div>
         </div>
 
-        <div onclick="openDiscountPage(1)" class="snap-start min-w-[82%] sm:min-w-[50%] rounded-2xl bg-gradient-to-r from-slate-950 via-slate-900 to-blue-950 text-white p-5 flex flex-col justify-between shadow-sm cursor-pointer">
-          <span class="text-[10px] font-bold uppercase tracking-wider text-cyan-300">NEW LAUNCH</span>
+        <div onclick="openMobileAccessoriesPage()" class="snap-start min-w-[82%] sm:min-w-[50%] rounded-2xl bg-gradient-to-r from-slate-950 via-slate-900 to-blue-950 text-white p-5 flex flex-col justify-between shadow-sm cursor-pointer active:scale-[0.99] transition-transform">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-cyan-300">NEW LAUNCH</span>
+            <span class="text-[10px] font-extrabold bg-white/15 text-cyan-200 px-2 py-0.5 rounded-full">🔌 ACCESSORIES</span>
+          </div>
           <div>
-            <h3 class="text-xl font-extrabold leading-tight">Mobiles & Electronics</h3>
-            <p class="text-xs text-slate-300 mt-1">Instant eBuy.in 18% GST Invoice + UPI & COD</p>
+            <h3 class="text-xl font-extrabold leading-tight">Mobile Accessories</h3>
+            <p class="text-xs text-slate-300 mt-1">Chargers, Cables, Cases &amp; Audio • 18% GST Invoice</p>
           </div>
         </div>
       </div>
@@ -463,6 +466,34 @@
     </div>
   </div>
 
+  <!-- Mobile Accessories Modal -->
+  <div id="mobile-accessories-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-2 sm:p-4">
+    <div onclick="closeMobileAccessoriesPage()" class="absolute inset-0 bg-slate-950/60 backdrop-blur-[1px]"></div>
+    <div class="relative bg-slate-50 w-full max-w-5xl h-[92dvh] rounded-2xl shadow-2xl z-10 flex flex-col overflow-hidden border border-blue-200">
+      <div class="px-4 sm:px-6 py-3.5 bg-gradient-to-r from-slate-950 via-[#1d4ed8] to-[#2874f0] text-white flex justify-between items-center shrink-0">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="bg-[#ffe500] text-slate-950 text-[10px] font-extrabold px-2 py-0.5 rounded-full">NEW LAUNCH</span>
+            <h3 class="text-base sm:text-lg font-extrabold truncate">Mobile Accessories</h3>
+          </div>
+          <p id="mobile-acc-count-label" class="text-[11px] text-blue-100 mt-0.5">Loading accessories...</p>
+        </div>
+        <button onclick="closeMobileAccessoriesPage()" class="text-2xl font-bold text-white/90 hover:text-white leading-none px-1">&times;</button>
+      </div>
+
+      <div class="bg-white border-b border-slate-200 px-3 sm:px-5 py-2.5 flex gap-2 overflow-x-auto no-scrollbar shrink-0">
+        <button onclick="renderMobileAccessories('all')" data-acc-filter="all" class="acc-chip px-3 py-1 rounded-full text-xs font-extrabold bg-[#2874f0] text-white whitespace-nowrap">All Accessories</button>
+        <button onclick="renderMobileAccessories('charger')" data-acc-filter="charger" class="acc-chip px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 whitespace-nowrap">Chargers &amp; Cables</button>
+        <button onclick="renderMobileAccessories('audio')" data-acc-filter="audio" class="acc-chip px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 whitespace-nowrap">Earbuds &amp; Audio</button>
+        <button onclick="renderMobileAccessories('case')" data-acc-filter="case" class="acc-chip px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 whitespace-nowrap">Cases &amp; Powerbanks</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-3 sm:p-5">
+        <div id="mobile-accessories-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3"></div>
+      </div>
+    </div>
+  </div>
+
   <script>
     const ADMIN_INVOICE_EMAIL = "ebuysupportindia@gmail.com";
     const CATEGORY_ICONS = {
@@ -493,7 +524,7 @@
       if (sortEl) sortEl.value = "newest";
       renderCategories();
       applyProductFilters();
-      ["auth-modal", "cart-modal", "checkout-modal", "orders-modal", "invoice-modal", "discount-modal"].forEach(id => {
+      ["auth-modal", "cart-modal", "checkout-modal", "orders-modal", "invoice-modal", "discount-modal", "mobile-accessories-modal"].forEach(id => {
         document.getElementById(id)?.classList.add("hidden");
       });
       syncBodyScrollLock();
@@ -570,6 +601,90 @@
       }).join("");
     }
 
+    function openMobileAccessoriesPage(subFilter = "all") {
+      renderMobileAccessories(subFilter);
+      document.getElementById("mobile-accessories-modal").classList.remove("hidden");
+      resetModalScroll("mobile-accessories-modal");
+      syncBodyScrollLock();
+    }
+
+    function closeMobileAccessoriesPage() {
+      document.getElementById("mobile-accessories-modal").classList.add("hidden");
+      syncBodyScrollLock();
+    }
+
+    function renderMobileAccessories(subFilter = "all") {
+      document.querySelectorAll(".acc-chip").forEach(btn => {
+        const active = btn.getAttribute("data-acc-filter") === subFilter;
+        btn.className = active
+          ? "acc-chip px-3 py-1 rounded-full text-xs font-extrabold bg-[#2874f0] text-white whitespace-nowrap"
+          : "acc-chip px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 whitespace-nowrap";
+      });
+
+      const keywords = {
+        charger: ["charger", "cable", "adapter", "usb", "type-c", "type c", "wire"],
+        audio: ["earbud", "buds", "airpod", "headphone", "earphone", "neckband", "audio", "tws"],
+        case: ["cover", "case", "back cover", "tempered", "glass", "powerbank", "power bank", "holder", "stand"]
+      };
+
+      let list = allProducts.filter(p => {
+        const cat = (p.category || "").toLowerCase();
+        return cat.includes("mobile accessories") || cat.includes("accessories") || cat === "mobile";
+      });
+
+      if (subFilter !== "all") {
+        const keys = keywords[subFilter] || [];
+        list = list.filter(p => {
+          const hay = `${p.name || ""} ${p.category || ""} ${p.sku || ""}`.toLowerCase();
+          return keys.some(k => hay.includes(k));
+        });
+      }
+
+      document.getElementById("mobile-acc-count-label").textContent = `${list.length} mobile accessories available`;
+
+      const grid = document.getElementById("mobile-accessories-grid");
+      if (!list.length) {
+        grid.innerHTML = `
+          <div class="col-span-full text-center py-12 space-y-2">
+            <p class="text-slate-600 text-sm font-bold">Is filter mein abhi koi Mobile Accessory nahi hai.</p>
+            <button onclick="closeMobileAccessoriesPage(); selectCategory('Mobile Accessories'); document.getElementById('products-grid')?.scrollIntoView({behavior:'smooth'});"
+              class="px-4 py-2 rounded-xl bg-[#2874f0] text-white text-xs font-bold">
+              View All Catalog Items
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = list.map(p => {
+        const disc = getProductDiscount(p);
+        return `
+          <div class="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between shadow-2xs">
+            <div>
+              <div class="relative aspect-square bg-slate-100">
+                <img src="${p.image_url || 'https://placehold.co/400'}" alt="${p.name}" class="w-full h-full object-cover" loading="lazy" />
+                ${disc > 0 ? `<span class="absolute top-1.5 left-1.5 bg-[#2874f0] text-white text-[10px] font-extrabold px-2 py-0.5 rounded-md">↓ ${disc}% OFF</span>` : ""}
+              </div>
+              <div class="p-2.5">
+                <p class="text-[10px] font-bold text-[#2874f0] uppercase">${p.category || "Mobile Accessories"}</p>
+                <h4 class="text-xs font-bold line-clamp-2 mt-0.5 text-slate-900">${p.name}</h4>
+                <p class="text-[10px] text-slate-400 mt-0.5">${p.size || "-"} • ${p.sku || "-"}</p>
+              </div>
+            </div>
+            <div class="px-2.5 pb-2.5">
+              <div class="flex items-baseline gap-1.5 mb-1.5">
+                <span class="text-sm font-extrabold text-slate-900">₹${Number(p.price).toLocaleString("en-IN")}</span>
+                ${p.mrp > p.price ? `<span class="text-[10px] text-slate-400 line-through">₹${Number(p.mrp).toLocaleString("en-IN")}</span>` : ""}
+              </div>
+              <button onclick="addToCart('${p.id}'); closeMobileAccessoriesPage();" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-bold py-1.5 rounded-lg">
+                Add to Cart
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
     function forceHideCheckoutMeta() {
       ["picked-coords-row", "merchant-upi-card"].forEach((id) => {
         const el = document.getElementById(id);
@@ -581,7 +696,7 @@
     }
 
     function syncBodyScrollLock() {
-      const anyOpen = ["auth-modal", "cart-modal", "checkout-modal", "orders-modal", "invoice-modal", "discount-modal"]
+      const anyOpen = ["auth-modal", "cart-modal", "checkout-modal", "orders-modal", "invoice-modal", "discount-modal", "mobile-accessories-modal"]
         .some(id => !document.getElementById(id)?.classList.contains("hidden"));
       document.body.classList.toggle("overflow-hidden", anyOpen);
     }
