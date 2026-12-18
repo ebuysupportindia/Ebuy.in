@@ -36,7 +36,7 @@
         </button>
       </form>
 
-      <a href="index.html" class="block text-center text-xs font-bold text-slate-500 hover:text-slate-800">
+      <a href="index.html" onclick="exitAdminToStore(event)" class="block text-center text-xs font-bold text-slate-500 hover:text-slate-800">
         &larr; Back to Store
       </a>
     </div>
@@ -53,7 +53,7 @@
         </span>
       </div>
       <div class="flex items-center gap-2">
-        <a href="index.html" class="px-3 py-1.5 rounded-full border border-slate-300 text-xs font-bold hover:bg-slate-50">
+        <a href="index.html" onclick="exitAdminToStore(event)" class="px-3 py-1.5 rounded-full border border-slate-300 text-xs font-bold hover:bg-slate-50">
           &larr; Back to Store
         </a>
         <button onclick="lockAdminPanel('Aapne panel manually lock kiya.')" class="px-3 py-1.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold">
@@ -149,7 +149,7 @@
   <script>
     const FALLBACK_IMG = "https://placehold.co/400x400/f1f5f9/475569?text=eBuy";
     // --- AUTO-LOCK & SESSION SETTINGS ---
-    const INACTIVITY_TIMEOUT_MS = 10 * 60 * 1000; // 10 minutes (change to 5 * 60 * 1000 for 5 min)
+    const INACTIVITY_TIMEOUT_MS = 10 * 60 * 1000; // 10 minutes
     const DEFAULT_ADMIN_PIN = "1234"; // Change here or set ADMIN_PIN in config.js
     const SESSION_KEY = "ebuy_admin_unlocked_at";
 
@@ -189,8 +189,7 @@
       inactivityInterval = setInterval(() => {
         if (!isUnlocked) return;
         const stored = Number(sessionStorage.getItem(SESSION_KEY) || lastActivityAt);
-        const elapsed = Date.now() - stored;
-        const remaining = INACTIVITY_TIMEOUT_MS - elapsed;
+        const remaining = INACTIVITY_TIMEOUT_MS - (Date.now() - stored);
 
         if (badge) {
           badge.textContent = formatCountdown(remaining);
@@ -216,14 +215,12 @@
       ["mousemove", "mousedown", "keydown", "scroll", "touchstart", "click"].forEach((evt) => {
         window.addEventListener(evt, resetInactivityTimer, { passive: true });
       });
-      document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState === "visible" && isUnlocked) {
-          const stored = Number(sessionStorage.getItem(SESSION_KEY) || 0);
-          if (!stored || Date.now() - stored >= INACTIVITY_TIMEOUT_MS) {
-            lockAdminPanel("Inactivity ke kaaran session auto-lock ho gaya.");
-          }
-        }
-      });
+      const clearOnLeave = () => {
+        stopSessionWatch();
+        sessionStorage.removeItem(SESSION_KEY);
+      };
+      window.addEventListener("pagehide", clearOnLeave);
+      window.addEventListener("beforeunload", clearOnLeave);
     }
 
     function unlockAdminPanel(e) {
@@ -258,6 +255,12 @@
       document.getElementById("admin-lock-screen").classList.remove("hidden");
     }
 
+    function exitAdminToStore(e) {
+      if (e) e.preventDefault();
+      lockAdminPanel("Store se wapas aane par panel lock ho gaya.");
+      window.location.replace("index.html");
+    }
+
     function initAdmin() {
       if (typeof SUPABASE_CONFIG === "undefined" || !SUPABASE_CONFIG.URL || SUPABASE_CONFIG.URL.includes("YOUR_PROJECT_ID")) {
         alert("config.js mein Supabase URL & ANON_KEY check karein.");
@@ -268,17 +271,7 @@
       });
 
       bindActivityEvents();
-
-      const stored = Number(sessionStorage.getItem(SESSION_KEY) || 0);
-      if (stored && Date.now() - stored < INACTIVITY_TIMEOUT_MS) {
-        isUnlocked = true;
-        document.getElementById("admin-lock-screen").classList.add("hidden");
-        startSessionWatch();
-        loadAdminProducts();
-        loadAdminOrders();
-      } else {
-        lockAdminPanel("Continue karne ke liye Admin PIN enter karein.");
-      }
+      lockAdminPanel("Admin panel open karne ke liye PIN enter karein.");
     }
 
     function switchAdminTab(tab) {
