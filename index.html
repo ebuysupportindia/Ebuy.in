@@ -384,7 +384,57 @@
     }
 
     function generateRandomOrderNumber() {
-      return `EBUY-${Math.floor(100000 + Math.random() * 900000)}`; }  async function initStore() { updateCartUI();  if (typeof emailjs !== "undefined" && SUPABASE_CONFIG.EMAILJS_PUBLIC_KEY) { emailjs.init({ publicKey: SUPABASE_CONFIG.EMAILJS_PUBLIC_KEY }); }  if (typeof SUPABASE_CONFIG === "undefined" \vert{}\vert{} !SUPABASE_CONFIG.URL \vert{}\vert{} SUPABASE_CONFIG.URL.includes("YOUR_PROJECT_ID")) { showStatus("Supabase setup pending.", "Open config.js and add your Project URL and Anon key."); return; }  db = window.supabase.createClient(SUPABASE_CONFIG.URL, SUPABASE_CONFIG.ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });  const { data: { session } } = await db.auth.getSession(); handleSessionUpdate(session?.user \vert{}\vert{} null);  db.auth.onAuthStateChange((_event, sess) => { handleSessionUpdate(sess?.user \vert{}\vert{} null); });  loadProducts(); }  function handleSessionUpdate(user) { currentUser = user; if (user?.email) { savedCustomer = { ...(savedCustomer \vert{}\vert{} {}), email: user.email }; localStorage.setItem("ebuy_customer_profile", JSON.stringify(savedCustomer)); } renderUserSessionBar(); }  function renderUserSessionBar() { const bar = document.getElementById("user-bar"); const btn = document.getElementById("auth-btn"); const activeEmail = currentUser?.email \vert{}\vert{} savedCustomer?.email \vert{}\vert{} null;  if (activeEmail) { bar.classList.remove("hidden"); document.getElementById("user-email-label").textContent = activeEmail; document.getElementById("user-name-badge").textContent = savedCustomer?.name ? `(${savedCustomer.name})` : "";
+      return `EBUY-${Math.floor(100000 + Math.random() * 900000)}`;
+    }
+
+    async function initStore() {
+      updateCartUI();
+
+      if (typeof emailjs !== "undefined" && SUPABASE_CONFIG.EMAILJS_PUBLIC_KEY) {
+        emailjs.init({ publicKey: SUPABASE_CONFIG.EMAILJS_PUBLIC_KEY });
+      }
+
+      if (typeof SUPABASE_CONFIG === "undefined" || !SUPABASE_CONFIG.URL || SUPABASE_CONFIG.URL.includes("YOUR_PROJECT_ID")) {
+        showStatus("Supabase setup pending.", "Open config.js and add your Project URL and Anon key.");
+        return;
+      }
+
+      db = window.supabase.createClient(SUPABASE_CONFIG.URL, SUPABASE_CONFIG.ANON_KEY, {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true
+        }
+      });
+
+      const { data: { session } } = await db.auth.getSession();
+      handleSessionUpdate(session?.user || null);
+
+      db.auth.onAuthStateChange((_event, sess) => {
+        handleSessionUpdate(sess?.user || null);
+      });
+
+      loadProducts();
+    }
+
+    function handleSessionUpdate(user) {
+      currentUser = user;
+      if (user?.email) {
+        savedCustomer = { ...(savedCustomer || {}), email: user.email };
+        localStorage.setItem("ebuy_customer_profile", JSON.stringify(savedCustomer));
+      }
+      renderUserSessionBar();
+    }
+
+    function renderUserSessionBar() {
+      const bar = document.getElementById("user-bar");
+      const btn = document.getElementById("auth-btn");
+      const activeEmail = currentUser?.email || savedCustomer?.email || null;
+
+      if (activeEmail) {
+        bar.classList.remove("hidden");
+        document.getElementById("user-email-label").textContent = activeEmail;
+        document.getElementById("user-name-badge").textContent = savedCustomer?.name ? `(${savedCustomer.name})` : "";
         btn.textContent = "My Account";
       } else {
         bar.classList.add("hidden");
@@ -543,4 +593,57 @@
                   ${p.size ? `<span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded">Size: ${p.size}</span>` : ""}
                 </div>
                 <h3 class="font-bold text-sm text-slate-900 mt-1 line-clamp-2">${p.name}</h3>
-                <div class
+                <div class="mt-2 grid grid-cols-2 gap-1 text-[11px] text-slate-500 bg-slate-50 p-2 rounded-lg">
+                  <div><b>UAN:</b> ${p.uan_code || "-"}</div>
+                  <div><b>SKU:</b> ${p.sku || "-"}</div>
+                  <div class="col-span-2"><b>Article:</b> ${p.article || "-"}</div>
+                </div>
+              </div>
+            </div>
+            <div class="px-3.5 pb-3.5">
+              <div class="flex items-baseline gap-2 mb-2.5">
+                <span class="text-base font-extrabold text-slate-900">₹${p.price}</span>
+                ${p.mrp ? `<span class="text-xs text-slate-400 line-through">MRP ₹${p.mrp}</span>` : ""}
+              </div>
+              <button onclick="addToCart('${p.id}')" class="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold py-2.5 rounded-xl">
+                Add to Cart
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function addToCart(id) {
+      const p = allProducts.find(x => x.id === id);
+      if (!p) return;
+      const found = cart.find(i => i.id === id);
+      if (found) found.qty += 1;
+      else cart.push({
+        id: p.id, name: p.name, price: Number(p.price), mrp: Number(p.mrp || p.price),
+        uan_code: p.uan_code || "", sku: p.sku || "", article: p.article || "", size: p.size || "",
+        image_url: p.image_url, qty: 1
+      });
+      saveCart();
+      toggleCart(true);
+    }
+
+    function changeQty(id, delta) {
+      const item = cart.find(i => i.id === id);
+      if (!item) return;
+      item.qty += delta;
+      if (item.qty <= 0) cart = cart.filter(i => i.id !== id);
+      saveCart();
+    }
+
+    function saveCart() {
+      localStorage.setItem("ebuy_cart", JSON.stringify(cart));
+      updateCartUI();
+    }
+
+    function updateCartUI() {
+      document.getElementById("cart-count").textContent = cart.reduce((s, i) => s + i.qty, 0);
+      const box = document.getElementById("cart-items");
+      const footer = document.getElementById("cart-footer");
+      if (!cart.length) {
+        box.innerHTML = `<div class="text-center text-slate-400 py-14 text-sm">Cart is empty.</div>`;
