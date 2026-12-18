@@ -17,6 +17,13 @@
     body { font-family: 'Inter', sans-serif; background-color: #f1f5f9; overflow-x: hidden; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    #picked-coords-row,
+    #picked-coords-label,
+    #picked-map-link-wrap,
+    #merchant-upi-card,
+    #store-upi-display {
+      display: none !important;
+    }
   </style>
 </head>
 <body class="text-slate-900 pb-24">
@@ -451,6 +458,16 @@
     let pendingOtpState = null;
     let otpCooldownTimer = null;
 
+    function forceHideCheckoutMeta() {
+      ["picked-coords-row", "merchant-upi-card"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.classList.add("hidden");
+          el.style.setProperty("display", "none", "important");
+        }
+      });
+    }
+
     function syncBodyScrollLock() {
       const anyOpen = ["auth-modal", "cart-modal", "checkout-modal", "orders-modal", "invoice-modal"]
         .some(id => !document.getElementById(id)?.classList.contains("hidden"));
@@ -545,6 +562,7 @@
       updateCartUI();
       syncAddressHeader();
       renderSpotlight();
+      forceHideCheckoutMeta();
 
       const gstEl = document.getElementById("checkout-gstin-label");
       if (gstEl && typeof SUPABASE_CONFIG !== "undefined" && SUPABASE_CONFIG.GSTIN) {
@@ -945,8 +963,7 @@
       pickedLatLng = { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) };
       document.getElementById("picked-coords-label").textContent = `${pickedLatLng.lat}, ${pickedLatLng.lng}`;
       document.getElementById("picked-map-link-wrap").innerHTML = `<a target="_blank" href="https://www.openstreetmap.org/?mlat=${pickedLatLng.lat}&mlon=${pickedLatLng.lng}#map=16/${pickedLatLng.lat}/${pickedLatLng.lng}" class="text-[#2874f0] font-bold underline">Map</a>`;
-      const coordsRow = document.getElementById("picked-coords-row");
-      if (coordsRow) coordsRow.style.setProperty("display", "none", "important");
+      forceHideCheckoutMeta();
       if (rev) {
         try {
           const d = await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${pickedLatLng.lat}&lon=${pickedLatLng.lng}`)).json();
@@ -997,6 +1014,7 @@
       document.getElementById("store-upi-display").textContent = upiId;
       document.getElementById("upi-intent-link").href = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(SUPABASE_CONFIG.UPI_NAME || "eBuy.in")}&am=${total}&cu=INR`;
       toggleUpiBox();
+      forceHideCheckoutMeta();
       document.getElementById("checkout-modal").classList.remove("hidden");
       syncBodyScrollLock();
       initLeafletMapPicker();
