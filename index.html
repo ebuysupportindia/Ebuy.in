@@ -252,8 +252,8 @@
           <div class="text-xs text-blue-950">
             <p class="font-bold">Pay Amount: <span id="upi-pay-amount">₹0</span></p>
             <p class="mt-0.5">UPI ID: <strong id="store-upi-display" class="select-all"></strong></p>
-            <a id="upi-intent-link" href="#" class="inline-block mt-1.5 bg-blue-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg">
-              Pay via UPI App
+            <a id="upi-intent-link" href="#" onclick="handleUpiPlaceOrder(event)" class="inline-block mt-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg">
+              Place Your Order
             </a>
           </div>
           <div>
@@ -796,6 +796,69 @@
       badge.textContent = "Paid (Verified)";
       badge.className = "text-emerald-700 font-extrabold";
       alert("UPI Payment Status: PAID");
+    }
+
+    async function handleUpiPlaceOrder(e) {
+      e.preventDefault();
+      if (!db || !cart.length) return alert("Cart empty hai.");
+
+      const form = document.getElementById("checkout-form");
+      if (!form.reportValidity()) return;
+
+      const custName = document.getElementById("cust-name").value.trim();
+      const custEmail = document.getElementById("cust-email").value.trim();
+      const custPhone = document.getElementById("cust-phone").value.trim();
+      const custAddress = document.getElementById("cust-address").value.trim();
+      const custCity = document.getElementById("cust-city").value.trim();
+      const custPincode = document.getElementById("cust-pincode").value.trim();
+      const upiRef = document.getElementById("upi-ref-input").value.trim();
+      const totalAmount = cart.reduce((s, i) => s + i.price * i.qty, 0);
+      const upiId = SUPABASE_CONFIG.UPI_ID || "store@upi";
+      const upiName = encodeURIComponent(SUPABASE_CONFIG.UPI_NAME || "eBuy.in");
+      const orderNumber = generateRandomOrderNumber();
+      const gpsCoordsStr = pickedLatLng ? `${pickedLatLng.lat}, ${pickedLatLng.lng}` : null;
+
+      savedCustomer = { name: custName, email: custEmail, phone: custPhone, address: custAddress, city: custCity, pincode: custPincode };
+      localStorage.setItem("ebuy_customer_profile", JSON.stringify(savedCustomer));
+      renderUserSessionBar();
+
+      const orderPayload = {
+        order_number: orderNumber,
+        customer_email: custEmail,
+        customer_name: custName,
+        phone: custPhone,
+        address: custAddress,
+        city: custCity,
+        pincode: custPincode,
+        items: cart,
+        total_amount: totalAmount,
+        payment_method: "UPI",
+        upi_ref: upiRef || `INTENT-${orderNumber}`,
+        payment_status: "UPI Initiated",
+        order_status: "Placed",
+        current_location: gpsCoordsStr ? `Map Pin (${gpsCoordsStr})` : "Order Confirmed - Store Hub",
+        gps_coords: gpsCoordsStr,
+        tracking_history: [{ status: "Placed", location: custAddress, gps: gpsCoordsStr, time: new Date().toLocaleString() }]
+      };
+
+      // Open UPI app intent
+      const upiUrl = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${upiName}&am=${totalAmount}&cu=INR&tn=${encodeURIComponent(orderNumber)}`;
+      window.location.href = upiUrl;
+
+      // Save order in Supabase
+      const { error } = await db.from("orders").insert([orderPayload]);
+      if (error) return alert("Order save failed: " + error.message);
+
+      // Send invoice email to customer
+      await sendEmailInvoiceToCustomer(orderPayload);
+
+      // Clear cart, close checkout, and auto-redirect to homepage
+      cart = [];
+      saveCart();
+      closeCheckout();
+      setTimeout(() => {
+        window.location.href = "index.html";
+      }, 1500);
     }
 
     async function sendEmailInvoiceToCustomer(orderObj) {
