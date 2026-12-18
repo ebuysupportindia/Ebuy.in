@@ -242,10 +242,11 @@
     </div>
   </div>
 
-  <!-- Checkout Modal -->
+  <!-- Checkout Modal (Professional Fit + Highlighted Payment Zone) -->
   <div id="checkout-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-2 sm:p-4">
     <div onclick="closeCheckout()" class="absolute inset-0 bg-slate-950/60 backdrop-blur-[1px]"></div>
     <div class="relative bg-white w-full max-w-4xl h-[92dvh] sm:h-auto sm:max-h-[90dvh] rounded-2xl shadow-2xl z-10 flex flex-col overflow-hidden border border-slate-200">
+      <!-- Fixed Modal Header -->
       <div class="px-4 sm:px-6 py-3.5 bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white flex justify-between items-center shrink-0">
         <div class="min-w-0">
           <h3 class="text-base sm:text-lg font-extrabold tracking-tight truncate">Secure Checkout</h3>
@@ -254,9 +255,10 @@
         <button onclick="closeCheckout()" class="text-2xl font-bold text-white/80 hover:text-white leading-none px-1">&times;</button>
       </div>
 
+      <!-- Scrollable Form Body -->
       <form id="checkout-form" onsubmit="placeOrder(event)" class="flex-1 flex flex-col min-h-0 overflow-hidden">
         <div class="flex-1 overflow-y-auto overflow-x-hidden px-4 sm:px-6 py-4 space-y-3.5 md:space-y-0 md:grid md:grid-cols-2 md:gap-5">
-          <!-- Left Column: Delivery Details -->
+          <!-- Left Column: Customer & Address -->
           <div class="space-y-3 min-w-0">
             <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500">1. Delivery Details</div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -300,19 +302,19 @@
                 <button type="button" onclick="searchMapPlace()" class="px-3 py-1.5 bg-slate-900 text-white rounded-xl text-xs font-bold shrink-0">Search</button>
               </div>
               <div id="google-map-canvas" class="hidden w-full h-40 rounded-xl border border-slate-300 bg-slate-200 z-0"></div>
-              <!-- Hidden Coords / Map link row -->
-              <div class="hidden text-[11px] text-slate-600 items-center justify-between gap-2">
+              <div class="text-[11px] text-slate-600 flex items-center justify-between gap-2">
                 <span class="truncate">Coords: <b id="picked-coords-label">Not picked yet</b></span>
                 <span id="picked-map-link-wrap" class="shrink-0"></span>
               </div>
             </div>
           </div>
 
-          <!-- Right Column: Payment Method -->
+          <!-- Right Column: Highlighted Payment Zone -->
           <div class="space-y-3 min-w-0">
             <div class="text-xs font-extrabold uppercase tracking-wider text-[#1d4ed8]">2. Payment Method</div>
 
             <div class="bg-white border-2 border-[#2874f0] ring-4 ring-[#2874f0]/15 rounded-2xl overflow-hidden shadow-md">
+              <!-- Highlighted Payment Method Selector -->
               <div class="p-3.5 bg-gradient-to-r from-[#eff6ff] via-[#dbeafe] to-[#eff6ff] border-b border-blue-200 space-y-2">
                 <div class="flex items-center justify-between gap-2">
                   <label for="cust-payment" class="text-xs font-extrabold uppercase tracking-wide text-[#1d4ed8]">
@@ -329,6 +331,7 @@
                 </select>
               </div>
 
+              <!-- Connected UPI Box -->
               <div id="upi-box" class="bg-gradient-to-br from-blue-50/70 to-indigo-50/60 p-3.5 space-y-3 text-xs border-t-4 border-t-[#2874f0]">
                 <div class="flex items-start justify-between gap-3">
                   <div class="min-w-0">
@@ -338,33 +341,28 @@
                   <span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-extrabold text-[10px] shrink-0" id="upi-status-badge">Pending</span>
                 </div>
 
-                <!-- Hidden Merchant UPI ID & UPI App button -->
-                <div class="hidden space-y-2">
-                  <div class="bg-white border border-blue-200 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
-                    <div class="min-w-0">
-                      <div class="text-[10px] font-semibold text-slate-500">Merchant UPI ID</div>
-                      <div id="store-upi-display" class="font-extrabold text-slate-900 truncate select-all"></div>
-                    </div>
-                    <button type="button" onclick="copyUpiId()" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[11px] shrink-0">
-                      Copy
-                    </button>
+                <div class="bg-white border border-blue-200 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="text-[10px] font-semibold text-slate-500">Merchant UPI ID</div>
+                    <div id="store-upi-display" class="font-extrabold text-slate-900 truncate select-all"></div>
                   </div>
-                  <a id="upi-intent-link" href="#" onclick="handleUpiPlaceOrder(event)" class="w-full inline-flex items-center justify-center bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-extrabold py-2.5 px-4 rounded-xl shadow-xs transition-colors">
-                    Pay via UPI App &amp; Place Order
-                  </a>
+                  <button type="button" onclick="copyUpiId()" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[11px] shrink-0">
+                    Copy
+                  </button>
                 </div>
 
+                <a id="upi-intent-link" href="#" onclick="handleUpiPlaceOrder(event)" class="w-full inline-flex items-center justify-center bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-extrabold py-2.5 px-4 rounded-xl shadow-xs transition-colors">
+                  Pay via UPI App &amp; Place Order
+                </a>
+
                 <div class="pt-1 border-t border-blue-200/70 space-y-1.5">
-                  <label class="font-semibold text-slate-700 block">UPI UTR / Transaction Ref (Required for UPI)</label>
+                  <label class="font-semibold text-slate-700 block">UPI UTR / Transaction Ref</label>
                   <div class="flex gap-2">
-                    <input id="upi-ref-input" type="text" inputmode="numeric" maxlength="12" oninput="onUpiRefInput()" placeholder="Enter 12-digit UPI UTR" class="flex-1 min-w-0 px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs outline-none focus:border-[#2874f0]" />
+                    <input id="upi-ref-input" type="text" placeholder="Enter 12-digit UPI UTR" class="flex-1 min-w-0 px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs outline-none focus:border-[#2874f0]" />
                     <button type="button" onclick="checkUpiPaymentStatus()" class="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl text-xs shrink-0">
                       Verify
                     </button>
                   </div>
-                  <p id="upi-guard-msg" class="text-[11px] font-semibold text-amber-800">
-                    Payment verify kiye bina UPI order place nahi hoga.
-                  </p>
                 </div>
               </div>
             </div>
@@ -376,8 +374,9 @@
           </div>
         </div>
 
+        <!-- Fixed Modal Footer -->
         <div class="px-4 sm:px-6 py-3 border-t border-slate-200 bg-white shrink-0">
-          <button id="place-order-btn" type="submit" class="w-full bg-[#2874f0] hover:bg-blue-700 disabled:bg-slate-400 disabled:cursor-not-allowed text-white font-extrabold py-3 rounded-xl shadow-md transition-colors">
+          <button id="place-order-btn" type="submit" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white font-extrabold py-3 rounded-xl shadow-md transition-colors">
             Place Order &amp; Send eBuy.in Invoice
           </button>
         </div>
@@ -444,7 +443,6 @@
     let selectedCategory = "All";
     let cart = JSON.parse(localStorage.getItem("ebuy_cart") || "[]");
     let upiVerifiedPaid = false;
-    let verifiedUpiRef = "";
     let deferredInstallPrompt = null;
     let cachedOrdersList = [];
     let pickedLatLng = null;
@@ -968,26 +966,6 @@
       );
     }
 
-    function syncCheckoutSubmitGate() {
-      const method = document.getElementById("cust-payment").value;
-      const btn = document.getElementById("place-order-btn");
-      const msg = document.getElementById("upi-guard-msg");
-      if (!btn) return;
-      if (method === "UPI" && !upiVerifiedPaid) {
-        btn.disabled = true;
-        if (msg) {
-          msg.textContent = "12-digit UPI UTR daal kar Verify karein — bina payment order place nahi hoga.";
-          msg.className = "text-[11px] font-semibold text-rose-700";
-        }
-      } else {
-        btn.disabled = false;
-        if (msg) {
-          msg.textContent = method === "COD" ? "COD selected: Delivery ke waqt pay karein." : "UPI UTR verified.";
-          msg.className = "text-[11px] font-semibold text-emerald-700";
-        }
-      }
-    }
-
     function openCheckout() {
       toggleCart(false);
       if (savedCustomer) {
@@ -997,9 +975,7 @@
         });
       }
       document.getElementById("cust-payment").value = "UPI";
-      document.getElementById("upi-ref-input").value = "";
       upiVerifiedPaid = false;
-      verifiedUpiRef = "";
       const b = document.getElementById("upi-status-badge");
       if (b) { b.textContent = "Pending"; b.className = "px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-extrabold text-[10px] shrink-0"; }
       const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
@@ -1020,35 +996,15 @@
     }
 
     function toggleUpiBox() {
-      const isUpi = document.getElementById("cust-payment").value === "UPI";
-      document.getElementById("upi-box").classList.toggle("hidden", !isUpi);
-      syncCheckoutSubmitGate();
-    }
-
-    function onUpiRefInput() {
-      const current = document.getElementById("upi-ref-input").value.replace(/\D/g, "").slice(0, 12);
-      document.getElementById("upi-ref-input").value = current;
-      if (upiVerifiedPaid && current !== verifiedUpiRef) {
-        upiVerifiedPaid = false;
-        const b = document.getElementById("upi-status-badge");
-        if (b) { b.textContent = "Pending"; b.className = "px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-extrabold text-[10px] shrink-0"; }
-      }
-      syncCheckoutSubmitGate();
+      document.getElementById("upi-box").classList.toggle("hidden", document.getElementById("cust-payment").value !== "UPI");
     }
 
     function checkUpiPaymentStatus() {
-      const utr = document.getElementById("upi-ref-input").value.replace(/\D/g, "");
-      if (!/^\d{12}$/.test(utr)) {
-        upiVerifiedPaid = false;
-        syncCheckoutSubmitGate();
-        return alert("Valid 12-digit UPI UTR enter karein.");
-      }
+      if (document.getElementById("upi-ref-input").value.trim().length < 6) return alert("Valid UPI UTR daalein.");
       upiVerifiedPaid = true;
-      verifiedUpiRef = utr;
       const b = document.getElementById("upi-status-badge");
       b.textContent = "Paid (Verified)";
       b.className = "px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-extrabold text-[10px] shrink-0";
-      syncCheckoutSubmitGate();
     }
 
     function computeInvoiceBreakdown(orderObj) {
@@ -1125,11 +1081,16 @@
       }
     }
 
-    function handleUpiPlaceOrder(e) {
+    async function handleUpiPlaceOrder(e) {
       e.preventDefault();
       if (!document.getElementById("checkout-form").reportValidity() || !cart.length) return;
-      const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
-      window.location.href = `upi://pay?pa=${encodeURIComponent(SUPABASE_CONFIG.UPI_ID || "store@upi")}&pn=${encodeURIComponent(SUPABASE_CONFIG.UPI_NAME || "eBuy.in")}&am=${total}&cu=INR`;
+      const orderPayload = buildOrderPayload("UPI", "UPI Initiated", document.getElementById("upi-ref-input").value.trim() || "INTENT");
+      window.location.href = `upi://pay?pa=${encodeURIComponent(SUPABASE_CONFIG.UPI_ID || "store@upi")}&pn=${encodeURIComponent(SUPABASE_CONFIG.UPI_NAME || "eBuy.in")}&am=${orderPayload.total_amount}&cu=INR&tn=${encodeURIComponent(orderPayload.order_number)}`;
+      await db.from("orders").insert([orderPayload]);
+      await sendEmailInvoiceToCustomer(orderPayload);
+      cart = [];
+      saveCart();
+      closeCheckout();
     }
 
     function buildOrderPayload(method, payStatus, upiRef) {
@@ -1166,40 +1127,21 @@
 
     async function placeOrder(e) {
       e.preventDefault();
-      if (!cart.length) return alert("Cart empty hai.");
       const method = document.getElementById("cust-payment").value;
-      const utr = document.getElementById("upi-ref-input").value.replace(/\D/g, "");
-
-      if (method === "UPI") {
-        if (!upiVerifiedPaid || !/^\d{12}$/.test(utr) || utr !== verifiedUpiRef) {
-          syncCheckoutSubmitGate();
-          return alert("Pehle 12-digit UPI UTR daal kar Verify karein. Bina payment order place nahi hoga.");
-        }
-      }
-
-      const submitBtn = document.getElementById("place-order-btn");
-      if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Placing Order..."; }
-
-      try {
-        const payload = buildOrderPayload(method, method === "UPI" ? "Paid" : "COD Pending", method === "UPI" ? utr : null);
-        const { error } = await db.from("orders").insert([payload]);
-        if (error) return alert(error.message);
-        const mailRes = await sendEmailInvoiceToCustomer(payload);
-        cart = [];
-        saveCart();
-        upiVerifiedPaid = false;
-        verifiedUpiRef = "";
-        closeCheckout();
-        showEbuyInvoiceModal(
-          payload,
-          mailRes.sent
-            ? `Emailed to ${payload.customer_email} & ${ADMIN_INVOICE_EMAIL}`
-            : `Mail notice: ${mailRes.reason || "Check EmailJS"}`
-        );
-      } finally {
-        if (submitBtn) { submitBtn.textContent = "Place Order & Send eBuy.in Invoice"; }
-        syncCheckoutSubmitGate();
-      }
+      if (method === "UPI" && !upiVerifiedPaid) return alert("UPI payment verify karein.");
+      const payload = buildOrderPayload(method, method === "UPI" ? "Paid" : "COD Pending", document.getElementById("upi-ref-input").value.trim());
+      const { error } = await db.from("orders").insert([payload]);
+      if (error) return alert(error.message);
+      const mailRes = await sendEmailInvoiceToCustomer(payload);
+      cart = [];
+      saveCart();
+      closeCheckout();
+      showEbuyInvoiceModal(
+        payload,
+        mailRes.sent
+          ? `Emailed to ${payload.customer_email} & ${ADMIN_INVOICE_EMAIL}`
+          : `Mail notice: ${mailRes.reason || "Check EmailJS"}`
+      );
     }
 
     function showEbuyInvoiceModal(o, mailText) {
