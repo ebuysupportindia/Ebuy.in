@@ -9,6 +9,8 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="config.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
@@ -72,7 +74,7 @@
     <section class="bg-gradient-to-br from-blue-600 to-blue-700 text-white rounded-3xl p-6 sm:p-7 shadow-sm">
       <p class="text-xs font-bold tracking-widest uppercase text-blue-200">WELCOME TO EBUY.IN</p>
       <h1 class="text-2xl sm:text-4xl font-extrabold mt-2 leading-tight">Everything you need.<br />One place.</h1>
-      <p class="text-blue-100 text-sm mt-2">Email OTP login, Google Maps location picker, UPI & COD, instant eBuy.in invoice.</p>
+      <p class="text-blue-100 text-sm mt-2">Email OTP login, live map location picker, UPI & COD, instant eBuy.in invoice.</p>
     </section>
 
     <!-- Multi-Category Bar -->
@@ -175,7 +177,7 @@
     </div>
   </div>
 
-  <!-- Checkout Modal (Google Maps Picker + UPI First then COD + Email Invoice) -->
+  <!-- Checkout Modal (Leaflet Map Picker + UPI First then COD + Email Invoice) -->
   <div id="checkout-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
     <div onclick="closeCheckout()" class="absolute inset-0 bg-black/50"></div>
     <div class="relative bg-white w-full max-w-lg rounded-2xl p-6 shadow-xl z-10 max-h-[92vh] overflow-y-auto">
@@ -201,18 +203,19 @@
           <input required id="cust-phone" type="tel" pattern="[0-9]{10}" placeholder="10-digit mobile" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm" />
         </div>
 
-        <!-- Google Maps Location Picker -->
+        <!-- Leaflet / OpenStreetMap Location Picker -->
         <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2">
           <div class="flex items-center justify-between gap-2 flex-wrap">
-            <label class="text-xs font-bold text-slate-800">Pick Location on Google Maps *</label>
+            <label class="text-xs font-bold text-slate-800">Pick Location on Map (Free, No API Key) *</label>
             <button type="button" onclick="useCurrentGpsOnMap()" class="text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg">
               Use My Current GPS
             </button>
           </div>
-          <input id="map-search-input" type="text" placeholder="Search place / area on Google Maps..." class="w-full px-3 py-1.5 bg-white border rounded-xl text-xs" />
-          <div id="google-map-canvas" class="w-full h-48 rounded-xl border border-slate-300 bg-slate-200 flex items-center justify-center text-xs text-slate-600 text-center p-3">
-            Google Map loading... (Add GOOGLE_MAPS_API_KEY in config.js for interactive map)
+          <div class="flex gap-1.5">
+            <input id="map-search-input" type="text" onkeydown="if(event.key==='Enter'){event.preventDefault();searchMapPlace();}" placeholder="Search place / area (e.g. Connaught Place, Delhi)..." class="flex-1 px-3 py-1.5 bg-white border rounded-xl text-xs" />
+            <button type="button" onclick="searchMapPlace()" class="px-3 py-1.5 bg-slate-900 text-white rounded-xl text-xs font-bold">Search</button>
           </div>
+          <div id="google-map-canvas" class="w-full h-48 rounded-xl border border-slate-300 bg-slate-200 z-0"></div>
           <div class="text-[11px] text-slate-600 flex justify-between flex-wrap gap-1">
             <span>Selected Coords: <b id="picked-coords-label">Not picked yet</b></span>
             <span id="picked-map-link-wrap"></span>
@@ -318,11 +321,10 @@
     let upiVerifiedPaid = false;
     let deferredInstallPrompt = null;
 
-    // Google Maps state
-    let gMap = null;
-    let gMarker = null;
+    // Leaflet Map state
+    let leafMap = null;
+    let leafMarker = null;
     let pickedLatLng = null;
-    let googleMapsScriptLoaded = false;
 
     window.addEventListener("beforeinstallprompt", (e) => {
       e.preventDefault();
@@ -394,7 +396,6 @@
         return;
       }
 
-      // Always keep session persistent
       db = window.supabase.createClient(SUPABASE_CONFIG.URL, SUPABASE_CONFIG.ANON_KEY, {
         auth: {
           persistSession: true,
@@ -416,10 +417,7 @@
     function handleSessionUpdate(user) {
       currentUser = user;
       if (user?.email) {
-        savedCustomer = {
-          ...(savedCustomer || {}),
-          email: user.email
-        };
+        savedCustomer = { ...(savedCustomer || {}), email: user.email };
         localStorage.setItem("ebuy_customer_profile", JSON.stringify(savedCustomer));
       }
       renderUserSessionBar();
@@ -442,9 +440,7 @@
     }
 
     function openAuthModal() {
-      if (currentUser?.email || savedCustomer?.email) {
-        return openMyOrders();
-      }
+      if (currentUser?.email || savedCustomer?.email) return openMyOrders();
       document.getElementById("otp-step-1").classList.remove("hidden");
       document.getElementById("otp-step-2").classList.add("hidden");
       document.getElementById("auth-modal").classList.remove("hidden");
@@ -479,10 +475,7 @@
 
       const { error } = await db.auth.signInWithOtp({
         email,
-        options: {
-          shouldCreateUser: true,
-          data: { full_name: name || "", phone: phone || "" }
-        }
+        options: { shouldCreateUser: true, data: { full_name: name || "", phone: phone || "" } }
       });
 
       btn.disabled = false;
@@ -504,11 +497,7 @@
       btn.disabled = true;
       btn.textContent = "Verifying...";
 
-      const { data, error } = await db.auth.verifyOtp({
-        email,
-        token,
-        type: "email"
-      });
+      const { data, error } = await db.auth.verifyOtp({ email, token, type: "email" });
 
       btn.disabled = false;
       btn.textContent = "Verify OTP & Login";
@@ -516,10 +505,7 @@
       if (error) return alert("OTP Verification failed: " + error.message);
 
       currentUser = data.user;
-      savedCustomer = {
-        ...(savedCustomer || {}),
-        email: data.user.email
-      };
+      savedCustomer = { ...(savedCustomer || {}), email: data.user.email };
       localStorage.setItem("ebuy_customer_profile", JSON.stringify(savedCustomer));
       renderUserSessionBar();
       closeAuthModal();
@@ -688,92 +674,75 @@
       document.getElementById("cart-modal").classList.toggle("hidden", !open);
     }
 
-    // Google Maps Location Picker
-    function initGoogleMapsPicker() {
-      const key = SUPABASE_CONFIG.GOOGLE_MAPS_API_KEY;
-      if (!key || key === "YOUR_GOOGLE_MAPS_API_KEY") {
-        document.getElementById("google-map-canvas").innerHTML =
-          `Add <b>GOOGLE_MAPS_API_KEY</b> in <code>config.js</code> for interactive Google Map pin, or click <b>Use My Current GPS</b> above.`;
-        return;
-      }
-
-      if (window.google && window.google.maps) {
-        createMapInstance();
-        return;
-      }
-
-      if (!googleMapsScriptLoaded) {
-        googleMapsScriptLoaded = true;
-        window.initEbuyGoogleMap = createMapInstance;
-        const s = document.createElement("script");
-        s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&libraries=places&callback=initEbuyGoogleMap`;
-        s.async = true;
-        document.head.appendChild(s);
-      }
-    }
-
-    function createMapInstance() {
+    // Leaflet + OpenStreetMap Location Picker (No API key needed)
+    function initLeafletMapPicker() {
       const defaultCenter = pickedLatLng || { lat: 28.6139, lng: 77.2090 };
-      const canvas = document.getElementById("google-map-canvas");
-      gMap = new google.maps.Map(canvas, {
-        center: defaultCenter,
-        zoom: 14,
-        mapTypeControl: false
-      });
+      if (!leafMap) {
+        leafMap = L.map("google-map-canvas").setView([defaultCenter.lat, defaultCenter.lng], 14);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution: "&copy; OpenStreetMap"
+        }).addTo(leafMap);
 
-      gMarker = new google.maps.Marker({
-        position: defaultCenter,
-        map: gMap,
-        draggable: true
-      });
+        leafMarker = L.marker([defaultCenter.lat, defaultCenter.lng], { draggable: true }).addTo(leafMap);
+        leafMarker.on("dragend", () => {
+          const pos = leafMarker.getLatLng();
+          setPickedLocation(pos.lat, pos.lng, true);
+        });
 
-      setPickedLocation(defaultCenter.lat, defaultCenter.lng, false);
-
-      gMap.addListener("click", (e) => {
-        const lat = e.latLng.lat();
-        const lng = e.latLng.lng();
-        gMarker.setPosition({ lat, lng });
-        setPickedLocation(lat, lng, true);
-      });
-
-      gMarker.addListener("dragend", (e) => {
-        setPickedLocation(e.latLng.lat(), e.latLng.lng(), true);
-      });
-
-      const input = document.getElementById("map-search-input");
-      if (input && google.maps.places) {
-        const autocomplete = new google.maps.places.Autocomplete(input);
-        autocomplete.bindTo("bounds", gMap);
-        autocomplete.addListener("place_changed", () => {
-          const place = autocomplete.getPlace();
-          if (!place.geometry || !place.geometry.location) return;
-          const lat = place.geometry.location.lat();
-          const lng = place.geometry.location.lng();
-          gMap.setCenter({ lat, lng });
-          gMap.setZoom(16);
-          gMarker.setPosition({ lat, lng });
-          if (place.formatted_address && !document.getElementById("cust-address").value.trim()) {
-            document.getElementById("cust-address").value = place.formatted_address;
-          }
-          setPickedLocation(lat, lng, false);
+        leafMap.on("click", (e) => {
+          leafMarker.setLatLng(e.latlng);
+          setPickedLocation(e.latlng.lat, e.latlng.lng, true);
         });
       }
+      setTimeout(() => leafMap.invalidateSize(), 150);
+      setPickedLocation(defaultCenter.lat, defaultCenter.lng, false);
     }
 
-    function setPickedLocation(lat, lng, reverseGeocode) {
+    async function searchMapPlace() {
+      const q = document.getElementById("map-search-input").value.trim();
+      if (!q) return;
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`);
+        const rows = await res.json();
+        if (!rows || !rows.length) return alert("Place nahi mila.");
+        const lat = parseFloat(rows[0].lat);
+        const lng = parseFloat(rows[0].lon);
+        if (leafMap && leafMarker) {
+          leafMap.setView([lat, lng], 16);
+          leafMarker.setLatLng([lat, lng]);
+        }
+        setPickedLocation(lat, lng, false);
+        if (rows[0].display_name && !document.getElementById("cust-address").value.trim()) {
+          document.getElementById("cust-address").value = rows[0].display_name;
+        }
+      } catch (err) {
+        alert("Search error: " + err.message);
+      }
+    }
+
+    async function setPickedLocation(lat, lng, reverseGeocode) {
       pickedLatLng = { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) };
       const coordsText = `${pickedLatLng.lat}, ${pickedLatLng.lng}`;
       document.getElementById("picked-coords-label").textContent = coordsText;
       document.getElementById("picked-map-link-wrap").innerHTML =
-        `<a target="_blank" href="https://www.google.com/maps?q=${pickedLatLng.lat},${pickedLatLng.lng}" class="text-blue-600 font-bold underline">Open in Google Maps</a>`;
+        `<a target="_blank" href="https://www.openstreetmap.org/?mlat=${pickedLatLng.lat}&mlon=${pickedLatLng.lng}#map=16/${pickedLatLng.lat}/${pickedLatLng.lng}" class="text-blue-600 font-bold underline">Open in Map</a>`;
 
-      if (reverseGeocode && window.google && window.google.maps) {
-        const geocoder = new google.maps.Geocoder();
-        geocoder.geocode({ location: pickedLatLng }, (results, status) => {
-          if (status === "OK" && results && results[0]) {
-            document.getElementById("cust-address").value = results[0].formatted_address;
+      if (reverseGeocode) {
+        try {
+          const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${pickedLatLng.lat}&lon=${pickedLatLng.lng}`);
+          const data = await res.json();
+          if (data?.display_name) {
+            document.getElementById("cust-address").value = data.display_name;
           }
-        });
+          const addr = data?.address || {};
+          const city = addr.city || addr.town || addr.village || addr.state_district || "";
+          if (city && !document.getElementById("cust-city").value.trim()) {
+            document.getElementById("cust-city").value = city;
+          }
+          if (addr.postcode && !document.getElementById("cust-pincode").value.trim()) {
+            document.getElementById("cust-pincode").value = String(addr.postcode).replace(/\D/g, "").slice(0, 6);
+          }
+        } catch (_e) {}
       }
     }
 
@@ -784,10 +753,9 @@
         (pos) => {
           const lat = pos.coords.latitude;
           const lng = pos.coords.longitude;
-          if (gMap && gMarker) {
-            gMap.setCenter({ lat, lng });
-            gMap.setZoom(16);
-            gMarker.setPosition({ lat, lng });
+          if (leafMap && leafMarker) {
+            leafMap.setView([lat, lng], 16);
+            leafMarker.setLatLng([lat, lng]);
           }
           setPickedLocation(lat, lng, true);
         },
@@ -799,7 +767,6 @@
     function openCheckout() {
       toggleCart(false);
 
-      // Auto-fill saved customer details
       if (savedCustomer?.name) document.getElementById("cust-name").value = savedCustomer.name;
       if (savedCustomer?.email || currentUser?.email) {
         document.getElementById("cust-email").value = currentUser?.email || savedCustomer?.email || "";
@@ -809,7 +776,6 @@
       if (savedCustomer?.city) document.getElementById("cust-city").value = savedCustomer.city;
       if (savedCustomer?.pincode) document.getElementById("cust-pincode").value = savedCustomer.pincode;
 
-      // Default payment method is first option: UPI
       document.getElementById("cust-payment").value = "UPI";
       upiVerifiedPaid = false;
       document.getElementById("upi-status-badge").textContent = "Pending";
@@ -824,7 +790,7 @@
 
       toggleUpiBox();
       document.getElementById("checkout-modal").classList.remove("hidden");
-      initGoogleMapsPicker();
+      initLeafletMapPicker();
     }
 
     function closeCheckout() {
@@ -859,10 +825,7 @@
         .map(i => `${i.name} (Size: ${i.size || "-"}, SKU: ${i.sku || "-"}) x ${i.qty} = ₹${i.price * i.qty}`)
         .join("\n");
 
-      if (!hasEmailJs) {
-        console.warn("EmailJS keys not configured in config.js. Invoice displayed in modal.");
-        return { sent: false, reason: "EmailJS not configured" };
-      }
+      if (!hasEmailJs) return { sent: false, reason: "EmailJS not configured" };
 
       try {
         await emailjs.send(
@@ -883,7 +846,6 @@
         );
         return { sent: true };
       } catch (err) {
-        console.error("EmailJS error:", err);
         return { sent: false, reason: err.message };
       }
     }
@@ -987,15 +949,7 @@
         return alert("Please complete UPI payment and click 'Check Payment Status' before placing UPI order.");
       }
 
-      // Save customer details for persistent auto-fill
-      savedCustomer = {
-        name: custName,
-        email: custEmail,
-        phone: custPhone,
-        address: custAddress,
-        city: custCity,
-        pincode: custPincode
-      };
+      savedCustomer = { name: custName, email: custEmail, phone: custPhone, address: custAddress, city: custCity, pincode: custPincode };
       localStorage.setItem("ebuy_customer_profile", JSON.stringify(savedCustomer));
       renderUserSessionBar();
 
@@ -1023,12 +977,7 @@
         order_status: "Placed",
         current_location: gpsCoordsStr ? `Map Pin (${gpsCoordsStr})` : "Order Confirmed - Store Hub",
         gps_coords: gpsCoordsStr,
-        tracking_history: [{
-          status: "Placed",
-          location: custAddress,
-          gps: gpsCoordsStr,
-          time: new Date().toLocaleString()
-        }]
+        tracking_history: [{ status: "Placed", location: custAddress, gps: gpsCoordsStr, time: new Date().toLocaleString() }]
       };
 
       const { error } = await db.from("orders").insert([orderPayload]);
