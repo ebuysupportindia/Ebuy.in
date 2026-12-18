@@ -76,12 +76,12 @@
 
   <main class="max-w-5xl mx-auto px-3 pt-3 space-y-4">
 
-    <!-- Always Logged-In User Bar -->
+    <!-- Always Logged-In User Bar (Shows Customer Name) -->
     <div id="user-bar" class="hidden bg-emerald-50 border border-emerald-200 text-emerald-950 px-3.5 py-2 rounded-xl text-xs flex items-center justify-between gap-2">
       <div class="truncate">
         <span class="font-bold bg-emerald-600 text-white text-[10px] px-2 py-0.5 rounded-full mr-1">ACTIVE SESSION</span>
-        <strong id="user-email-label"></strong>
-        <span id="user-name-badge" class="text-emerald-800 ml-1"></span>
+        <strong id="user-name-label"></strong>
+        <span id="user-email-badge" class="text-emerald-800 ml-1 hidden sm:inline"></span>
       </div>
       <button onclick="logoutUser()" class="font-bold text-red-600 shrink-0 hover:underline">Logout</button>
     </div>
@@ -460,6 +460,7 @@
       updateCartUI();
       syncAddressHeader();
       renderSpotlight();
+      handleSessionUpdate(currentUser);
 
       if (typeof emailjs !== "undefined" && typeof SUPABASE_CONFIG !== "undefined" && SUPABASE_CONFIG.EMAILJS_PUBLIC_KEY) {
         emailjs.init({ publicKey: SUPABASE_CONFIG.EMAILJS_PUBLIC_KEY });
@@ -484,11 +485,24 @@
       }
       const bar = document.getElementById("user-bar");
       const activeEmail = currentUser?.email || savedCustomer?.email;
-      const nameBadge = document.getElementById("user-name-badge");
-      if (activeEmail) {
+      const metaName =
+        currentUser?.user_metadata?.full_name ||
+        currentUser?.user_metadata?.name ||
+        "";
+      const displayName =
+        (savedCustomer?.name && savedCustomer.name.trim()) ||
+        (metaName && metaName.trim()) ||
+        (activeEmail ? activeEmail.split("@")[0] : "");
+
+      const nameEl = document.getElementById("user-name-label");
+      const emailBadge = document.getElementById("user-email-badge");
+
+      if (activeEmail || displayName) {
         bar.classList.remove("hidden");
-        document.getElementById("user-email-label").textContent = activeEmail;
-        if (nameBadge) nameBadge.textContent = savedCustomer?.name ? `• ${savedCustomer.name}` : "";
+        if (nameEl) nameEl.textContent = displayName || "Customer";
+        if (emailBadge) {
+          emailBadge.textContent = activeEmail ? `• ${activeEmail}` : "";
+        }
       } else {
         bar.classList.add("hidden");
       }
@@ -508,6 +522,7 @@
       if (!email) return alert("Enter Email");
       savedCustomer = { ...(savedCustomer || {}), name, phone, email };
       localStorage.setItem("ebuy_customer_profile", JSON.stringify(savedCustomer));
+      handleSessionUpdate(currentUser);
       const { error } = await db.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
       if (error) return alert(error.message);
       document.getElementById("otp-sent-email").textContent = email;
@@ -827,6 +842,7 @@
       const pincode = document.getElementById("cust-pincode").value.trim();
       savedCustomer = { name, email, phone, address, city, pincode };
       localStorage.setItem("ebuy_customer_profile", JSON.stringify(savedCustomer));
+      handleSessionUpdate(currentUser);
       syncAddressHeader();
       const gps = pickedLatLng ? `${pickedLatLng.lat}, ${pickedLatLng.lng}` : null;
       return {
@@ -949,6 +965,11 @@
       const { data, error } = await q;
       if (error) return alert(error.message);
       renderOrderCards(data);
+      if (!savedCustomer?.name && data?.[0]?.customer_name) {
+        savedCustomer = { ...(savedCustomer || {}), name: data[0].customer_name };
+        localStorage.setItem("ebuy_customer_profile", JSON.stringify(savedCustomer));
+        handleSessionUpdate(currentUser);
+      }
       document.getElementById("orders-modal").classList.remove("hidden");
     }
 
