@@ -12,5 +12,5 @@ const SUPABASE_CONFIG = {
   // Optional: EmailJS keys (Customer mail ID par real email invoice bhejne ke liye)
   EMAILJS_PUBLIC_KEY: "yPZ6yDTR6gr7vwkMz",
   EMAILJS_SERVICE_ID: "service_0dj7orj",
-  EMAILJS_TEMPLATE_ID: "template_nx1inoi"
+  EMAILJS_TEMPLATE_ID: "template_1zjlrpo"
 };
