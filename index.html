@@ -509,6 +509,8 @@
     let deferredInstallPrompt = null;
     let cachedOrdersList = [];
     let pickedLatLng = null;
+    let leafletMap = null;
+    let leafletMarker = null;
     let pendingOtpState = null;
     let otpCooldownTimer = null;
 
@@ -1177,8 +1179,37 @@
       syncBodyScrollLock();
     }
 
+    function renderLeafletMap(lat, lng) {
+      const mapEl = document.getElementById("google-map-canvas");
+      if (!mapEl || typeof L === "undefined") return;
+      mapEl.classList.remove("hidden");
+
+      if (!leafletMap) {
+        leafletMap = L.map("google-map-canvas").setView([lat, lng], 16);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          maxZoom: 19,
+          attribution: "&copy; OpenStreetMap"
+        }).addTo(leafletMap);
+
+        leafletMarker = L.marker([lat, lng], { draggable: true }).addTo(leafletMap);
+        leafletMarker.on("dragend", () => {
+          const pos = leafletMarker.getLatLng();
+          setPickedLocation(pos.lat, pos.lng, true);
+        });
+        leafletMap.on("click", (e) => {
+          setPickedLocation(e.latlng.lat, e.latlng.lng, true);
+        });
+      } else {
+        leafletMap.setView([lat, lng], 16);
+        leafletMarker.setLatLng([lat, lng]);
+      }
+
+      setTimeout(() => leafletMap?.invalidateSize(), 150);
+    }
+
     function initLeafletMapPicker() {
       const c = pickedLatLng || { lat: 28.6139, lng: 77.2090 };
+      renderLeafletMap(c.lat, c.lng);
       setPickedLocation(c.lat, c.lng, false);
     }
 
@@ -1194,31 +1225,105 @@
       }
     }
 
+    async function reverseGeocodeCoords(lat, lng) {
+      try {
+        const res = await fetch(
+          `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}`,
+          { headers: { "Accept": "application/json" } }
+        );
+        if (res.ok) {
+          const d = await res.json();
+          const a = d?.address || {};
+          const city = a.city || a.town || a.village || a.county || a.state_district || "";
+          const pincode = String(a.postcode || "").replace(/\D/g, "").slice(0, 6);
+          const line = [
+            a.house_number,
+            a.road || a.neighbourhood || a.suburb,
+            city,
+            a.state
+          ].filter(Boolean).join(", ") || d?.display_name || "";
+          if (line || city || pincode) return { address: line, city, pincode };
+        }
+      } catch (_e) {}
+
+      try {
+        const res = await fetch(
+          `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`
+        );
+        if (res.ok) {
+          const d = await res.json();
+          const city = d.city || d.locality || d.principalSubdivision || "";
+          const pincode = String(d.postcode || "").replace(/\D/g, "").slice(0, 6);
+          const parts = [d.locality, d.city, d.principalSubdivision].filter(Boolean);
+          return { address: parts.join(", "), city, pincode };
+        }
+      } catch (_e) {}
+
+      return null;
+    }
+
     async function setPickedLocation(lat, lng, rev) {
       pickedLatLng = { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) };
+      renderLeafletMap(pickedLatLng.lat, pickedLatLng.lng);
+
       document.getElementById("picked-coords-label").textContent = `${pickedLatLng.lat}, ${pickedLatLng.lng}`;
       document.getElementById("picked-map-link-wrap").innerHTML = `<a target="_blank" href="https://www.openstreetmap.org/?mlat=${pickedLatLng.lat}&mlon=${pickedLatLng.lng}#map=16/${pickedLatLng.lat}/${pickedLatLng.lng}" class="text-[#2874f0] font-bold underline">Map</a>`;
       forceHideCheckoutMeta();
-      if (rev) {
-        try {
-          const d = await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${pickedLatLng.lat}&lon=${pickedLatLng.lng}`)).json();
-          if (d?.display_name) document.getElementById("cust-address").value = d.display_name;
-          const a = d?.address || {};
-          if ((a.city || a.town || a.village) && !document.getElementById("cust-city").value.trim()) {
-            document.getElementById("cust-city").value = a.city || a.town || a.village;
-          }
-          if (a.postcode && !document.getElementById("cust-pincode").value.trim()) {
-            document.getElementById("cust-pincode").value = String(a.postcode).replace(/\D/g, "").slice(0, 6);
-          }
-        } catch (_e) {}
+
+      if (!rev) return;
+
+      const addrEl = document.getElementById("cust-address");
+      const cityEl = document.getElementById("cust-city");
+      const pinEl = document.getElementById("cust-pincode");
+
+      const geo = await reverseGeocodeCoords(pickedLatLng.lat, pickedLatLng.lng);
+      if (geo) {
+        if (geo.address && addrEl) addrEl.value = geo.address;
+        if (geo.city && cityEl) cityEl.value = geo.city;
+        if (geo.pincode && pinEl) pinEl.value = geo.pincode;
+      } else if (addrEl && !addrEl.value.trim()) {
+        addrEl.value = `GPS Pin (${pickedLatLng.lat}, ${pickedLatLng.lng})`;
       }
     }
 
     function useCurrentGpsOnMap() {
-      navigator.geolocation?.getCurrentPosition(
-        p => setPickedLocation(p.coords.latitude, p.coords.longitude, true),
-        e => alert(e.message),
-        { enableHighAccuracy: true }
+      const btn = document.querySelector('button[onclick="useCurrentGpsOnMap()"]');
+      if (!navigator.geolocation) {
+        return alert("Is browser/app mein GPS supported nahi hai.");
+      }
+
+      const prevText = btn ? btn.textContent : "";
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "Locating...";
+      }
+
+      const done = () => {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = prevText || "Use Current GPS";
+        }
+      };
+
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          try {
+            await setPickedLocation(pos.coords.latitude, pos.coords.longitude, true);
+          } finally {
+            done();
+          }
+        },
+        (err) => {
+          done();
+          if (err.code === 1) {
+            alert("Location permission denied. App/Browser Settings mein Location Allow karein.");
+          } else if (err.code === 2) {
+            alert("GPS signal nahi mila. Phone ki Location (GPS) ON karein.");
+          } else {
+            alert("GPS timeout ho gaya. Dobara try karein ya Search use karein.");
+          }
+        },
+        { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
       );
     }
 
