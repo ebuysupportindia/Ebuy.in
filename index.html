@@ -363,8 +363,9 @@
                       Verify
                     </button>
                   </div>
-                  <!-- Hidden UPI Guard Message -->
-                  <p id="upi-guard-msg" class="hidden text-[11px] font-semibold text-amber-800" style="display:none;"></p>
+                  <p id="upi-guard-msg" class="text-[11px] font-semibold text-amber-800">
+                    Payment verify kiye bina UPI order place nahi hoga.
+                  </p>
                 </div>
               </div>
             </div>
@@ -971,8 +972,21 @@
     function syncCheckoutSubmitGate() {
       const method = document.getElementById("cust-payment").value;
       const btn = document.getElementById("place-order-btn");
+      const msg = document.getElementById("upi-guard-msg");
       if (!btn) return;
-      btn.disabled = method === "UPI" && !upiVerifiedPaid;
+      if (method === "UPI" && !upiVerifiedPaid) {
+        btn.disabled = true;
+        if (msg) {
+          msg.textContent = "12-digit UPI UTR daal kar Verify karein — bina payment order place nahi hoga.";
+          msg.className = "text-[11px] font-semibold text-rose-700";
+        }
+      } else {
+        btn.disabled = false;
+        if (msg) {
+          msg.textContent = method === "COD" ? "COD selected: Delivery ke waqt pay karein." : "UPI UTR verified.";
+          msg.className = "text-[11px] font-semibold text-emerald-700";
+        }
+      }
     }
 
     function openCheckout() {
