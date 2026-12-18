@@ -76,12 +76,11 @@
 
   <main class="max-w-5xl mx-auto px-3 pt-3 space-y-4">
 
-    <!-- Always Logged-In User Bar (Shows Customer Name) -->
+    <!-- Profile Bar (Customer Name Only) -->
     <div id="user-bar" class="hidden bg-emerald-50 border border-emerald-200 text-emerald-950 px-3.5 py-2 rounded-xl text-xs flex items-center justify-between gap-2">
-      <div class="truncate">
-        <span class="font-bold bg-emerald-600 text-white text-[10px] px-2 py-0.5 rounded-full mr-1">ACTIVE SESSION</span>
-        <strong id="user-name-label"></strong>
-        <span id="user-email-badge" class="text-emerald-800 ml-1 hidden sm:inline"></span>
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="w-6 h-6 rounded-full bg-emerald-600 text-white flex items-center justify-center text-xs shrink-0">👤</span>
+        <strong id="user-name-label" class="truncate text-sm"></strong>
       </div>
       <button onclick="logoutUser()" class="font-bold text-red-600 shrink-0 hover:underline">Logout</button>
     </div>
@@ -483,26 +482,22 @@
         savedCustomer = { ...(savedCustomer || {}), email: user.email };
         localStorage.setItem("ebuy_customer_profile", JSON.stringify(savedCustomer));
       }
+
       const bar = document.getElementById("user-bar");
-      const activeEmail = currentUser?.email || savedCustomer?.email;
+      const nameEl = document.getElementById("user-name-label");
+      const activeEmail = currentUser?.email || savedCustomer?.email || "";
       const metaName =
         currentUser?.user_metadata?.full_name ||
         currentUser?.user_metadata?.name ||
         "";
-      const displayName =
+      const customerName =
         (savedCustomer?.name && savedCustomer.name.trim()) ||
         (metaName && metaName.trim()) ||
         (activeEmail ? activeEmail.split("@")[0] : "");
 
-      const nameEl = document.getElementById("user-name-label");
-      const emailBadge = document.getElementById("user-email-badge");
-
-      if (activeEmail || displayName) {
+      if (customerName) {
         bar.classList.remove("hidden");
-        if (nameEl) nameEl.textContent = displayName || "Customer";
-        if (emailBadge) {
-          emailBadge.textContent = activeEmail ? `• ${activeEmail}` : "";
-        }
+        if (nameEl) nameEl.textContent = customerName;
       } else {
         bar.classList.add("hidden");
       }
