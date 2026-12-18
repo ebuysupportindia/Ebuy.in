@@ -32,19 +32,19 @@
   <header class="sticky top-0 z-30 bg-gradient-to-b from-[#2874f0] via-[#4d8ff7] to-[#dcebff] px-3 pt-2.5 pb-3 shadow-xs">
     <div class="max-w-6xl mx-auto space-y-2.5">
       <div class="grid grid-cols-4 gap-2">
-        <button onclick="goHome()" class="bg-[#ffe500] text-slate-900 rounded-xl py-2 px-1 text-center shadow-xs border border-yellow-300">
+        <button onclick="goHome()" class="bg-[#ffe500] text-slate-900 rounded-xl py-2 px-1 text-center shadow-xs border border-yellow-300 active:scale-[0.98] transition-transform">
           <div class="text-sm font-extrabold leading-none">eBuy</div>
           <div class="text-[10px] font-bold mt-0.5">Store</div>
         </button>
-        <button onclick="goHome()" class="bg-white text-slate-900 rounded-xl py-2 px-1 text-center shadow-xs">
+        <button onclick="openMinutesEssentials()" class="bg-white text-slate-900 rounded-xl py-2 px-1 text-center shadow-xs active:scale-[0.98] transition-transform">
           <div class="text-[11px] font-extrabold bg-rose-600 text-white rounded px-1.5 inline-block">10</div>
           <div class="text-[10px] font-bold mt-0.5">Minutes</div>
         </button>
-        <button onclick="goHome()" class="bg-white text-slate-900 rounded-xl py-2 px-1 text-center shadow-xs">
+        <button onclick="openStyleCategory()" class="bg-white text-slate-900 rounded-xl py-2 px-1 text-center shadow-xs active:scale-[0.98] transition-transform">
           <div class="text-xs font-extrabold text-blue-700">⌚</div>
           <div class="text-[10px] font-bold mt-0.5">Style</div>
         </button>
-        <button onclick="goHome()" class="bg-white text-slate-900 rounded-xl py-2 px-1 text-center shadow-xs">
+        <button onclick="openDiscountPage(1)" class="bg-white text-slate-900 rounded-xl py-2 px-1 text-center shadow-xs active:scale-[0.98] transition-transform">
           <div class="text-xs font-extrabold text-emerald-700">% OFF</div>
           <div class="text-[10px] font-bold mt-0.5">Deals 365</div>
         </button>
@@ -266,7 +266,6 @@
 
       <form id="checkout-form" onsubmit="placeOrder(event)" class="flex-1 flex flex-col min-h-0 overflow-hidden">
         <div class="flex-1 overflow-y-auto overflow-x-hidden px-4 sm:px-6 py-4 space-y-3.5 md:space-y-0 md:grid md:grid-cols-2 md:gap-5">
-          <!-- Left Column: Delivery Details -->
           <div class="space-y-3 min-w-0">
             <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500">1. Delivery Details</div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -317,7 +316,6 @@
             </div>
           </div>
 
-          <!-- Right Column: Payment Method -->
           <div class="space-y-3 min-w-0">
             <div class="text-xs font-extrabold uppercase tracking-wider text-[#1d4ed8]">2. Payment Method</div>
 
@@ -347,7 +345,6 @@
                   <span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-extrabold text-[10px] shrink-0" id="upi-status-badge">Pending</span>
                 </div>
 
-                <!-- Merchant UPI ID + Copy (Hidden) -->
                 <div id="merchant-upi-card" class="hidden bg-white border border-blue-200 rounded-xl px-3 py-2 flex items-center justify-between gap-2" style="display:none !important;">
                   <div class="min-w-0">
                     <div class="text-[10px] font-semibold text-slate-500">Merchant UPI ID</div>
@@ -358,7 +355,6 @@
                   </button>
                 </div>
 
-                <!-- Pay via UPI App button (Hidden) -->
                 <div class="hidden" style="display:none !important;">
                   <a id="upi-intent-link" href="#" onclick="handleUpiPlaceOrder(event)" class="w-full inline-flex items-center justify-center bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-extrabold py-2.5 px-4 rounded-xl shadow-xs transition-colors">
                     Pay via UPI App &amp; Place Order
@@ -529,6 +525,23 @@
       });
       syncBodyScrollLock();
       window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function openMinutesEssentials() {
+      goHome();
+      const sortEl = document.getElementById("sort-select");
+      if (sortEl) sortEl.value = "price-low";
+      applyProductFilters();
+      document.getElementById("products-grid")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function openStyleCategory() {
+      const styleCats = ["Fashion", "Men", "Women", "Shoes", "Watches"];
+      const matched = allProducts.find(p => styleCats.includes(p.category));
+      selectedCategory = matched ? matched.category : "All";
+      renderCategories();
+      applyProductFilters();
+      document.getElementById("products-grid")?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
     function getProductDiscount(p) {
