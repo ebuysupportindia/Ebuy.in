@@ -394,6 +394,22 @@
     let pendingOtpState = null;
     let otpCooldownTimer = null;
 
+    function syncBodyScrollLock() {
+      const anyOpen = ["auth-modal", "cart-modal", "checkout-modal", "orders-modal", "invoice-modal"]
+        .some(id => !document.getElementById(id)?.classList.contains("hidden"));
+      document.body.classList.toggle("overflow-hidden", anyOpen);
+    }
+
+    function resetModalScroll(modalId) {
+      const modal = document.getElementById(modalId);
+      if (!modal) return;
+      const scroller = modal.querySelector(".overflow-y-auto");
+      if (scroller) scroller.scrollTop = 0;
+      requestAnimationFrame(() => {
+        if (scroller) scroller.scrollTop = 0;
+      });
+    }
+
     window.addEventListener("beforeinstallprompt", (e) => {
       e.preventDefault();
       deferredInstallPrompt = e;
@@ -517,8 +533,13 @@
         if (savedCustomer.email) document.getElementById("auth-email").value = savedCustomer.email;
       }
       document.getElementById("auth-modal").classList.remove("hidden");
+      resetModalScroll("auth-modal");
+      syncBodyScrollLock();
     }
-    function closeAuthModal() { document.getElementById("auth-modal").classList.add("hidden"); }
+    function closeAuthModal() {
+      document.getElementById("auth-modal").classList.add("hidden");
+      syncBodyScrollLock();
+    }
     function backToOtpStep1() {
       document.getElementById("otp-step-2").classList.add("hidden");
       document.getElementById("otp-step-1").classList.remove("hidden");
@@ -832,6 +853,7 @@
 
     function toggleCart(open) {
       document.getElementById("cart-modal").classList.toggle("hidden", !open);
+      syncBodyScrollLock();
     }
 
     function initLeafletMapPicker() {
@@ -895,11 +917,14 @@
       document.getElementById("upi-intent-link").href = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(SUPABASE_CONFIG.UPI_NAME || "eBuy.in")}&am=${total}&cu=INR`;
       toggleUpiBox();
       document.getElementById("checkout-modal").classList.remove("hidden");
+      syncBodyScrollLock();
       initLeafletMapPicker();
+      resetModalScroll("checkout-modal");
     }
 
     function closeCheckout() {
       document.getElementById("checkout-modal").classList.add("hidden");
+      syncBodyScrollLock();
     }
 
     function toggleUpiBox() {
@@ -1111,11 +1136,14 @@
         </div>
       `;
       document.getElementById("invoice-modal").classList.remove("hidden");
+      resetModalScroll("invoice-modal");
+      syncBodyScrollLock();
     }
 
     function continueToShopping() {
       document.getElementById("invoice-modal").classList.add("hidden");
       closeOrdersModal();
+      syncBodyScrollLock();
     }
 
     function printInvoice() {
@@ -1188,10 +1216,13 @@
         handleSessionUpdate(currentUser);
       }
       document.getElementById("orders-modal").classList.remove("hidden");
+      resetModalScroll("orders-modal");
+      syncBodyScrollLock();
     }
 
     function closeOrdersModal() {
       document.getElementById("orders-modal").classList.add("hidden");
+      syncBodyScrollLock();
     }
 
     async function triggerSampleOfferNotification() {
