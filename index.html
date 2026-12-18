@@ -76,13 +76,14 @@
 
   <main class="max-w-5xl mx-auto px-3 pt-3 space-y-4">
 
-    <!-- Profile Bar -->
-    <div id="user-bar" class="hidden bg-emerald-50 border border-emerald-200 text-emerald-950 px-3.5 py-2 rounded-xl text-xs flex items-center justify-between gap-2">
+    <!-- Profile Bar (Theme-Matched Blue/White) -->
+    <div id="user-bar" class="hidden bg-white border border-blue-200 text-slate-900 px-3.5 py-2 rounded-xl text-xs flex items-center justify-between gap-2 shadow-xs">
       <div class="flex items-center gap-2 min-w-0">
-        <span class="font-bold bg-emerald-600 text-white text-[10px] px-2 py-0.5 rounded-full shrink-0">PROFILE</span>
-        <strong id="user-name-label" class="truncate text-sm"></strong>
+        <span class="w-6 h-6 rounded-full bg-[#2874f0] text-white flex items-center justify-center text-xs shrink-0">👤</span>
+        <span class="font-extrabold bg-[#ffe500] text-slate-900 text-[10px] px-2 py-0.5 rounded-full shrink-0 border border-yellow-300">PROFILE</span>
+        <strong id="user-name-label" class="truncate text-sm text-slate-900"></strong>
       </div>
-      <button onclick="logoutUser()" class="font-bold text-red-600 shrink-0 hover:underline">Logout</button>
+      <button onclick="logoutUser()" class="font-bold text-rose-600 shrink-0 hover:underline">Logout</button>
     </div>
 
     <!-- Icon Category Strip -->
@@ -348,22 +349,27 @@
     </div>
   </div>
 
-  <!-- eBuy.in Invoice Modal -->
+  <!-- eBuy.in Invoice Modal (Colourful) -->
   <div id="invoice-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
-    <div onclick="continueToShopping()" class="absolute inset-0 bg-black/50"></div>
-    <div class="relative bg-white w-full max-w-xl rounded-2xl p-6 shadow-xl z-10 max-h-[90vh] overflow-y-auto">
-      <div class="flex justify-between items-center mb-3">
-        <span class="text-xs font-bold bg-blue-100 text-blue-800 px-2.5 py-1 rounded-full">INVOICE • eBuy.in</span>
-        <button onclick="continueToShopping()" class="text-xl font-bold text-slate-400">&times;</button>
+    <div onclick="continueToShopping()" class="absolute inset-0 bg-slate-950/60 backdrop-blur-[1px]"></div>
+    <div class="relative bg-white w-full max-w-xl rounded-2xl overflow-hidden shadow-2xl z-10 max-h-[90vh] flex flex-col border border-blue-200">
+      <div class="bg-gradient-to-r from-[#2874f0] via-[#3b82f6] to-[#1d4ed8] text-white px-5 py-3.5 flex justify-between items-center">
+        <div class="flex items-center gap-2">
+          <span class="bg-[#ffe500] text-slate-900 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full">TAX / ORDER INVOICE</span>
+          <span class="text-xs font-bold tracking-wide">eBuy.in</span>
+        </div>
+        <button onclick="continueToShopping()" class="text-xl font-bold text-white/80 hover:text-white leading-none">&times;</button>
       </div>
-      <div id="invoice-printable-area" class="border border-slate-200 rounded-2xl p-5 bg-white text-xs space-y-3"></div>
-      <div class="flex gap-2 mt-4">
-        <button onclick="printInvoice()" class="flex-1 bg-[#2874f0] hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-xs">
-          Print / Save PDF Invoice
-        </button>
-        <button onclick="continueToShopping()" class="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-bold text-xs">
-          Continue to Shopping
-        </button>
+      <div class="p-5 overflow-y-auto space-y-4">
+        <div id="invoice-printable-area" class="border-2 border-blue-100 rounded-2xl overflow-hidden bg-white text-xs shadow-xs"></div>
+        <div class="flex gap-2">
+          <button onclick="printInvoice()" class="flex-1 bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] hover:opacity-95 text-white font-bold py-2.5 rounded-xl text-xs shadow-xs">
+            Print / Save PDF Invoice
+          </button>
+          <button onclick="continueToShopping()" class="px-4 py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-900 rounded-xl font-extrabold text-xs">
+            Continue to Shopping
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -875,18 +881,49 @@
     }
 
     function showEbuyInvoiceModal(o, mailText) {
+      const isPaid = /paid|verified/i.test(o.payment_status || "");
+      const isRefundOrCancel = /cancel|refund/i.test(o.payment_status || "") || /cancel/i.test(o.order_status || "");
+      const statusBg = isRefundOrCancel ? "#fee2e2" : isPaid ? "#dcfce7" : "#fef3c7";
+      const statusFg = isRefundOrCancel ? "#b91c1c" : isPaid ? "#15803d" : "#b45309";
+
       document.getElementById("invoice-printable-area").innerHTML = `
-        <div class="flex justify-between border-b pb-2">
-          <div><b class="text-xl text-[#2874f0]">eBuy.in</b><div class="text-slate-500">${ADMIN_INVOICE_EMAIL}</div></div>
-          <div class="text-right"><b>${o.order_number}</b><div>${o.payment_method}</div></div>
+        <div style="background:linear-gradient(90deg,#2874f0 0%,#3b82f6 65%,#1e40af 100%);color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:flex-start;">
+          <div>
+            <div style="font-size:22px;font-weight:800;letter-spacing:-0.02em;line-height:1;">eBuy.in</div>
+            <div style="font-size:11px;color:#dbeafe;margin-top:4px;">${ADMIN_INVOICE_EMAIL}</div>
+          </div>
+          <div style="text-align:right;">
+            <span style="display:inline-block;background:#ffe500;color:#0f172a;font-weight:800;font-size:10px;padding:2px 8px;border-radius:999px;">${o.order_number}</span>
+            <div style="font-size:11px;color:#eff6ff;margin-top:4px;font-weight:700;">${o.payment_method}</div>
+          </div>
         </div>
-        <div class="bg-slate-50 p-2.5 rounded-xl">
-          <b>${o.customer_name}</b> • ${o.customer_email}<br/>
-          ${o.address}, ${o.city} - ${o.pincode}<br/>
-          <span class="text-slate-500">${mailText}</span>
+        <div style="padding:12px 16px;background:#f8fafc;border-bottom:1px solid #e2e8f0;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <div>
+            <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#2874f0;">Billed & Shipped To</div>
+            <div style="font-weight:800;color:#0f172a;margin-top:2px;">${o.customer_name} • ${o.customer_email}</div>
+            <div style="color:#475569;margin-top:2px;">${o.address}, ${o.city} - ${o.pincode}</div>
+            <div style="color:#64748b;font-size:10px;margin-top:2px;">${mailText}</div>
+          </div>
+          <div style="text-align:right;">
+            <span style="display:inline-block;background:${statusBg};color:${statusFg};font-weight:800;font-size:10px;padding:3px 9px;border-radius:999px;">${o.payment_status}</span>
+            <div style="font-size:10px;color:#475569;margin-top:4px;font-weight:700;">Order: ${o.order_status}</div>
+          </div>
         </div>
-        ${(o.items || []).map(i => `<div class="flex justify-between border-b py-1"><span>${i.name} × ${i.qty}</span><b>₹${i.price * i.qty}</b></div>`).join("")}
-        <div class="flex justify-between font-extrabold text-sm pt-1"><span>Grand Total</span><span>₹${o.total_amount}</span></div>
+        <div style="padding:8px 16px;">
+          ${(o.items || []).map(i => `
+            <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px dashed #e2e8f0;padding:8px 0;">
+              <div>
+                <div style="font-weight:700;color:#0f172a;">${i.name} <span style="color:#2874f0;">× ${i.qty}</span></div>
+                <div style="font-size:10px;color:#64748b;">${i.size || "-"} • ${i.sku || "-"}</div>
+              </div>
+              <b style="color:#0f172a;">₹${i.price * i.qty}</b>
+            </div>
+          `).join("")}
+        </div>
+        <div style="background:#eff6ff;border-top:2px solid #2874f0;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-weight:800;color:#1e3a8a;font-size:13px;">Grand Total</span>
+          <span style="font-weight:800;color:#2874f0;font-size:16px;">₹${o.total_amount}</span>
+        </div>
       `;
       document.getElementById("invoice-modal").classList.remove("hidden");
     }
