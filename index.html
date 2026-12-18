@@ -24,7 +24,6 @@
   <!-- Top Flipkart-Style Header -->
   <header class="sticky top-0 z-30 bg-gradient-to-b from-[#2874f0] via-[#4d8ff7] to-[#dcebff] px-3 pt-2.5 pb-3 shadow-xs">
     <div class="max-w-5xl mx-auto space-y-2.5">
-      <!-- 4 Quick Switcher Pills -->
       <div class="grid grid-cols-4 gap-2">
         <button onclick="selectCategory('All')" class="bg-[#ffe500] text-slate-900 rounded-xl py-2 px-1 text-center shadow-xs border border-yellow-300">
           <div class="text-sm font-extrabold leading-none">eBuy</div>
@@ -44,7 +43,6 @@
         </button>
       </div>
 
-      <!-- Address / Location Bar -->
       <div class="flex items-center justify-between gap-2 text-xs text-slate-900 px-0.5">
         <button onclick="openCheckout()" class="flex items-center gap-1.5 min-w-0 text-left">
           <span class="font-bold">🏠 HOME</span>
@@ -64,7 +62,6 @@
         </div>
       </div>
 
-      <!-- Search Box -->
       <div class="bg-white border-2 border-[#2874f0] rounded-xl px-3 py-2 flex items-center gap-2 shadow-xs">
         <span class="text-slate-400 text-sm">🔍</span>
         <input id="search-input" type="text" oninput="applyProductFilters()" placeholder="Search for Products, SKU, Men, Shoes..."
@@ -88,12 +85,10 @@
       </button>
     </div>
 
-    <!-- Icon Category Strip -->
     <section class="bg-white rounded-2xl p-2.5 border border-slate-200">
       <div id="category-list" class="flex gap-3 overflow-x-auto no-scrollbar pb-0.5"></div>
     </section>
 
-    <!-- Horizontal Promo Carousel + Pagination Dots -->
     <section class="space-y-2">
       <div id="promo-carousel" onscroll="updateCarouselDots()" class="flex gap-3 overflow-x-auto no-scrollbar snap-x snap-mandatory">
         <div class="snap-start min-w-[88%] sm:min-w-[65%] rounded-2xl bg-gradient-to-r from-[#b91c1c] via-[#dc2626] to-[#ef4444] text-white p-5 flex items-center justify-between shadow-sm">
@@ -128,7 +123,6 @@
       </div>
     </section>
 
-    <!-- "Still looking for these?" Highlight Strip -->
     <section class="bg-gradient-to-b from-[#d62235] via-[#e12e43] to-[#f43f5e] rounded-2xl p-3.5 text-white shadow-sm">
       <div class="flex items-center justify-between mb-3">
         <h2 class="text-base font-extrabold tracking-tight">Still looking for these?</h2>
@@ -139,7 +133,6 @@
       <div id="spotlight-row" class="flex gap-2.5 overflow-x-auto no-scrollbar pb-1"></div>
     </section>
 
-    <!-- Full Product Grid -->
     <section class="bg-white rounded-2xl p-3.5 border border-slate-200">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div>
@@ -163,7 +156,6 @@
     </section>
   </main>
 
-  <!-- Bottom Flipkart-Style Navigation Bar -->
   <nav class="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 px-2 py-1.5">
     <div class="max-w-5xl mx-auto grid grid-cols-4 text-center text-[11px] font-bold">
       <button onclick="selectCategory('All');window.scrollTo({top:0,behavior:'smooth'})" class="flex flex-col items-center text-[#2874f0]">
@@ -186,7 +178,7 @@
     </div>
   </nav>
 
-  <!-- Login / Signup Modal (Email OTP) -->
+  <!-- Login / Signup Modal (Email OTP + Magic Link Fallback) -->
   <div id="auth-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
     <div onclick="closeAuthModal()" class="absolute inset-0 bg-black/50"></div>
     <div class="relative bg-white w-full max-w-sm rounded-2xl p-6 shadow-xl z-10 max-h-[90vh] overflow-y-auto">
@@ -212,16 +204,21 @@
         </button>
       </div>
       <div id="otp-step-2" class="hidden mt-3 space-y-2.5">
-        <p class="text-xs text-blue-900 bg-blue-50 border border-blue-200 p-2.5 rounded-xl">
-          OTP sent to <strong id="otp-sent-email"></strong>! Enter code to verify and stay logged in.
+        <p class="text-xs text-blue-900 bg-blue-50 border border-blue-200 p-2.5 rounded-xl leading-relaxed">
+          Request sent to <strong id="otp-sent-email"></strong>. Enter 6/8-digit code (Spam/Promotions bhi check karein) ya email link se login karein.
         </p>
         <input id="auth-otp" type="text" maxlength="8" placeholder="Enter OTP" class="w-full px-3 py-2 border rounded-xl text-sm tracking-widest font-bold text-center" />
         <button onclick="verifyEmailOtp()" id="verify-otp-btn" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-sm">
           Verify OTP & Login
         </button>
-        <button type="button" onclick="backToOtpStep1()" class="w-full text-xs text-slate-500 py-1 hover:underline">
-          Change Email / Details
-        </button>
+        <div class="flex items-center justify-between gap-2 pt-0.5">
+          <button type="button" onclick="sendEmailOtp()" id="resend-otp-btn" class="text-xs font-bold text-[#2874f0] hover:underline">
+            Resend OTP
+          </button>
+          <button type="button" onclick="backToOtpStep1()" class="text-xs text-slate-500 hover:underline">
+            Change Email / Details
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -480,7 +477,10 @@
       });
       const { data: { session } } = await db.auth.getSession();
       handleSessionUpdate(session?.user || null);
-      db.auth.onAuthStateChange((_ev, sess) => handleSessionUpdate(sess?.user || null));
+      db.auth.onAuthStateChange((_ev, sess) => {
+        handleSessionUpdate(sess?.user || null);
+        if (sess?.user) closeAuthModal();
+      });
       loadProducts();
     }
 
@@ -511,7 +511,14 @@
       }
     }
 
-    function openAuthModal() { document.getElementById("auth-modal").classList.remove("hidden"); }
+    function openAuthModal() {
+      if (savedCustomer) {
+        if (savedCustomer.name) document.getElementById("auth-name").value = savedCustomer.name;
+        if (savedCustomer.phone) document.getElementById("auth-phone").value = savedCustomer.phone;
+        if (savedCustomer.email) document.getElementById("auth-email").value = savedCustomer.email;
+      }
+      document.getElementById("auth-modal").classList.remove("hidden");
+    }
     function closeAuthModal() { document.getElementById("auth-modal").classList.add("hidden"); }
     function backToOtpStep1() {
       document.getElementById("otp-step-2").classList.add("hidden");
@@ -519,28 +526,55 @@
     }
 
     async function sendEmailOtp() {
-      const email = document.getElementById("auth-email").value.trim();
+      if (!db) return alert("Supabase ready nahi hai. config.js check karein.");
+      const email = document.getElementById("auth-email").value.trim().toLowerCase();
       const name = document.getElementById("auth-name").value.trim();
       const phone = document.getElementById("auth-phone").value.trim();
+      const btn = document.getElementById("send-otp-btn");
+      const resendBtn = document.getElementById("resend-otp-btn");
       if (!email) return alert("Enter Email");
+
       savedCustomer = { ...(savedCustomer || {}), name, phone, email };
       localStorage.setItem("ebuy_customer_profile", JSON.stringify(savedCustomer));
       handleSessionUpdate(currentUser);
-      const { error } = await db.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
-      if (error) return alert(error.message);
-      document.getElementById("otp-sent-email").textContent = email;
-      document.getElementById("otp-step-1").classList.add("hidden");
-      document.getElementById("otp-step-2").classList.remove("hidden");
+
+      if (btn) { btn.disabled = true; btn.textContent = "Sending..."; }
+      if (resendBtn) { resendBtn.disabled = true; resendBtn.textContent = "Sending..."; }
+      try {
+        const { error } = await db.auth.signInWithOtp({
+          email,
+          options: {
+            shouldCreateUser: true,
+            emailRedirectTo: window.location.origin + window.location.pathname
+          }
+        });
+        if (error) return alert("OTP Error: " + error.message);
+        document.getElementById("otp-sent-email").textContent = email;
+        document.getElementById("otp-step-1").classList.add("hidden");
+        document.getElementById("otp-step-2").classList.remove("hidden");
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "Send Login OTP to Email"; }
+        if (resendBtn) { resendBtn.disabled = false; resendBtn.textContent = "Resend OTP"; }
+      }
     }
 
     async function verifyEmailOtp() {
-      const email = document.getElementById("auth-email").value.trim();
-      const token = document.getElementById("auth-otp").value.trim();
-      const { data, error } = await db.auth.verifyOtp({ email, token, type: "email" });
-      if (error) return alert(error.message);
-      currentUser = data.user;
-      handleSessionUpdate(data.user);
-      closeAuthModal();
+      if (!db) return alert("Supabase ready nahi hai.");
+      const email = document.getElementById("auth-email").value.trim().toLowerCase();
+      const token = document.getElementById("auth-otp").value.trim().replace(/\s+/g, "");
+      const btn = document.getElementById("verify-otp-btn");
+      if (!email || !token) return alert("Email aur OTP dono enter karein.");
+
+      if (btn) { btn.disabled = true; btn.textContent = "Verifying..."; }
+      try {
+        const { data, error } = await db.auth.verifyOtp({ email, token, type: "email" });
+        if (error) return alert("Verify Error: " + error.message);
+        currentUser = data.user;
+        handleSessionUpdate(data.user);
+        closeAuthModal();
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "Verify OTP & Login"; }
+      }
     }
 
     async function logoutUser() {
