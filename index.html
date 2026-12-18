@@ -32,19 +32,19 @@
   <header class="sticky top-0 z-30 bg-gradient-to-b from-[#2874f0] via-[#4d8ff7] to-[#dcebff] px-3 pt-2.5 pb-3 shadow-xs">
     <div class="max-w-6xl mx-auto space-y-2.5">
       <div class="grid grid-cols-4 gap-2">
-        <button onclick="selectCategory('All')" class="bg-[#ffe500] text-slate-900 rounded-xl py-2 px-1 text-center shadow-xs border border-yellow-300">
+        <button onclick="goHome()" class="bg-[#ffe500] text-slate-900 rounded-xl py-2 px-1 text-center shadow-xs border border-yellow-300">
           <div class="text-sm font-extrabold leading-none">eBuy</div>
           <div class="text-[10px] font-bold mt-0.5">Store</div>
         </button>
-        <button onclick="selectCategory('Grocery')" class="bg-white text-slate-900 rounded-xl py-2 px-1 text-center shadow-xs">
+        <button onclick="goHome()" class="bg-white text-slate-900 rounded-xl py-2 px-1 text-center shadow-xs">
           <div class="text-[11px] font-extrabold bg-rose-600 text-white rounded px-1.5 inline-block">10</div>
           <div class="text-[10px] font-bold mt-0.5">Minutes</div>
         </button>
-        <button onclick="selectCategory('Watches')" class="bg-white text-slate-900 rounded-xl py-2 px-1 text-center shadow-xs">
+        <button onclick="goHome()" class="bg-white text-slate-900 rounded-xl py-2 px-1 text-center shadow-xs">
           <div class="text-xs font-extrabold text-blue-700">⌚</div>
           <div class="text-[10px] font-bold mt-0.5">Style</div>
         </button>
-        <button onclick="sortByDiscount()" class="bg-white text-slate-900 rounded-xl py-2 px-1 text-center shadow-xs">
+        <button onclick="goHome()" class="bg-white text-slate-900 rounded-xl py-2 px-1 text-center shadow-xs">
           <div class="text-xs font-extrabold text-emerald-700">% OFF</div>
           <div class="text-[10px] font-bold mt-0.5">Deals 365</div>
         </button>
@@ -98,7 +98,7 @@
 
     <section class="space-y-2">
       <div id="promo-carousel" onscroll="updateCarouselDots()" class="flex gap-3 overflow-x-auto no-scrollbar snap-x snap-mandatory">
-        <div class="snap-start min-w-[88%] sm:min-w-[65%] rounded-2xl bg-gradient-to-r from-[#b91c1c] via-[#dc2626] to-[#ef4444] text-white p-5 flex items-center justify-between shadow-sm">
+        <div onclick="openDiscountPage(1)" class="snap-start min-w-[88%] sm:min-w-[65%] rounded-2xl bg-gradient-to-r from-[#b91c1c] via-[#dc2626] to-[#ef4444] text-white p-5 flex items-center justify-between shadow-sm cursor-pointer active:scale-[0.99] transition-transform">
           <div>
             <p class="text-xs font-extrabold tracking-wide">Get everything in <span class="text-yellow-300">MINUTES</span></p>
             <div class="mt-2 leading-none">
@@ -106,16 +106,16 @@
               <div class="text-4xl font-extrabold text-yellow-300">80%</div>
               <div class="text-lg font-extrabold text-yellow-300">OFF</div>
             </div>
-            <button onclick="selectCategory('All')" class="inline-block mt-2.5 text-[11px] font-bold bg-white/20 hover:bg-white/30 px-2.5 py-1 rounded-full">
-              Shop your essentials
-            </button>
+            <span class="inline-block mt-2.5 text-[11px] font-bold bg-white/20 hover:bg-white/30 px-2.5 py-1 rounded-full">
+              Shop your essentials &rarr;
+            </span>
           </div>
           <div class="w-24 h-24 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center text-4xl shrink-0">
             🛒
           </div>
         </div>
 
-        <div class="snap-start min-w-[82%] sm:min-w-[50%] rounded-2xl bg-gradient-to-r from-slate-950 via-slate-900 to-blue-950 text-white p-5 flex flex-col justify-between shadow-sm">
+        <div onclick="openDiscountPage(1)" class="snap-start min-w-[82%] sm:min-w-[50%] rounded-2xl bg-gradient-to-r from-slate-950 via-slate-900 to-blue-950 text-white p-5 flex flex-col justify-between shadow-sm cursor-pointer">
           <span class="text-[10px] font-bold uppercase tracking-wider text-cyan-300">NEW LAUNCH</span>
           <div>
             <h3 class="text-xl font-extrabold leading-tight">Mobiles & Electronics</h3>
@@ -165,7 +165,7 @@
 
   <nav class="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 px-2 py-1.5">
     <div class="max-w-6xl mx-auto grid grid-cols-4 text-center text-[11px] font-bold">
-      <button onclick="selectCategory('All');window.scrollTo({top:0,behavior:'smooth'})" class="flex flex-col items-center text-[#2874f0]">
+      <button onclick="goHome()" class="flex flex-col items-center text-[#2874f0]">
         <span class="text-lg leading-none">🏠</span>
         <span>Home</span>
       </button>
@@ -384,7 +384,7 @@
 
         <div class="px-4 sm:px-6 py-3 border-t border-slate-200 bg-white shrink-0">
           <button id="place-order-btn" type="submit" class="w-full bg-[#2874f0] hover:bg-blue-700 disabled:bg-slate-400 disabled:cursor-not-allowed text-white font-extrabold py-3 rounded-xl shadow-md transition-colors">
-            Place Order &amp; Send eBuy.in Invoice
+            Pay via UPI &amp; Place Order
           </button>
         </div>
       </form>
@@ -435,6 +435,34 @@
     </div>
   </div>
 
+  <!-- Discount Deals Page Modal -->
+  <div id="discount-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-2 sm:p-4">
+    <div onclick="closeDiscountPage()" class="absolute inset-0 bg-slate-950/60 backdrop-blur-[1px]"></div>
+    <div class="relative bg-slate-50 w-full max-w-5xl h-[92dvh] rounded-2xl shadow-2xl z-10 flex flex-col overflow-hidden border border-red-200">
+      <div class="px-4 sm:px-6 py-3.5 bg-gradient-to-r from-[#b91c1c] via-[#dc2626] to-[#ef4444] text-white flex justify-between items-center shrink-0">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="bg-[#ffe500] text-slate-950 text-[10px] font-extrabold px-2 py-0.5 rounded-full">UP TO 80% OFF</span>
+            <h3 class="text-base sm:text-lg font-extrabold truncate">Best Discount Deals</h3>
+          </div>
+          <p id="discount-count-label" class="text-[11px] text-red-100 mt-0.5">Loading deals...</p>
+        </div>
+        <button onclick="closeDiscountPage()" class="text-2xl font-bold text-white/90 hover:text-white leading-none px-1">&times;</button>
+      </div>
+
+      <div class="bg-white border-b border-slate-200 px-3 sm:px-5 py-2.5 flex gap-2 overflow-x-auto no-scrollbar shrink-0">
+        <button onclick="renderDiscountProducts(1)" data-disc-min="1" class="disc-chip px-3 py-1 rounded-full text-xs font-extrabold bg-[#dc2626] text-white whitespace-nowrap">All Deals</button>
+        <button onclick="renderDiscountProducts(20)" data-disc-min="20" class="disc-chip px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 whitespace-nowrap">20%+ OFF</button>
+        <button onclick="renderDiscountProducts(50)" data-disc-min="50" class="disc-chip px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 whitespace-nowrap">50%+ OFF</button>
+        <button onclick="renderDiscountProducts(70)" data-disc-min="70" class="disc-chip px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 whitespace-nowrap">70%+ OFF</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-3 sm:p-5">
+        <div id="discount-products-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3"></div>
+      </div>
+    </div>
+  </div>
+
   <script>
     const ADMIN_INVOICE_EMAIL = "ebuysupportindia@gmail.com";
     const CATEGORY_ICONS = {
@@ -457,6 +485,91 @@
     let pendingOtpState = null;
     let otpCooldownTimer = null;
 
+    function goHome() {
+      const searchEl = document.getElementById("search-input");
+      if (searchEl) searchEl.value = "";
+      selectedCategory = "All";
+      const sortEl = document.getElementById("sort-select");
+      if (sortEl) sortEl.value = "newest";
+      renderCategories();
+      applyProductFilters();
+      ["auth-modal", "cart-modal", "checkout-modal", "orders-modal", "invoice-modal", "discount-modal"].forEach(id => {
+        document.getElementById(id)?.classList.add("hidden");
+      });
+      syncBodyScrollLock();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function getProductDiscount(p) {
+      if (p.discount_percent && Number(p.discount_percent) > 0) return Number(p.discount_percent);
+      const mrp = Number(p.mrp || 0);
+      const price = Number(p.price || 0);
+      return mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
+    }
+
+    function openDiscountPage(minPercent = 1) {
+      renderDiscountProducts(minPercent);
+      document.getElementById("discount-modal").classList.remove("hidden");
+      resetModalScroll("discount-modal");
+      syncBodyScrollLock();
+    }
+
+    function closeDiscountPage() {
+      document.getElementById("discount-modal").classList.add("hidden");
+      syncBodyScrollLock();
+    }
+
+    function renderDiscountProducts(minPercent = 1) {
+      document.querySelectorAll(".disc-chip").forEach(btn => {
+        const active = Number(btn.getAttribute("data-disc-min")) === minPercent;
+        btn.className = active
+          ? "disc-chip px-3 py-1 rounded-full text-xs font-extrabold bg-[#dc2626] text-white whitespace-nowrap"
+          : "disc-chip px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 whitespace-nowrap";
+      });
+
+      const deals = allProducts
+        .map(p => ({ ...p, _disc: getProductDiscount(p) }))
+        .filter(p => p._disc >= minPercent)
+        .sort((a, b) => b._disc - a._disc);
+
+      document.getElementById("discount-count-label").textContent = `${deals.length} discounted items available`;
+
+      const grid = document.getElementById("discount-products-grid");
+      if (!deals.length) {
+        grid.innerHTML = `<div class="col-span-full text-center py-12 text-slate-500 text-sm font-semibold">Is range (${minPercent}%+ OFF) mein abhi koi product nahi hai.</div>`;
+        return;
+      }
+
+      grid.innerHTML = deals.map(p => {
+        const saveAmt = p.mrp > p.price ? Math.round(Number(p.mrp) - Number(p.price)) : 0;
+        return `
+          <div class="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between shadow-2xs">
+            <div>
+              <div class="relative aspect-square bg-slate-100">
+                <img src="${p.image_url || 'https://placehold.co/400'}" alt="${p.name}" class="w-full h-full object-cover" loading="lazy" />
+                <span class="absolute top-1.5 left-1.5 bg-[#dc2626] text-white text-[10px] font-extrabold px-2 py-0.5 rounded-md shadow-2xs">↓ ${p._disc}% OFF</span>
+              </div>
+              <div class="p-2.5">
+                <p class="text-[10px] font-bold text-[#2874f0] uppercase">${p.category || "Deal"}</p>
+                <h4 class="text-xs font-bold line-clamp-2 mt-0.5 text-slate-900">${p.name}</h4>
+                <p class="text-[10px] text-slate-400 mt-0.5">${p.size || "-"} • ${p.sku || "-"}</p>
+              </div>
+            </div>
+            <div class="px-2.5 pb-2.5">
+              <div class="flex items-baseline gap-1.5 mb-0.5">
+                <span class="text-sm font-extrabold text-slate-900">₹${Number(p.price).toLocaleString("en-IN")}</span>
+                ${p.mrp > p.price ? `<span class="text-[10px] text-slate-400 line-through">₹${Number(p.mrp).toLocaleString("en-IN")}</span>` : ""}
+              </div>
+              ${saveAmt > 0 ? `<p class="text-[10px] font-bold text-emerald-700 mb-1.5">You save ₹${saveAmt.toLocaleString("en-IN")}</p>` : `<div class="mb-1.5"></div>`}
+              <button onclick="addToCart('${p.id}'); closeDiscountPage();" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-bold py-1.5 rounded-lg">
+                Add to Cart
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
     function forceHideCheckoutMeta() {
       ["picked-coords-row", "merchant-upi-card"].forEach((id) => {
         const el = document.getElementById(id);
@@ -468,7 +581,7 @@
     }
 
     function syncBodyScrollLock() {
-      const anyOpen = ["auth-modal", "cart-modal", "checkout-modal", "orders-modal", "invoice-modal"]
+      const anyOpen = ["auth-modal", "cart-modal", "checkout-modal", "orders-modal", "invoice-modal", "discount-modal"]
         .some(id => !document.getElementById(id)?.classList.contains("hidden"));
       document.body.classList.toggle("overflow-hidden", anyOpen);
     }
@@ -810,11 +923,6 @@
       applyProductFilters();
     }
 
-    function sortByDiscount() {
-      document.getElementById("sort-select").value = "discount";
-      applyProductFilters();
-    }
-
     function renderSpotlight() {
       const fallback = [
         { id: "", name: "Appliance Parts...", price: "Deals for you", discount_percent: 81, image_url: "https://placehold.co/300x300/f1f5f9/0f172a?text=Deals" },
@@ -822,11 +930,11 @@
         { id: "", name: "Physical Game", price: 3175, discount_percent: 30, image_url: "https://placehold.co/300x300/f1f5f9/0f172a?text=Game" }
       ];
       const source = allProducts.length
-        ? [...allProducts].sort((a, b) => (b.discount_percent || 0) - (a.discount_percent || 0)).slice(0, 6)
+        ? [...allProducts].sort((a, b) => getProductDiscount(b) - getProductDiscount(a)).slice(0, 6)
         : fallback;
 
       document.getElementById("spotlight-row").innerHTML = source.map(p => {
-        const disc = p.discount_percent || (p.mrp > p.price ? Math.round(((p.mrp - p.price) / p.mrp) * 100) : 0);
+        const disc = getProductDiscount(p);
         const priceText = typeof p.price === "number" ? `₹${p.price.toLocaleString("en-IN")}` : p.price;
         return `
           <div ${p.id ? `onclick="addToCart('${p.id}')"` : ""} class="min-w-[122px] max-w-[122px] bg-white text-slate-900 rounded-xl p-1.5 cursor-pointer shrink-0 shadow-xs">
@@ -851,12 +959,12 @@
       });
       if (sortVal === "price-low") list.sort((a, b) => Number(a.price) - Number(b.price));
       else if (sortVal === "price-high") list.sort((a, b) => Number(b.price) - Number(a.price));
-      else if (sortVal === "discount") list.sort((a, b) => Number(b.discount_percent || 0) - Number(a.discount_percent || 0));
+      else if (sortVal === "discount") list.sort((a, b) => getProductDiscount(b) - getProductDiscount(a));
 
       document.getElementById("active-section-title").textContent = selectedCategory === "All" ? "All Categories" : selectedCategory;
       document.getElementById("product-count-badge").textContent = `${list.length} items`;
       document.getElementById("products-grid").innerHTML = list.map(p => {
-        const disc = p.discount_percent || (p.mrp > p.price ? Math.round(((p.mrp - p.price) / p.mrp) * 100) : 0);
+        const disc = getProductDiscount(p);
         return `
           <div class="border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between bg-white">
             <div>
