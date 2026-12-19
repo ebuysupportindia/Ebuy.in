@@ -11,7 +11,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="config.js"></script>
+  <script src="./config.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
     body { font-family: 'Inter', sans-serif; background-color: #f1f5f9; overflow-x: hidden; }
@@ -51,6 +51,9 @@
           <span class="font-bold shrink-0">&rsaquo;</span>
         </button>
         <div class="flex items-center gap-1.5 shrink-0">
+          <button id="auth-btn" type="button" onclick="openAuthModal()" class="px-2.5 py-0.5 text-[10px] font-bold bg-white text-[#2874f0] border border-blue-200 rounded-full">
+            Login
+          </button>
           <a href="https://ebuysupportindia.github.io/Ebuy.in-admin/" target="_blank" rel="noopener noreferrer"
              class="px-2.5 py-0.5 text-[10px] font-extrabold bg-slate-900 text-white rounded-full">
             Admin
@@ -68,6 +71,17 @@
   </header>
 
   <main class="max-w-6xl mx-auto px-3 pt-3 space-y-4">
+    <!-- User Bar -->
+    <div id="user-bar" class="hidden bg-white border border-slate-200 text-slate-900 px-3.5 py-2 rounded-2xl text-xs flex items-center justify-between gap-2 shadow-xs">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="w-6 h-6 rounded-full bg-[#2874f0] text-white flex items-center justify-center text-xs shrink-0">👤</span>
+        <strong id="user-name-label" class="truncate text-sm"></strong>
+      </div>
+      <button type="button" onclick="logoutUser()" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-600 font-bold shrink-0">
+        Logout
+      </button>
+    </div>
+
     <!-- Categories -->
     <section class="bg-white rounded-2xl p-2.5 border border-slate-200">
       <div id="category-list" class="flex gap-2 overflow-x-auto no-scrollbar pb-0.5"></div>
@@ -162,6 +176,36 @@
     </div>
   </nav>
 
+  <!-- Email OTP Login Modal -->
+  <div id="auth-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-3">
+    <div onclick="closeAuthModal()" class="absolute inset-0 bg-black/50"></div>
+    <div class="relative bg-white w-full max-w-sm rounded-2xl p-5 shadow-xl z-10 space-y-3">
+      <div class="flex justify-between items-center">
+        <h3 class="text-lg font-extrabold">Login / Signup (Email OTP)</h3>
+        <button type="button" onclick="closeAuthModal()" class="text-xl font-bold text-slate-400">&times;</button>
+      </div>
+      <div id="otp-step-1" class="space-y-2.5">
+        <input id="auth-name" type="text" placeholder="Full Name" class="w-full px-3 py-2 border rounded-xl text-sm" />
+        <input id="auth-phone" type="tel" placeholder="10-digit mobile" class="w-full px-3 py-2 border rounded-xl text-sm" />
+        <input id="auth-email" type="email" required placeholder="customer@example.com" class="w-full px-3 py-2 border rounded-xl text-sm" />
+        <button id="send-otp-btn" type="button" onclick="sendEmailOtp()" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-sm">
+          Send OTP to Email
+        </button>
+      </div>
+      <div id="otp-step-2" class="hidden space-y-2.5">
+        <p class="text-xs text-blue-900 bg-blue-50 border border-blue-200 p-2.5 rounded-xl">
+          OTP sent to <strong id="otp-sent-email"></strong>. Inbox/Spam check karein (5 min valid).
+        </p>
+        <input id="auth-otp" type="text" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit OTP" class="w-full px-3 py-2 border rounded-xl text-sm tracking-widest font-bold text-center" />
+        <button type="button" onclick="verifyEmailOtp()" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-sm">
+          Verify &amp; Login
+        </button>
+        <button type="button" onclick="sendEmailOtp()" class="text-xs font-bold text-[#2874f0] hover:underline">Resend OTP</button>
+      </div>
+      <p id="auth-msg" class="text-xs font-semibold text-rose-600 min-h-[1rem]"></p>
+    </div>
+  </div>
+
   <!-- Cart Drawer -->
   <div id="cart-modal" class="fixed inset-0 z-50 hidden">
     <div onclick="toggleCart(false)" class="absolute inset-0 bg-black/40"></div>
@@ -190,7 +234,7 @@
       <div class="px-4 sm:px-6 py-3.5 bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white flex justify-between items-center shrink-0">
         <div>
           <h3 class="text-base sm:text-lg font-extrabold">Secure Checkout</h3>
-          <p class="text-[11px] text-blue-100">eBuy.in • UPI &amp; COD</p>
+          <p class="text-[11px] text-blue-100">eBuy.in • 18% GST Invoice • UPI &amp; COD</p>
         </div>
         <button type="button" onclick="closeCheckout()" class="text-2xl font-bold text-white/80 hover:text-white leading-none px-1">&times;</button>
       </div>
@@ -204,7 +248,7 @@
                 <input required id="cust-name" type="text" placeholder="Full Name" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
               </div>
               <div>
-                <label class="text-xs font-semibold text-slate-700">Email *</label>
+                <label class="text-xs font-semibold text-slate-700">Email (Invoice) *</label>
                 <input required id="cust-email" type="email" placeholder="customer@mail.com" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
               </div>
             </div>
@@ -285,10 +329,14 @@
       "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
     }[m]));
 
-    const cfg = window.EBUY_CONFIG || window.SUPABASE_CONFIG || window;
-    const sbUrl = cfg.SUPABASE_URL || cfg.supabaseUrl || "";
-    const sbKey = cfg.SUPABASE_ANON_KEY || cfg.supabaseAnonKey || cfg.SUPABASE_KEY || "";
+    const cfg = window.SUPABASE_CONFIG || window.EBUY_CONFIG || {};
+    const sbUrl = cfg.URL || cfg.SUPABASE_URL || "https://hedhbrgajkbdbqwazzuc.supabase.co";
+    const sbKey = cfg.ANON_KEY || cfg.SUPABASE_ANON_KEY || "sb_publishable_16anTkJH__E7qoSqbBlCAQ_t_Jcm1C_";
     const sb = (window.supabase && sbUrl && sbKey) ? window.supabase.createClient(sbUrl, sbKey) : null;
+
+    if (window.emailjs && cfg.EMAILJS_PUBLIC_KEY) {
+      window.emailjs.init({ publicKey: cfg.EMAILJS_PUBLIC_KEY });
+    }
 
     let allProducts = [];
     let selectedCategory = "All";
@@ -296,6 +344,111 @@
     let leafletMap = null;
     let leafletMarker = null;
     let manualAddressEdited = false;
+
+    function restoreSessionUser() {
+      try {
+        const user = JSON.parse(localStorage.getItem("ebuy_otp_user") || "null");
+        const bar = document.getElementById("user-bar");
+        const btn = document.getElementById("auth-btn");
+        if (user?.email) {
+          bar.classList.remove("hidden");
+          document.getElementById("user-name-label").textContent = `${user.name || "Customer"} (${user.email})`;
+          btn.textContent = "Account";
+          if (document.getElementById("cust-name") && !document.getElementById("cust-name").value) document.getElementById("cust-name").value = user.name || "";
+          if (document.getElementById("cust-email") && !document.getElementById("cust-email").value) document.getElementById("cust-email").value = user.email || "";
+          if (document.getElementById("cust-phone") && !document.getElementById("cust-phone").value) document.getElementById("cust-phone").value = user.phone || "";
+        } else {
+          bar.classList.add("hidden");
+          btn.textContent = "Login";
+        }
+      } catch {}
+    }
+
+    window.openAuthModal = () => {
+      document.getElementById("auth-msg").textContent = "";
+      document.getElementById("auth-modal").classList.remove("hidden");
+    };
+    window.closeAuthModal = () => document.getElementById("auth-modal").classList.add("hidden");
+
+    window.sendEmailOtp = async () => {
+      const msg = document.getElementById("auth-msg");
+      const name = document.getElementById("auth-name").value.trim() || "Customer";
+      const phone = document.getElementById("auth-phone").value.trim();
+      const email = document.getElementById("auth-email").value.trim().toLowerCase();
+      if (!email) return (msg.textContent = "Email zaroori hai.");
+      if (!window.emailjs || !cfg.EMAILJS_SERVICE_ID || !cfg.EMAILJS_OTP_TEMPLATE_ID) {
+        return (msg.textContent = "EmailJS OTP config missing.");
+      }
+
+      const otp = String(Math.floor(100000 + Math.random() * 900000));
+      sessionStorage.setItem("ebuy_otp_code", otp);
+      sessionStorage.setItem("ebuy_otp_email", email);
+      sessionStorage.setItem("ebuy_otp_meta", JSON.stringify({ name, phone, email }));
+      sessionStorage.setItem("ebuy_otp_exp", String(Date.now() + 5 * 60 * 1000));
+
+      msg.textContent = "Sending OTP...";
+      try {
+        await window.emailjs.send(cfg.EMAILJS_SERVICE_ID, cfg.EMAILJS_OTP_TEMPLATE_ID, {
+          to_email: email,
+          customer_name: name,
+          otp_code: otp,
+          store_name: cfg.STORE_NAME || "eBuy.in"
+        });
+        document.getElementById("otp-sent-email").textContent = email;
+        document.getElementById("otp-step-1").classList.add("hidden");
+        document.getElementById("otp-step-2").classList.remove("hidden");
+        msg.textContent = "";
+      } catch (e) {
+        msg.textContent = "OTP failed: " + (e?.text || e?.message || e);
+      }
+    };
+
+    window.verifyEmailOtp = () => {
+      const msg = document.getElementById("auth-msg");
+      const code = document.getElementById("auth-otp").value.trim();
+      const savedCode = sessionStorage.getItem("ebuy_otp_code");
+      const exp = Number(sessionStorage.getItem("ebuy_otp_exp") || 0);
+      if (!savedCode || Date.now() > exp) return (msg.textContent = "OTP expire ho gaya, resend karein.");
+      if (code !== savedCode) return (msg.textContent = "Galat OTP.");
+
+      const meta = JSON.parse(sessionStorage.getItem("ebuy_otp_meta") || "{}");
+      localStorage.setItem("ebuy_otp_user", JSON.stringify(meta));
+      sessionStorage.removeItem("ebuy_otp_code");
+      restoreSessionUser();
+      closeAuthModal();
+    };
+
+    window.logoutUser = () => {
+      localStorage.removeItem("ebuy_otp_user");
+      restoreSessionUser();
+    };
+
+    async function sendOrderInvoices(order) {
+      if (!window.emailjs || !cfg.EMAILJS_SERVICE_ID || !cfg.EMAILJS_TEMPLATE_ID) return;
+      const adminEmail = cfg.STORE_EMAIL || cfg.ADMIN_EMAIL || "ebuysupportindia@gmail.com";
+      const base = {
+        order_id: order.id || "",
+        customer_name: order.customer_name || "",
+        customer_email: order.customer_email || "",
+        customer_phone: order.customer_phone || "",
+        address: order.address || "",
+        payment_method: order.payment_method || "UPI",
+        total: order.total || 0,
+        gst_rate: cfg.GST_RATE || 18,
+        gstin: cfg.GSTIN || "",
+        store_name: cfg.STORE_NAME || "eBuy.in"
+      };
+      const tasks = [];
+      if (order.customer_email) {
+        tasks.push(window.emailjs.send(cfg.EMAILJS_SERVICE_ID, cfg.EMAILJS_TEMPLATE_ID, {
+          ...base, to_email: order.customer_email, recipient_type: "CUSTOMER"
+        }));
+      }
+      tasks.push(window.emailjs.send(cfg.EMAILJS_SERVICE_ID, cfg.EMAILJS_TEMPLATE_ID, {
+        ...base, to_email: adminEmail, recipient_type: "ADMIN"
+      }));
+      await Promise.allSettled(tasks);
+    }
 
     function setStatus(show, title = "", desc = "") {
       const box = document.getElementById("status-box");
@@ -307,8 +460,7 @@
 
     function renderCategories() {
       const cats = ["All", ...new Set(allProducts.map((p) => (p.category || "General").trim()).filter(Boolean))];
-      const el = document.getElementById("category-list");
-      el.innerHTML = cats.map((c) => {
+      document.getElementById("category-list").innerHTML = cats.map((c) => {
         const active = c === selectedCategory;
         return `<button type="button" onclick="selectCategory('${esc(c)}')" class="px-3 py-1.5 rounded-full text-xs font-bold shrink-0 ${active ? "bg-[#2874f0] text-white" : "bg-slate-100 text-slate-700"}">${esc(c)}</button>`;
       }).join("");
@@ -320,17 +472,8 @@
       renderCategories();
       applyProductFilters();
     };
-
-    window.filterByKeyword = (kw) => {
-      document.getElementById("search-input").value = kw;
-      applyProductFilters();
-    };
-
-    window.sortByDiscount = () => {
-      document.getElementById("sort-select").value = "discount";
-      applyProductFilters();
-    };
-
+    window.filterByKeyword = (kw) => { document.getElementById("search-input").value = kw; applyProductFilters(); };
+    window.sortByDiscount = () => { document.getElementById("sort-select").value = "discount"; applyProductFilters(); };
     window.goHome = () => {
       selectedCategory = "All";
       document.getElementById("search-input").value = "";
@@ -359,12 +502,7 @@
         `;
       }).join("");
 
-      if (!list.length) {
-        grid.innerHTML = `<p class="col-span-full text-sm text-slate-500">No products found.</p>`;
-        return;
-      }
-
-      grid.innerHTML = list.map((p) => {
+      grid.innerHTML = list.length ? list.map((p) => {
         const name = p.name ?? p.title ?? "Product";
         const price = Number(p.price ?? 0);
         const mrp = Number(p.mrp ?? 0);
@@ -389,7 +527,7 @@
             </div>
           </div>
         `;
-      }).join("");
+      }).join("") : `<p class="col-span-full text-sm text-slate-500">No products found.</p>`;
     }
 
     window.applyProductFilters = function () {
@@ -409,16 +547,14 @@
     window.addToCart = (id) => {
       const p = allProducts.find((item) => String(item.id) === String(id));
       if (!p) return;
-      const existing = cart.find((item) => String(item.id) === String(id));
-      if (existing) existing.qty += 1;
+      const ex = cart.find((item) => String(item.id) === String(id));
+      if (ex) ex.qty += 1;
       else cart.push({ id: p.id, name: p.name ?? p.title ?? "Product", price: Number(p.price ?? 0), qty: 1 });
       renderCart();
       toggleCart(true);
     };
 
-    window.toggleCart = (open) => {
-      document.getElementById("cart-modal")?.classList.toggle("hidden", !open);
-    };
+    window.toggleCart = (open) => document.getElementById("cart-modal")?.classList.toggle("hidden", !open);
 
     function renderCart() {
       const count = cart.reduce((s, i) => s + i.qty, 0);
@@ -433,16 +569,10 @@
     }
 
     async function loadLiveProducts() {
-      if (!sb) {
-        setStatus(true, "Supabase config missing", "Check config.js URL and key.");
-        return;
-      }
+      if (!sb) return setStatus(true, "Supabase client failed", "Check supabase-js script.");
       setStatus(true, "Loading products...", "Fetching live catalog from Supabase.");
       const { data, error } = await sb.from("products").select("*").limit(100);
-      if (error) {
-        setStatus(true, "Failed to load products", `${error.code || ""} ${error.message}`);
-        return;
-      }
+      if (error) return setStatus(true, "Failed to load products", `${error.code || ""} ${error.message}`);
       allProducts = (data || []).filter((p) => p.is_active !== false);
       setStatus(false);
       renderCategories();
@@ -502,7 +632,8 @@
       btn.textContent = "Placing...";
       const total = cart.reduce((s, i) => s + i.qty * i.price, 0);
       const coords = leafletMarker?.getLatLng();
-      const { error } = await sb.from("orders").insert([{
+
+      const payload = {
         customer_name: document.getElementById("cust-name").value.trim(),
         customer_email: document.getElementById("cust-email").value.trim(),
         customer_phone: document.getElementById("cust-phone").value.trim(),
@@ -511,16 +642,21 @@
         total,
         lat: coords ? coords.lat : null,
         lng: coords ? coords.lng : null
-      }]);
+      };
+
+      const { data, error } = await sb.from("orders").insert([payload]).select().maybeSingle();
       btn.disabled = false;
       btn.textContent = "Place Order";
       if (error) return alert("Order error: " + error.message);
+
+      await sendOrderInvoices({ ...payload, id: data?.id || "" });
       cart = [];
       renderCart();
       closeCheckout();
-      alert("Order placed!");
+      alert("Order placed! Invoice sent to customer & admin.");
     };
 
+    restoreSessionUser();
     loadLiveProducts();
   </script>
 </body>
