@@ -64,6 +64,9 @@
           <button id="auth-btn" onclick="openAuthModal()" class="max-w-[92px] truncate px-2.5 py-0.5 text-[10px] font-bold bg-white text-[#2874f0] border border-blue-200 rounded-full">
             Login
           </button>
+          <button id="header-logout-btn" onclick="logoutUser()" class="hidden px-2 py-0.5 text-[10px] font-bold bg-white/90 hover:bg-rose-50 text-rose-600 border border-rose-200 rounded-full shrink-0">
+            Logout
+          </button>
         </div>
       </div>
 
@@ -824,6 +827,7 @@
       }
 
       const authBtn = document.getElementById("auth-btn");
+      const logoutBtn = document.getElementById("header-logout-btn");
       const activeEmail = currentUser?.email || savedCustomer?.email || "";
       const metaName = currentUser?.user_metadata?.full_name || currentUser?.user_metadata?.name || "";
       const customerName =
@@ -836,11 +840,13 @@
           authBtn.textContent = customerName.split(/\s+/)[0];
           authBtn.title = `${customerName} (${activeEmail})`;
         }
+        logoutBtn?.classList.remove("hidden");
       } else {
         if (authBtn) {
           authBtn.textContent = "Login";
           authBtn.title = "Login";
         }
+        logoutBtn?.classList.add("hidden");
       }
     }
 
