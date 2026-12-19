@@ -64,9 +64,6 @@
           <button id="auth-btn" onclick="openAuthModal()" class="max-w-[92px] truncate px-2.5 py-0.5 text-[10px] font-bold bg-white text-[#2874f0] border border-blue-200 rounded-full">
             Login
           </button>
-          <a href="admin.html" class="px-2 py-0.5 text-[10px] font-extrabold bg-slate-900 text-white rounded-full shrink-0">
-            Admin
-          </a>
         </div>
       </div>
 
@@ -80,18 +77,6 @@
   </header>
 
   <main class="max-w-6xl mx-auto px-3 pt-3 space-y-4">
-
-    <!-- Profile Bar -->
-    <div id="user-bar" class="hidden bg-white border border-slate-200 text-slate-900 px-3.5 py-2 rounded-2xl text-xs flex items-center justify-between gap-2 shadow-xs">
-      <div class="flex items-center gap-2 min-w-0">
-        <span class="w-6 h-6 rounded-full bg-[#2874f0] text-white flex items-center justify-center text-xs shrink-0">👤</span>
-        <span class="font-extrabold bg-blue-50 text-[#2874f0] border border-blue-200 text-[10px] px-2 py-0.5 rounded-full shrink-0">PROFILE</span>
-        <strong id="user-name-label" class="truncate text-sm text-slate-900"></strong>
-      </div>
-      <button onclick="logoutUser()" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-600 border border-slate-200 font-bold shrink-0 transition-colors">
-        Logout
-      </button>
-    </div>
 
     <section class="bg-white rounded-2xl p-2.5 border border-slate-200">
       <div id="category-list" class="flex gap-3 overflow-x-auto no-scrollbar pb-0.5"></div>
@@ -838,8 +823,6 @@
         localStorage.setItem("ebuy_customer_profile", JSON.stringify(savedCustomer));
       }
 
-      const bar = document.getElementById("user-bar");
-      const nameEl = document.getElementById("user-name-label");
       const authBtn = document.getElementById("auth-btn");
       const activeEmail = currentUser?.email || savedCustomer?.email || "";
       const metaName = currentUser?.user_metadata?.full_name || currentUser?.user_metadata?.name || "";
@@ -849,14 +832,11 @@
         (activeEmail ? activeEmail.split("@")[0] : "");
 
       if (currentUser?.email && customerName) {
-        bar.classList.remove("hidden");
-        if (nameEl) nameEl.textContent = customerName;
         if (authBtn) {
           authBtn.textContent = customerName.split(/\s+/)[0];
           authBtn.title = `${customerName} (${activeEmail})`;
         }
       } else {
-        bar.classList.add("hidden");
         if (authBtn) {
           authBtn.textContent = "Login";
           authBtn.title = "Login";
