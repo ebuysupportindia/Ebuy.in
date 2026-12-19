@@ -185,6 +185,7 @@
 
   <script>
     const FALLBACK_IMG = "https://placehold.co/400x400/f1f5f9/475569?text=eBuy";
+    const ADMIN_INVOICE_EMAIL = "ebuysupportindia@gmail.com";
     const INACTIVITY_TIMEOUT_MS = 24 * 60 * 60 * 1000;
     const DEFAULT_ADMIN_PIN = "1234";
     const SESSION_KEY = "ebuy_admin_unlocked_at";
@@ -693,50 +694,101 @@
       copyText(addr, "Address Copied");
     }
 
-    function downloadOrderInvoice(orderNumber) {
-      const o = adminOrders.find((x) => String(x.order_number) === String(orderNumber));
-      if (!o) return showAdminToast("Order not found", true);
-
+    function computeInvoiceBreakdown(o) {
       const items = Array.isArray(o.items) ? o.items : [];
       const mrpSubtotal = items.reduce((s, i) => s + Number(i.mrp || i.price || 0) * Number(i.qty || 1), 0);
       const netAmount = Number(o.total_amount || items.reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 1), 0));
       const discountAmt = Math.max(0, mrpSubtotal - netAmount);
-      const taxableAmt = Math.round((netAmount / 1.18) * 100) / 100;
+      const gstRate = 18;
+      const taxableAmt = Math.round((netAmount / (1 + gstRate / 100)) * 100) / 100;
       const totalGst = Math.max(0, Math.round((netAmount - taxableAmt) * 100) / 100);
-      const gstin = (typeof SUPABASE_CONFIG !== "undefined" && SUPABASE_CONFIG.GSTIN) ? SUPABASE_CONFIG.GSTIN : "07AABCE1234F1Z5";
-      const rows = items.map(i => `
-        <tr>
-          <td style="padding:8px;border-bottom:1px solid #e2e8f0;"><b>${escapeHtml(i.name || "Item")}</b><br/><span style="color:#64748b;font-size:11px;">${escapeHtml(i.size || "-")} • ${escapeHtml(i.sku || "-")}</span></td>
-          <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:center;">${Number(i.qty || 1)}</td>
-          <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:right;">₹${Number(i.price || 0).toLocaleString("en-IN")}</td>
-          <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;">₹${Number((i.price || 0) * (i.qty || 1)).toLocaleString("en-IN")}</td>
-        </tr>
-      `).join("");
+      const halfGst = Math.round((totalGst / 2) * 100) / 100;
+      return {
+        mrpSubtotal,
+        netAmount,
+        discountAmt,
+        taxableAmt,
+        totalGst,
+        cgstAmt: halfGst,
+        sgstAmt: Math.round((totalGst - halfGst) * 100) / 100,
+        offerName: discountAmt > 0 ? "eBuy Instant Deal" : "No Coupon Applied",
+        gstin: (typeof SUPABASE_CONFIG !== "undefined" && SUPABASE_CONFIG.GSTIN) ? SUPABASE_CONFIG.GSTIN : "07AABCE1234F1Z5"
+      };
+    }
+
+    function downloadOrderInvoice(orderNumber) {
+      const o = adminOrders.find((x) => String(x.order_number) === String(orderNumber));
+      if (!o) return showAdminToast("Order not found", true);
+
+      const isPaid = /paid|verified/i.test(o.payment_status || "");
+      const isRefundOrCancel = /cancel|refund/i.test(o.payment_status || "") || /cancel/i.test(o.order_status || "");
+      const statusBg = isRefundOrCancel ? "#fee2e2" : isPaid ? "#dcfce7" : "#fef3c7";
+      const statusFg = isRefundOrCancel ? "#b91c1c" : isPaid ? "#15803d" : "#b45309";
+      const b = computeInvoiceBreakdown(o);
+      const items = Array.isArray(o.items) ? o.items : [];
+
+      const itemsHtml = items.map((i) => {
+        const imgSrc = i.image_url && /^https?:\/\//i.test(i.image_url) ? i.image_url : FALLBACK_IMG;
+        const itemMrp = Number(i.mrp || i.price || 0);
+        const itemPrice = Number(i.price || 0);
+        const qty = Number(i.qty || 1);
+        const itemDisc = itemMrp > itemPrice ? Math.round(((itemMrp - itemPrice) / itemMrp) * 100) : 0;
+        return `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px dashed #e2e8f0;padding:8px 0;">
+            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+              <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(i.name || "Item")}" width="48" height="48" style="display:block;width:48px;height:48px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;flex-shrink:0;" />
+              <div>
+                <div style="font-weight:700;color:#0f172a;">${escapeHtml(i.name || "Item")} <span style="color:#2874f0;">× ${qty}</span>${itemDisc > 0 ? ` <span style="background:#dcfce7;color:#15803d;font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;">${itemDisc}% OFF</span>` : ""}</div>
+                <div style="font-size:10px;color:#64748b;">${escapeHtml(i.size || "-")} • ${escapeHtml(i.sku || "-")}</div>
+              </div>
+            </div>
+            <b style="color:#0f172a;white-space:nowrap;">₹${(itemPrice * qty).toLocaleString("en-IN")}</b>
+          </div>
+        `;
+      }).join("");
 
       const html = `<!DOCTYPE html>
       <html><head><meta charset="UTF-8"><title>Invoice ${escapeHtml(o.order_number)}</title>
-      <style>body{font-family:Inter,Arial,sans-serif;margin:0;padding:24px;color:#0f172a;background:#f8fafc;}.card{max-width:720px;margin:auto;background:#fff;border:1px solid #cbd5e1;border-radius:16px;overflow:hidden;}.head{background:#2874f0;color:#fff;padding:18px 22px;display:flex;justify-content:space-between;align-items:flex-start;}table{width:100%;border-collapse:collapse;font-size:13px;}th{background:#f1f5f9;padding:8px;text-align:left;font-size:11px;text-transform:uppercase;color:#475569;}@media print{body{background:#fff;padding:0;}.card{border:none;}}</style>
+      <style>body{font-family:Inter,Arial,sans-serif;margin:0;padding:24px;color:#0f172a;background:#f1f5f9;font-size:12px;}.card{max-width:640px;margin:auto;background:#fff;border:2px solid #dbeafe;border-radius:16px;overflow:hidden;box-shadow:0 12px 30px rgba(15,23,42,.1);}.head{background:linear-gradient(90deg,#2874f0 0%,#3b82f6 65%,#1e40af 100%);color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:flex-start;}@media print{body{background:#fff;padding:0;}.card{box-shadow:none;}}</style>
       </head><body><div class="card">
         <div class="head">
-          <div><div style="font-size:24px;font-weight:800;">eBuy.in</div><div style="font-size:11px;color:#dbeafe;">GSTIN: ${escapeHtml(gstin)}</div></div>
-          <div style="text-align:right;"><div style="font-weight:800;font-size:13px;">TAX INVOICE</div><div style="font-size:12px;color:#ffe500;font-weight:700;">${escapeHtml(o.order_number)}</div></div>
-        </div>
-        <div style="padding:18px 22px;background:#eff6ff;border-bottom:1px solid #dbeafe;font-size:13px;line-height:1.5;">
-          <b>Billed &amp; Shipped To:</b><br/>
-          ${escapeHtml(o.customer_name)} • ${escapeHtml(o.phone || "N/A")}<br/>
-          ${escapeHtml(o.customer_email || "")}<br/>
-          ${escapeHtml(cleanAddressText(o))}
-        </div>
-        <div style="padding:18px 22px;">
-          <table><thead><tr><th>Item</th><th style="text-align:center;">Qty</th><th style="text-align:right;">Price</th><th style="text-align:right;">Total</th></tr></thead><tbody>${rows}</tbody></table>
-          <div style="margin-top:16px;font-size:13px;line-height:1.8;max-width:300px;margin-left:auto;">
-            <div style="display:flex;justify-content:space-between;"><span>MRP Subtotal</span><b>₹${mrpSubtotal.toLocaleString("en-IN")}</b></div>
-            <div style="display:flex;justify-content:space-between;color:#15803d;"><span>Discount</span><b>- ₹${discountAmt.toLocaleString("en-IN")}</b></div>
-            <div style="display:flex;justify-content:space-between;"><span>Taxable Value</span><b>₹${taxableAmt.toLocaleString("en-IN")}</b></div>
-            <div style="display:flex;justify-content:space-between;"><span>GST (18%)</span><b>₹${totalGst.toLocaleString("en-IN")}</b></div>
-            <div style="display:flex;justify-content:space-between;font-size:15px;border-top:2px solid #2874f0;padding-top:6px;margin-top:6px;"><b>Grand Total</b><b style="color:#2874f0;">₹${netAmount.toLocaleString("en-IN")}</b></div>
+          <div>
+            <div style="font-size:22px;font-weight:800;letter-spacing:-0.02em;line-height:1;">eBuy.in</div>
+            <div style="font-size:11px;color:#dbeafe;margin-top:4px;">${escapeHtml(ADMIN_INVOICE_EMAIL)}</div>
+            <div style="font-size:10px;color:#fde047;margin-top:2px;font-weight:700;">GSTIN: ${escapeHtml(b.gstin)}</div>
           </div>
-          <div style="margin-top:16px;font-size:12px;color:#475569;">Payment: <b>${escapeHtml(o.payment_method)}</b> (${escapeHtml(o.payment_status)}) • Status: <b>${escapeHtml(o.order_status)}</b></div>
+          <div style="text-align:right;">
+            <span style="display:inline-block;background:#ffe500;color:#0f172a;font-weight:800;font-size:10px;padding:2px 8px;border-radius:999px;">${escapeHtml(o.order_number)}</span>
+            <div style="font-size:11px;color:#eff6ff;margin-top:4px;font-weight:700;">${escapeHtml(o.payment_method || "")}</div>
+          </div>
+        </div>
+        <div style="padding:12px 16px;background:#eff6ff;border-bottom:1px solid #dbeafe;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <div>
+            <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#2874f0;">Billed &amp; Shipped To</div>
+            <div style="font-weight:800;color:#0f172a;margin-top:2px;">${escapeHtml(o.customer_name || "")} • ${escapeHtml(o.phone || "N/A")}</div>
+            <div style="color:#334155;margin-top:1px;">${escapeHtml(o.customer_email || "")}</div>
+            <div style="color:#475569;margin-top:2px;">${escapeHtml(cleanAddressText(o))}</div>
+          </div>
+          <div style="text-align:right;">
+            <span style="display:inline-block;background:${statusBg};color:${statusFg};font-weight:800;font-size:10px;padding:3px 9px;border-radius:999px;">${escapeHtml(o.payment_status || "")}</span>
+            <div style="font-size:10px;color:#475569;margin-top:4px;font-weight:700;">Order: ${escapeHtml(o.order_status || "")}</div>
+          </div>
+        </div>
+        <div style="padding:8px 16px;background:#fefce8;border-bottom:1px solid #fef08a;display:flex;justify-content:space-between;font-size:11px;font-weight:800;">
+          <span style="color:#854d0e;">🎉 ${escapeHtml(b.offerName)}</span>
+          <span style="color:#15803d;">Saved ₹${b.discountAmt.toLocaleString("en-IN")}</span>
+        </div>
+        <div style="padding:8px 16px;">${itemsHtml}</div>
+        <div style="padding:10px 16px;background:#f8fafc;border-top:1px solid #e2e8f0;font-size:11px;line-height:1.7;">
+          <div style="display:flex;justify-content:space-between;"><span>Subtotal (MRP)</span><b>₹${b.mrpSubtotal.toLocaleString("en-IN")}</b></div>
+          <div style="display:flex;justify-content:space-between;color:#15803d;"><span>Offer Discount</span><b>- ₹${b.discountAmt.toLocaleString("en-IN")}</b></div>
+          <div style="display:flex;justify-content:space-between;"><span>Taxable Value</span><b>₹${b.taxableAmt.toLocaleString("en-IN")}</b></div>
+          <div style="display:flex;justify-content:space-between;"><span>CGST (9%) + SGST (9%)</span><b>₹${b.totalGst.toLocaleString("en-IN")}</b></div>
+          <div style="display:flex;justify-content:space-between;color:#2874f0;"><span>Delivery</span><b>FREE</b></div>
+        </div>
+        <div style="background:#eff6ff;border-top:2px solid #2874f0;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-weight:800;color:#1e3a8a;font-size:13px;">Grand Total (Incl. 18% GST)</span>
+          <span style="font-weight:800;color:#2874f0;font-size:16px;">₹${b.netAmount.toLocaleString("en-IN")}</span>
         </div>
       </div><script>window.onload=function(){window.print();};<\/script></body></html>`;
 
