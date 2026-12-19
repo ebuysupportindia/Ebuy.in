@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>eBuy.in — Store, Orders &amp; Invoice</title>
+  <title>eBuy.in — Store, Orders & Invoice</title>
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#2874f0" />
   <script src="https://cdn.tailwindcss.com"></script>
@@ -12,60 +12,49 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="config.js"></script>
-  <script src="checkout-address-fix.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
     body { font-family: 'Inter', sans-serif; background-color: #f1f5f9; overflow-x: hidden; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-    #google-map-canvas,
-    #picked-coords-row,
-    #picked-coords-label,
-    #picked-map-link-wrap,
-    #merchant-upi-card,
-    #store-upi-display {
-      display: none !important;
-    }
+    #google-map-canvas { min-height: 160px; }
   </style>
 </head>
 <body class="text-slate-900 pb-24">
 
-  <!-- Top Flipkart-Style Header -->
+  <!-- Top Header -->
   <header class="sticky top-0 z-30 bg-gradient-to-b from-[#2874f0] via-[#4d8ff7] to-[#dcebff] px-3 pt-2.5 pb-3 shadow-xs">
     <div class="max-w-6xl mx-auto space-y-2.5">
       <div class="grid grid-cols-4 gap-2">
-        <button onclick="goHome()" class="bg-[#ffe500] text-slate-900 rounded-xl py-2 px-1 text-center shadow-xs border border-yellow-300 active:scale-[0.98] transition-transform">
+        <button type="button" onclick="goHome()" class="bg-[#ffe500] text-slate-900 rounded-xl py-2 px-1 text-center shadow-xs border border-yellow-300 active:scale-[0.98] transition-transform">
           <div class="text-sm font-extrabold leading-none">eBuy</div>
           <div class="text-[10px] font-bold mt-0.5">Store</div>
         </button>
-        <button onclick="openMinutesEssentials()" class="bg-white text-slate-900 rounded-xl py-2 px-1 text-center shadow-xs active:scale-[0.98] transition-transform">
+        <button type="button" onclick="filterByKeyword('minutes')" class="bg-white text-slate-900 rounded-xl py-2 px-1 text-center shadow-xs active:scale-[0.98] transition-transform">
           <div class="text-[11px] font-extrabold bg-rose-600 text-white rounded px-1.5 inline-block">10</div>
           <div class="text-[10px] font-bold mt-0.5">Minutes</div>
         </button>
-        <button onclick="openStyleCategory()" class="bg-white text-slate-900 rounded-xl py-2 px-1 text-center shadow-xs active:scale-[0.98] transition-transform">
+        <button type="button" onclick="filterByKeyword('style')" class="bg-white text-slate-900 rounded-xl py-2 px-1 text-center shadow-xs active:scale-[0.98] transition-transform">
           <div class="text-xs font-extrabold text-blue-700">⌚</div>
           <div class="text-[10px] font-bold mt-0.5">Style</div>
         </button>
-        <button onclick="openDiscountPage(1)" class="bg-white text-slate-900 rounded-xl py-2 px-1 text-center shadow-xs active:scale-[0.98] transition-transform">
+        <button type="button" onclick="sortByDiscount()" class="bg-white text-slate-900 rounded-xl py-2 px-1 text-center shadow-xs active:scale-[0.98] transition-transform">
           <div class="text-xs font-extrabold text-emerald-700">% OFF</div>
           <div class="text-[10px] font-bold mt-0.5">Deals 365</div>
         </button>
       </div>
 
       <div class="flex items-center justify-between gap-2 text-xs text-slate-900 px-0.5">
-        <button onclick="openCheckout()" class="flex items-center gap-1.5 min-w-0 text-left">
+        <button type="button" onclick="openCheckout()" class="flex items-center gap-1.5 min-w-0 text-left">
           <span class="font-bold shrink-0">🏠 HOME</span>
           <span id="header-address-label" class="truncate font-medium text-slate-800">Pick delivery location...</span>
           <span class="font-bold shrink-0">&rsaquo;</span>
         </button>
         <div class="flex items-center gap-1.5 shrink-0">
-          <button id="install-app-btn" onclick="installPwaApp()" class="hidden px-2 py-0.5 text-[10px] font-bold bg-[#2874f0] text-white rounded-full">
-            Install
-          </button>
-          <button id="auth-btn" onclick="openAuthModal()" class="px-2 py-0.5 text-[10px] font-bold bg-white text-[#2874f0] border border-blue-200 rounded-full">
-            Login
-          </button>
-          <!-- Admin link removed from public storefront; use separate admin portal URL -->
+          <a href="https://ebuysupportindia.github.io/Ebuy.in-admin/" target="_blank" rel="noopener noreferrer"
+             class="px-2.5 py-0.5 text-[10px] font-extrabold bg-slate-900 text-white rounded-full">
+            Admin
+          </a>
         </div>
       </div>
 
@@ -73,32 +62,21 @@
         <span class="text-slate-400 text-sm">🔍</span>
         <input id="search-input" type="text" oninput="applyProductFilters()" placeholder="Search for Products, SKU, Men, Shoes..."
           class="w-full text-sm outline-none bg-transparent text-slate-900" />
-        <button onclick="document.getElementById('search-input').value='';applyProductFilters();" class="text-xs text-slate-400 font-bold">✕</button>
+        <button type="button" onclick="document.getElementById('search-input').value='';applyProductFilters();" class="text-xs text-slate-400 font-bold">✕</button>
       </div>
     </div>
   </header>
 
   <main class="max-w-6xl mx-auto px-3 pt-3 space-y-4">
-
-    <!-- Profile Bar -->
-    <div id="user-bar" class="hidden bg-white border border-slate-200 text-slate-900 px-3.5 py-2 rounded-2xl text-xs flex items-center justify-between gap-2 shadow-xs">
-      <div class="flex items-center gap-2 min-w-0">
-        <span class="w-6 h-6 rounded-full bg-[#2874f0] text-white flex items-center justify-center text-xs shrink-0">👤</span>
-        <span class="font-extrabold bg-blue-50 text-[#2874f0] border border-blue-200 text-[10px] px-2 py-0.5 rounded-full shrink-0">PROFILE</span>
-        <strong id="user-name-label" class="truncate text-sm text-slate-900"></strong>
-      </div>
-      <button onclick="logoutUser()" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-600 border border-slate-200 font-bold shrink-0 transition-colors">
-        Logout
-      </button>
-    </div>
-
+    <!-- Categories -->
     <section class="bg-white rounded-2xl p-2.5 border border-slate-200">
-      <div id="category-list" class="flex gap-3 overflow-x-auto no-scrollbar pb-0.5"></div>
+      <div id="category-list" class="flex gap-2 overflow-x-auto no-scrollbar pb-0.5"></div>
     </section>
 
+    <!-- Promo Carousel -->
     <section class="space-y-2">
-      <div id="promo-carousel" onscroll="updateCarouselDots()" class="flex gap-3 overflow-x-auto no-scrollbar snap-x snap-mandatory">
-        <div onclick="openDiscountPage(1)" class="snap-start min-w-[88%] sm:min-w-[65%] rounded-2xl bg-gradient-to-r from-[#b91c1c] via-[#dc2626] to-[#ef4444] text-white p-5 flex items-center justify-between shadow-sm cursor-pointer active:scale-[0.99] transition-transform">
+      <div id="promo-carousel" class="flex gap-3 overflow-x-auto no-scrollbar snap-x snap-mandatory">
+        <div onclick="sortByDiscount()" class="snap-start min-w-[88%] sm:min-w-[65%] rounded-2xl bg-gradient-to-r from-[#b91c1c] via-[#dc2626] to-[#ef4444] text-white p-5 flex items-center justify-between shadow-sm cursor-pointer">
           <div>
             <p class="text-xs font-extrabold tracking-wide">Get everything in <span class="text-yellow-300">MINUTES</span></p>
             <div class="mt-2 leading-none">
@@ -106,16 +84,14 @@
               <div class="text-4xl font-extrabold text-yellow-300">80%</div>
               <div class="text-lg font-extrabold text-yellow-300">OFF</div>
             </div>
-            <span class="inline-block mt-2.5 text-[11px] font-bold bg-white/20 hover:bg-white/30 px-2.5 py-1 rounded-full">
+            <span class="inline-block mt-2.5 text-[11px] font-bold bg-white/20 px-2.5 py-1 rounded-full">
               Shop your essentials &rarr;
             </span>
           </div>
-          <div class="w-24 h-24 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center text-4xl shrink-0">
-            🛒
-          </div>
+          <div class="w-24 h-24 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center text-4xl shrink-0">🛒</div>
         </div>
 
-        <div onclick="openMobileAccessoriesPage()" class="snap-start min-w-[82%] sm:min-w-[50%] rounded-2xl bg-gradient-to-r from-slate-950 via-slate-900 to-blue-950 text-white p-5 flex flex-col justify-between shadow-sm cursor-pointer active:scale-[0.99] transition-transform">
+        <div onclick="filterByKeyword('mobile')" class="snap-start min-w-[82%] sm:min-w-[50%] rounded-2xl bg-gradient-to-r from-slate-950 via-slate-900 to-blue-950 text-white p-5 flex flex-col justify-between shadow-sm cursor-pointer">
           <div class="flex items-center justify-between gap-2">
             <span class="text-[10px] font-bold uppercase tracking-wider text-cyan-300">NEW LAUNCH</span>
             <span class="text-[10px] font-extrabold bg-white/15 text-cyan-200 px-2 py-0.5 rounded-full">🔌 ACCESSORIES</span>
@@ -126,23 +102,20 @@
           </div>
         </div>
       </div>
-
-      <div id="carousel-dots" class="flex items-center justify-center gap-1.5">
-        <span class="w-8 h-1.5 rounded-full bg-slate-800 transition-all"></span>
-        <span class="w-1.5 h-1.5 rounded-full bg-slate-300 transition-all"></span>
-      </div>
     </section>
 
+    <!-- Spotlight -->
     <section class="bg-gradient-to-b from-[#d62235] via-[#e12e43] to-[#f43f5e] rounded-2xl p-3.5 text-white shadow-sm">
       <div class="flex items-center justify-between mb-3">
         <h2 class="text-base font-extrabold tracking-tight">Still looking for these?</h2>
-        <button onclick="triggerSampleOfferNotification()" class="text-[11px] font-bold bg-white/20 hover:bg-white/30 px-2.5 py-1 rounded-lg">
-          Notify Me
+        <button type="button" onclick="loadLiveProducts()" class="text-[11px] font-bold bg-white/20 hover:bg-white/30 px-2.5 py-1 rounded-lg">
+          Refresh Live
         </button>
       </div>
       <div id="spotlight-row" class="flex gap-2.5 overflow-x-auto no-scrollbar pb-1"></div>
     </section>
 
+    <!-- Products Grid -->
     <section class="bg-white rounded-2xl p-3.5 border border-slate-200">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div>
@@ -166,21 +139,22 @@
     </section>
   </main>
 
+  <!-- Bottom Nav -->
   <nav class="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 px-2 py-1.5">
     <div class="max-w-6xl mx-auto grid grid-cols-4 text-center text-[11px] font-bold">
-      <button onclick="goHome()" class="flex flex-col items-center text-[#2874f0]">
+      <button type="button" onclick="goHome()" class="flex flex-col items-center text-[#2874f0]">
         <span class="text-lg leading-none">🏠</span>
         <span>Home</span>
       </button>
-      <button onclick="document.getElementById('category-list').scrollIntoView({behavior:'smooth'})" class="flex flex-col items-center text-slate-600">
+      <button type="button" onclick="document.getElementById('category-list').scrollIntoView({behavior:'smooth'})" class="flex flex-col items-center text-slate-600">
         <span class="text-lg leading-none">⊞</span>
         <span>Categories</span>
       </button>
-      <button onclick="openMyOrders()" class="flex flex-col items-center text-slate-600">
-        <span class="text-lg leading-none">👤</span>
-        <span>Orders</span>
+      <button type="button" onclick="openCheckout()" class="flex flex-col items-center text-slate-600">
+        <span class="text-lg leading-none">📦</span>
+        <span>Checkout</span>
       </button>
-      <button onclick="toggleCart(true)" class="relative flex flex-col items-center text-slate-600">
+      <button type="button" onclick="toggleCart(true)" class="relative flex flex-col items-center text-slate-600">
         <span class="text-lg leading-none">🛒</span>
         <span>Cart</span>
         <span id="cart-count" class="absolute -top-0.5 right-5 bg-[#2874f0] text-white text-[10px] font-extrabold px-1.5 rounded-full">0</span>
@@ -188,58 +162,13 @@
     </div>
   </nav>
 
-  <!-- Login / Signup Modal (EmailJS OTP) -->
-  <div id="auth-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-3 sm:p-4">
-    <div onclick="closeAuthModal()" class="absolute inset-0 bg-black/50"></div>
-    <div class="relative bg-white w-full max-w-sm rounded-2xl p-5 shadow-xl z-10 max-h-[90dvh] overflow-y-auto">
-      <div class="flex justify-between items-center mb-3">
-        <h3 class="text-lg font-extrabold">Login / Signup (Email OTP)</h3>
-        <button onclick="closeAuthModal()" class="text-xl font-bold text-slate-400">&times;</button>
-      </div>
-      <div id="otp-step-1" class="space-y-2.5">
-        <div>
-          <label class="text-xs font-semibold text-slate-600">Customer Name (for Signup / Invoice)</label>
-          <input id="auth-name" type="text" placeholder="Full Name" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm" />
-        </div>
-        <div>
-          <label class="text-xs font-semibold text-slate-600">Mobile Number</label>
-          <input id="auth-phone" type="tel" pattern="[0-9]{10}" placeholder="10-digit mobile number" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm" />
-        </div>
-        <div>
-          <label class="text-xs font-semibold text-slate-600">Email Address *</label>
-          <input id="auth-email" type="email" required placeholder="customer@example.com" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm" />
-        </div>
-        <button onclick="sendEmailOtp()" id="send-otp-btn" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-sm">
-          Send Login OTP to Email
-        </button>
-      </div>
-      <div id="otp-step-2" class="hidden mt-3 space-y-2.5">
-        <p class="text-xs text-blue-900 bg-blue-50 border border-blue-200 p-2.5 rounded-xl leading-relaxed">
-          6-digit OTP sent to <strong id="otp-sent-email"></strong>. Inbox ya Spam check karein (5 min valid).
-        </p>
-        <input id="auth-otp" type="text" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit OTP" class="w-full px-3 py-2 border rounded-xl text-sm tracking-widest font-bold text-center" />
-        <button onclick="verifyEmailOtp()" id="verify-otp-btn" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-sm">
-          Verify OTP &amp; Login
-        </button>
-        <div class="flex items-center justify-between gap-2 pt-0.5">
-          <button type="button" onclick="sendEmailOtp()" id="resend-otp-btn" class="text-xs font-bold text-[#2874f0] hover:underline">
-            Resend OTP
-          </button>
-          <button type="button" onclick="backToOtpStep1()" class="text-xs text-slate-500 hover:underline">
-            Change Email / Details
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <!-- Cart Drawer -->
   <div id="cart-modal" class="fixed inset-0 z-50 hidden">
     <div onclick="toggleCart(false)" class="absolute inset-0 bg-black/40"></div>
     <div class="absolute right-0 top-0 h-full w-full max-w-md bg-white shadow-2xl flex flex-col">
       <div class="p-4 border-b flex items-center justify-between">
         <h3 class="text-lg font-extrabold">Your Cart</h3>
-        <button onclick="toggleCart(false)" class="text-slate-500 font-bold text-xl px-2">&times;</button>
+        <button type="button" onclick="toggleCart(false)" class="text-slate-500 font-bold text-xl px-2">&times;</button>
       </div>
       <div id="cart-items" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
       <div id="cart-footer" class="p-4 border-t bg-slate-50 hidden">
@@ -247,104 +176,352 @@
           <span>Total Amount</span>
           <span id="cart-total">₹0</span>
         </div>
-        <button onclick="openCheckout()" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white font-bold py-3 rounded-xl">Proceed to Checkout</button>
+        <button type="button" onclick="toggleCart(false);openCheckout();" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white font-bold py-3 rounded-xl">
+          Proceed to Checkout
+        </button>
       </div>
     </div>
   </div>
 
   <!-- Checkout Modal -->
   <div id="checkout-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-2 sm:p-4">
-    <div onclick="closeCheckout()" class="absolute inset-0 bg-slate-950/60 backdrop-blur-[1px]"></div>
+    <div onclick="closeCheckout()" class="absolute inset-0 bg-slate-950/60"></div>
     <div class="relative bg-white w-full max-w-4xl h-[92dvh] sm:h-auto sm:max-h-[90dvh] rounded-2xl shadow-2xl z-10 flex flex-col overflow-hidden border border-slate-200">
       <div class="px-4 sm:px-6 py-3.5 bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white flex justify-between items-center shrink-0">
-        <div class="min-w-0">
-          <h3 class="text-base sm:text-lg font-extrabold tracking-tight truncate">Secure Checkout</h3>
-          <p class="text-[11px] text-blue-100">eBuy.in • 18% GST Tax Invoice • UPI &amp; COD</p>
+        <div>
+          <h3 class="text-base sm:text-lg font-extrabold">Secure Checkout</h3>
+          <p class="text-[11px] text-blue-100">eBuy.in • UPI &amp; COD</p>
         </div>
-        <button onclick="closeCheckout()" class="text-2xl font-bold text-white/80 hover:text-white leading-none px-1">&times;</button>
+        <button type="button" onclick="closeCheckout()" class="text-2xl font-bold text-white/80 hover:text-white leading-none px-1">&times;</button>
       </div>
 
       <form id="checkout-form" onsubmit="placeOrder(event)" class="flex-1 flex flex-col min-h-0 overflow-hidden">
-        <div class="flex-1 overflow-y-auto overflow-x-hidden px-4 sm:px-6 py-4 space-y-3.5 md:space-y-0 md:grid md:grid-cols-2 md:gap-5">
-          <div class="space-y-3 min-w-0">
-            <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500">1. Delivery Details</div>
+        <div class="flex-1 overflow-y-auto px-4 sm:px-6 py-4 space-y-3 md:grid md:grid-cols-2 md:gap-5 md:space-y-0">
+          <div class="space-y-3">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
                 <label class="text-xs font-semibold text-slate-700">Customer Name *</label>
-                <input required id="cust-name" type="text" placeholder="Full Name" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:border-[#2874f0] outline-none" />
+                <input required id="cust-name" type="text" placeholder="Full Name" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
               </div>
               <div>
-                <label class="text-xs font-semibold text-slate-700">Email (Invoice) *</label>
-                <input required id="cust-email" type="email" placeholder="customer@mail.com" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:border-[#2874f0] outline-none" />
+                <label class="text-xs font-semibold text-slate-700">Email *</label>
+                <input required id="cust-email" type="email" placeholder="customer@mail.com" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
               </div>
             </div>
+
             <div>
               <label class="text-xs font-semibold text-slate-700">Mobile Number *</label>
-              <input required id="cust-phone" type="tel" pattern="[0-9]{10}" placeholder="10-digit mobile" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:border-[#2874f0] outline-none" />
+              <input required id="cust-phone" type="tel" pattern="[0-9]{10}" placeholder="10-digit mobile" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
             </div>
 
-            <!-- Granular House / Street / Landmark fields -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <div>
-                <label for="chk-house" class="text-xs font-semibold text-slate-700">House / Flat / Building No. *</label>
-                <input required id="chk-house" type="text" placeholder="e.g. H.No. 45, 2nd Floor" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:border-[#2874f0] outline-none" />
+                <label class="text-xs font-semibold text-slate-700">House / Flat No. *</label>
+                <input required id="addr-house" type="text" placeholder="Flat / House" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none" />
               </div>
               <div>
-                <label for="chk-street" class="text-xs font-semibold text-slate-700">Street / Gali No. *</label>
-                <input required id="chk-street" type="text" placeholder="e.g. Street No. 4, East School Block" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:border-[#2874f0] outline-none" />
+                <label class="text-xs font-semibold text-slate-700">Street / Gali No. *</label>
+                <input required id="addr-street" type="text" placeholder="Street / Gali" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none" />
               </div>
-            </div>
-            <div>
-              <label for="chk-landmark" class="text-xs font-semibold text-slate-700">Nearby Landmark (Optional)</label>
-              <input id="chk-landmark" type="text" placeholder="e.g. Near Shiv Mandir / Metro Gate 2" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:border-[#2874f0] outline-none" />
+              <div>
+                <label class="text-xs font-semibold text-slate-700">Nearby Landmark</label>
+                <input id="addr-landmark" type="text" placeholder="Landmark" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none" />
+              </div>
             </div>
 
             <div>
-              <label class="text-xs font-semibold text-slate-700">Area / Colony / Sector *</label>
-              <textarea required id="cust-address" rows="2" placeholder="Area, Colony, Locality" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm break-words focus:border-[#2874f0] outline-none"></textarea>
+              <label class="text-xs font-semibold text-slate-700">Combined Delivery Address *</label>
+              <textarea required id="cust-address" rows="2" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm bg-slate-50 outline-none"></textarea>
             </div>
+
             <div class="grid grid-cols-2 gap-2.5">
               <div>
                 <label class="text-xs font-semibold text-slate-700">City *</label>
-                <input required id="cust-city" type="text" placeholder="City" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:border-[#2874f0] outline-none" />
+                <input required id="cust-city" type="text" value="Delhi" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none" />
               </div>
               <div>
                 <label class="text-xs font-semibold text-slate-700">Pincode *</label>
-                <input required id="cust-pincode" type="text" pattern="[0-9]{6}" placeholder="6-digit PIN" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:border-[#2874f0] outline-none" />
+                <input required id="cust-pincode" type="text" pattern="[0-9]{6}" placeholder="110092" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none" />
               </div>
             </div>
 
             <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2">
-              <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center justify-between">
                 <span class="text-xs font-bold text-slate-800">Map Location Pin</span>
-                <button type="button" onclick="useCurrentGpsOnMap()" class="text-xs font-bold bg-[#2874f0] hover:bg-blue-700 text-white px-3 py-1 rounded-lg">
-                  Use Current GPS
-                </button>
+                <button type="button" onclick="useCurrentGpsOnMap()" class="text-xs font-bold bg-[#2874f0] text-white px-3 py-1 rounded-lg">Use GPS</button>
               </div>
-              <div class="flex gap-1.5">
-                <input id="map-search-input" type="text" onkeydown="if(event.key==='Enter'){event.preventDefault();searchMapPlace();}" placeholder="Search place / area..." class="flex-1 min-w-0 px-3 py-1.5 bg-white border border-slate-300 rounded-xl text-xs outline-none" />
-                <button type="button" onclick="searchMapPlace()" class="px-3 py-1.5 bg-slate-900 text-white rounded-xl text-xs font-bold shrink-0">Search</button>
-              </div>
-              <div id="google-map-canvas" class="hidden w-full h-40 rounded-xl border border-slate-300 bg-slate-200 z-0" style="display:none !important;"></div>
-              <div id="picked-coords-row" class="hidden text-[11px] text-slate-600 items-center justify-between gap-2" style="display:none !important;">
-                <span class="truncate">Coords: <b id="picked-coords-label">Not picked yet</b></span>
-                <span id="picked-map-link-wrap" class="shrink-0"></span>
-              </div>
+              <div id="google-map-canvas" class="w-full h-40 rounded-xl border border-slate-300 bg-slate-200 z-0"></div>
             </div>
           </div>
 
-          <div class="space-y-3 min-w-0">
-            <div class="text-xs font-extrabold uppercase tracking-wider text-[#1d4ed8]">2. Payment Method</div>
-            <!-- Keep your existing payment options & submit button below -->
-            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-xs text-slate-600">
-              UPI &amp; COD options are handled by your existing <code>app.js</code> checkout flow.
+          <div class="space-y-3">
+            <div class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2.5">
+              <label class="flex items-center gap-2.5 text-sm font-semibold cursor-pointer">
+                <input type="radio" name="payment-method" value="UPI" checked />
+                <span>UPI (Pay First)</span>
+              </label>
+              <label class="flex items-center gap-2.5 text-sm font-semibold cursor-pointer">
+                <input type="radio" name="payment-method" value="COD" />
+                <span>Cash on Delivery (COD)</span>
+              </label>
+            </div>
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-sm flex justify-between font-bold">
+              <span>Payable Total</span>
+              <span id="checkout-total">₹0</span>
             </div>
           </div>
+        </div>
+
+        <div class="px-4 sm:px-6 py-3 border-t bg-slate-50 flex justify-end gap-2 shrink-0">
+          <button type="button" onclick="closeCheckout()" class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold">Cancel</button>
+          <button id="place-order-btn" type="submit" class="px-5 py-2 rounded-xl bg-[#2874f0] hover:bg-blue-700 text-white text-sm font-bold">Place Order</button>
         </div>
       </form>
     </div>
   </div>
 
-  <script src="app.js"></script>
+  <script>
+    const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (m) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[m]));
+
+    const cfg = window.EBUY_CONFIG || window.SUPABASE_CONFIG || window;
+    const sbUrl = cfg.SUPABASE_URL || cfg.supabaseUrl || "";
+    const sbKey = cfg.SUPABASE_ANON_KEY || cfg.supabaseAnonKey || cfg.SUPABASE_KEY || "";
+    const sb = (window.supabase && sbUrl && sbKey) ? window.supabase.createClient(sbUrl, sbKey) : null;
+
+    let allProducts = [];
+    let selectedCategory = "All";
+    let cart = [];
+    let leafletMap = null;
+    let leafletMarker = null;
+    let manualAddressEdited = false;
+
+    function setStatus(show, title = "", desc = "") {
+      const box = document.getElementById("status-box");
+      if (!box) return;
+      box.classList.toggle("hidden", !show);
+      document.getElementById("status-title").textContent = title;
+      document.getElementById("status-desc").textContent = desc;
+    }
+
+    function renderCategories() {
+      const cats = ["All", ...new Set(allProducts.map((p) => (p.category || "General").trim()).filter(Boolean))];
+      const el = document.getElementById("category-list");
+      el.innerHTML = cats.map((c) => {
+        const active = c === selectedCategory;
+        return `<button type="button" onclick="selectCategory('${esc(c)}')" class="px-3 py-1.5 rounded-full text-xs font-bold shrink-0 ${active ? "bg-[#2874f0] text-white" : "bg-slate-100 text-slate-700"}">${esc(c)}</button>`;
+      }).join("");
+    }
+
+    window.selectCategory = (cat) => {
+      selectedCategory = cat;
+      document.getElementById("active-section-title").textContent = cat === "All" ? "All Categories" : cat;
+      renderCategories();
+      applyProductFilters();
+    };
+
+    window.filterByKeyword = (kw) => {
+      document.getElementById("search-input").value = kw;
+      applyProductFilters();
+    };
+
+    window.sortByDiscount = () => {
+      document.getElementById("sort-select").value = "discount";
+      applyProductFilters();
+    };
+
+    window.goHome = () => {
+      selectedCategory = "All";
+      document.getElementById("search-input").value = "";
+      document.getElementById("sort-select").value = "newest";
+      document.getElementById("active-section-title").textContent = "All Categories";
+      renderCategories();
+      applyProductFilters();
+    };
+
+    function renderProducts(list) {
+      const grid = document.getElementById("products-grid");
+      const spotlight = document.getElementById("spotlight-row");
+      document.getElementById("product-count-badge").textContent = `${list.length} items`;
+
+      spotlight.innerHTML = list.slice(0, 8).map((p) => {
+        const name = p.name ?? p.title ?? "Product";
+        const price = Number(p.price ?? 0);
+        return `
+          <div class="min-w-[140px] bg-white text-slate-900 rounded-xl p-2.5 shrink-0 shadow-xs">
+            <div class="h-20 rounded-lg bg-slate-100 overflow-hidden flex items-center justify-center mb-2">
+              ${p.image_url ? `<img src="${esc(p.image_url)}" alt="${esc(name)}" class="w-full h-full object-cover" />` : `<span class="text-2xl">🛍️</span>`}
+            </div>
+            <div class="text-xs font-bold truncate">${esc(name)}</div>
+            <div class="text-xs font-extrabold text-[#2874f0] mt-0.5">₹${price.toLocaleString("en-IN")}</div>
+          </div>
+        `;
+      }).join("");
+
+      if (!list.length) {
+        grid.innerHTML = `<p class="col-span-full text-sm text-slate-500">No products found.</p>`;
+        return;
+      }
+
+      grid.innerHTML = list.map((p) => {
+        const name = p.name ?? p.title ?? "Product";
+        const price = Number(p.price ?? 0);
+        const mrp = Number(p.mrp ?? 0);
+        const off = mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
+        return `
+          <div class="border border-slate-200 rounded-xl p-2.5 flex flex-col justify-between bg-white">
+            <div>
+              <div class="aspect-square rounded-lg bg-slate-100 overflow-hidden flex items-center justify-center mb-2">
+                ${p.image_url ? `<img src="${esc(p.image_url)}" alt="${esc(name)}" class="w-full h-full object-cover" />` : `<span class="text-3xl">📦</span>`}
+              </div>
+              <div class="text-xs font-bold line-clamp-2 text-slate-900">${esc(name)}</div>
+              <div class="text-[11px] text-slate-500 mt-0.5">${esc(p.category || "General")}</div>
+            </div>
+            <div class="mt-2">
+              <div class="flex items-center gap-1.5">
+                <span class="text-sm font-extrabold text-slate-900">₹${price.toLocaleString("en-IN")}</span>
+                ${off > 0 ? `<span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">${off}% off</span>` : ""}
+              </div>
+              <button type="button" onclick="addToCart('${esc(p.id)}')" class="mt-2 w-full bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-bold py-1.5 rounded-lg">
+                Add to Cart
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    window.applyProductFilters = function () {
+      const q = (document.getElementById("search-input")?.value || "").trim().toLowerCase();
+      const sort = document.getElementById("sort-select")?.value || "newest";
+      let list = allProducts.filter((p) => {
+        const catOk = selectedCategory === "All" || (p.category || "General").trim() === selectedCategory;
+        const textOk = `${p.name ?? ""} ${p.title ?? ""} ${p.sku ?? ""} ${p.category ?? ""}`.toLowerCase().includes(q);
+        return catOk && textOk;
+      });
+      if (sort === "price-low") list.sort((a, b) => Number(a.price ?? 0) - Number(b.price ?? 0));
+      if (sort === "price-high") list.sort((a, b) => Number(b.price ?? 0) - Number(a.price ?? 0));
+      if (sort === "discount") list.sort((a, b) => (Number(b.mrp ?? 0) - Number(b.price ?? 0)) - (Number(a.mrp ?? 0) - Number(a.price ?? 0)));
+      renderProducts(list);
+    };
+
+    window.addToCart = (id) => {
+      const p = allProducts.find((item) => String(item.id) === String(id));
+      if (!p) return;
+      const existing = cart.find((item) => String(item.id) === String(id));
+      if (existing) existing.qty += 1;
+      else cart.push({ id: p.id, name: p.name ?? p.title ?? "Product", price: Number(p.price ?? 0), qty: 1 });
+      renderCart();
+      toggleCart(true);
+    };
+
+    window.toggleCart = (open) => {
+      document.getElementById("cart-modal")?.classList.toggle("hidden", !open);
+    };
+
+    function renderCart() {
+      const count = cart.reduce((s, i) => s + i.qty, 0);
+      const total = cart.reduce((s, i) => s + i.qty * i.price, 0);
+      document.getElementById("cart-count").textContent = count;
+      document.getElementById("cart-total").textContent = "₹" + total.toLocaleString("en-IN");
+      document.getElementById("checkout-total").textContent = "₹" + total.toLocaleString("en-IN");
+      document.getElementById("cart-footer").classList.toggle("hidden", cart.length === 0);
+      document.getElementById("cart-items").innerHTML = cart.length
+        ? cart.map((i) => `<div class="border rounded-xl p-3 flex justify-between text-sm"><div><div class="font-bold">${esc(i.name)}</div><div class="text-xs text-slate-500">Qty: ${i.qty}</div></div><div class="font-extrabold">₹${(i.qty * i.price).toLocaleString("en-IN")}</div></div>`).join("")
+        : `<p class="text-sm text-slate-500">Your cart is empty.</p>`;
+    }
+
+    async function loadLiveProducts() {
+      if (!sb) {
+        setStatus(true, "Supabase config missing", "Check config.js URL and key.");
+        return;
+      }
+      setStatus(true, "Loading products...", "Fetching live catalog from Supabase.");
+      const { data, error } = await sb.from("products").select("*").limit(100);
+      if (error) {
+        setStatus(true, "Failed to load products", `${error.code || ""} ${error.message}`);
+        return;
+      }
+      allProducts = (data || []).filter((p) => p.is_active !== false);
+      setStatus(false);
+      renderCategories();
+      applyProductFilters();
+    }
+
+    function syncCombinedAddress(force = false) {
+      const h = document.getElementById("addr-house")?.value.trim() || "";
+      const s = document.getElementById("addr-street")?.value.trim() || "";
+      const l = document.getElementById("addr-landmark")?.value.trim() || "";
+      const combined = [h, s, l ? `Near ${l}` : ""].filter(Boolean).join(", ");
+      const target = document.getElementById("cust-address");
+      if (combined && (force || !manualAddressEdited || !target.value.trim())) target.value = combined;
+      if (combined) document.getElementById("header-address-label").textContent = combined;
+    }
+
+    document.addEventListener("input", (e) => {
+      if (["addr-house", "addr-street", "addr-landmark"].includes(e.target?.id)) syncCombinedAddress(false);
+      else if (e.target?.id === "cust-address") manualAddressEdited = Boolean(e.target.value.trim());
+    });
+
+    function initCheckoutMap(lat = 28.6469, lng = 77.2952) {
+      const el = document.getElementById("google-map-canvas");
+      if (!el || !window.L) return;
+      if (!leafletMap) {
+        leafletMap = L.map(el).setView([lat, lng], 14);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "&copy; OpenStreetMap" }).addTo(leafletMap);
+        leafletMarker = L.marker([lat, lng], { draggable: true }).addTo(leafletMap);
+        leafletMap.on("click", (ev) => leafletMarker.setLatLng(ev.latlng));
+      } else {
+        leafletMap.setView([lat, lng], 15);
+        leafletMarker.setLatLng([lat, lng]);
+      }
+      setTimeout(() => leafletMap.invalidateSize(), 120);
+    }
+
+    window.useCurrentGpsOnMap = () => {
+      navigator.geolocation?.getCurrentPosition(
+        (pos) => initCheckoutMap(pos.coords.latitude, pos.coords.longitude),
+        () => alert("Location permission denied.")
+      );
+    };
+
+    window.openCheckout = () => {
+      document.getElementById("checkout-modal")?.classList.remove("hidden");
+      syncCombinedAddress(false);
+      initCheckoutMap();
+    };
+    window.closeCheckout = () => document.getElementById("checkout-modal")?.classList.add("hidden");
+
+    window.placeOrder = async (event) => {
+      event.preventDefault();
+      syncCombinedAddress(false);
+      if (!sb) return alert("Supabase not configured.");
+      const btn = document.getElementById("place-order-btn");
+      btn.disabled = true;
+      btn.textContent = "Placing...";
+      const total = cart.reduce((s, i) => s + i.qty * i.price, 0);
+      const coords = leafletMarker?.getLatLng();
+      const { error } = await sb.from("orders").insert([{
+        customer_name: document.getElementById("cust-name").value.trim(),
+        customer_email: document.getElementById("cust-email").value.trim(),
+        customer_phone: document.getElementById("cust-phone").value.trim(),
+        address: `${document.getElementById("cust-address").value.trim()}, ${document.getElementById("cust-city").value.trim()} - ${document.getElementById("cust-pincode").value.trim()}`,
+        payment_method: document.querySelector('input[name="payment-method"]:checked')?.value || "UPI",
+        total,
+        lat: coords ? coords.lat : null,
+        lng: coords ? coords.lng : null
+      }]);
+      btn.disabled = false;
+      btn.textContent = "Place Order";
+      if (error) return alert("Order error: " + error.message);
+      cart = [];
+      renderCart();
+      closeCheckout();
+      alert("Order placed!");
+    };
+
+    loadLiveProducts();
+  </script>
 </body>
 </html>
