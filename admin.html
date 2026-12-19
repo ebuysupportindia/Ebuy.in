@@ -960,7 +960,10 @@
         if (status === "Cancelled" && orderObj?.id && orderObj?.stock_deducted) {
           const { error: rpcErr } = await db.rpc("restore_order_stock", { p_order_id: orderObj.id });
           if (rpcErr) console.warn("Stock restore skipped/failed:", rpcErr.message);
-          else await loadAdminProducts();
+          else {
+            orderObj.stock_deducted = false;
+            await loadAdminProducts();
+          }
         }
         showAdminToast(`${orderNumber} → ${status}`);
       } catch (err) {
