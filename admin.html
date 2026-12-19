@@ -157,7 +157,7 @@
             <h3 class="text-base font-extrabold">Orders &amp; Dispatch</h3>
             <p class="text-[11px] text-slate-500">Live summary, status badges, search &amp; quick copy</p>
           </div>
-          <button id="refresh-orders-btn" onclick="loadAdminOrders(this)" class="px-3.5 py-1.5 rounded-xl bg-[#2874f0] hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-extrabold">
+          <button onclick="loadAdminOrders()" class="px-3.5 py-1.5 rounded-xl bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-extrabold">
             Refresh
           </button>
         </div>
@@ -179,22 +179,6 @@
     let inactivityInterval = null;
     let lastActivityAt = Date.now();
     let isUnlocked = false;
-
-    function showAdminToast(msg, isError = false) {
-      let t = document.getElementById("ebuy-admin-toast");
-      if (!t) {
-        t = document.createElement("div");
-        t.id = "ebuy-admin-toast";
-        t.style.cssText =
-          "position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:9999;padding:10px 16px;border-radius:999px;font-size:12px;font-weight:800;color:#fff;box-shadow:0 10px 25px rgba(0,0,0,.22);transition:opacity .2s;pointer-events:none;";
-        document.body.appendChild(t);
-      }
-      t.style.background = isError ? "#dc2626" : "#0f172a";
-      t.textContent = msg;
-      t.style.opacity = "1";
-      clearTimeout(t._timer);
-      t._timer = setTimeout(() => { t.style.opacity = "0"; }, 2400);
-    }
 
     function getAdminPin() {
       return (typeof SUPABASE_CONFIG !== "undefined" && SUPABASE_CONFIG.ADMIN_PIN)
@@ -675,32 +659,11 @@
       `;
     }
 
-    async function loadAdminOrders(btn) {
-      if (!isUnlocked || !db) return;
-      const refreshBtn = btn || document.getElementById("refresh-orders-btn");
-      const prevText = refreshBtn ? refreshBtn.textContent : "Refresh";
-      if (refreshBtn) {
-        refreshBtn.disabled = true;
-        refreshBtn.textContent = "Syncing...";
-      }
-      try {
-        const { data, error } = await db
-          .from("orders")
-          .select("*")
-          .order("created_at", { ascending: false })
-          .limit(50);
-        if (error) throw error;
-        adminOrders = data || [];
-        renderAdminOrders();
-        if (btn) showAdminToast(`Synced (${adminOrders.length} orders)`);
-      } catch (err) {
-        showAdminToast("Refresh failed: " + (err?.message || "Network error"), true);
-      } finally {
-        if (refreshBtn) {
-          refreshBtn.disabled = false;
-          refreshBtn.textContent = prevText || "Refresh";
-        }
-      }
+    async function loadAdminOrders() {
+      const { data, error } = await db.from("orders").select("*").order("created_at", { ascending: false }).limit(50);
+      if (error) return;
+      adminOrders = data || [];
+      renderAdminOrders();
     }
 
     function renderAdminOrders() {
@@ -746,7 +709,7 @@
                 <b class="text-sm text-[#2874f0]">${escapeHtml(o.order_number)}</b>
                 <span class="px-2.5 py-0.5 rounded-full border text-[10px] font-extrabold ${statusBadgeClass(o.order_status)}">${escapeHtml(o.order_status)}</span>
               </div>
-              <select onchange="updateOrderStatus('${escapeHtml(o.order_number)}', this.value, this)" class="px-2.5 py-1.5 border border-slate-300 rounded-xl bg-slate-50 font-bold text-xs disabled:opacity-60">
+              <select onchange="updateOrderStatus('${escapeHtml(o.order_number)}', this.value)" class="px-2.5 py-1.5 border border-slate-300 rounded-xl bg-slate-50 font-bold text-xs">
                 ${["Placed", "Packed", "Shipped", "Delivered", "Cancelled"].map(st =>
                   `<option value="${st}" ${o.order_status === st ? "selected" : ""}>${st}</option>`
                 ).join("")}
@@ -768,46 +731,20 @@
       box.innerHTML = renderOrdersSummary(adminOrders) + controls + cards;
     }
 
-    async function updateOrderStatus(orderNumber, status, selectEl) {
+    async function updateOrderStatus(orderNumber, status) {
       if (!isUnlocked) return lockAdminPanel();
-      const orderObj = adminOrders.find((o) => String(o.order_number) === String(orderNumber));
-      const prevStatus = orderObj ? orderObj.order_status : "Placed";
-      const prevPayStatus = orderObj ? orderObj.payment_status : "";
+      const { error } = await db.from("orders").update({ order_status: status }).eq("order_number", orderNumber);
+      if (error) return alert(error.message);
 
-      const patch = { order_status: status };
-      if (status === "Delivered" && orderObj && /cod/i.test(orderObj.payment_method || "") && /pending/i.test(orderObj.payment_status || "")) {
-        patch.payment_status = "Paid";
-      } else if (status === "Cancelled" && orderObj) {
-        patch.payment_status = /paid/i.test(orderObj.payment_status || "") ? "Refund Pending" : "Cancelled";
-      }
-
-      if (selectEl) selectEl.disabled = true;
-      if (orderObj) Object.assign(orderObj, patch);
-      renderAdminOrders();
-
-      try {
-        const { error } = await db
-          .from("orders")
-          .update(patch)
-          .eq("order_number", orderNumber);
-        if (error) throw error;
-
-        if (status === "Cancelled" && orderObj?.id && orderObj?.stock_deducted) {
+      if (status === "Cancelled") {
+        const orderObj = adminOrders.find((o) => String(o.order_number) === String(orderNumber));
+        if (orderObj?.id && orderObj?.stock_deducted) {
           const { error: rpcErr } = await db.rpc("restore_order_stock", { p_order_id: orderObj.id });
           if (rpcErr) console.warn("Stock restore skipped/failed:", rpcErr.message);
           else await loadAdminProducts();
         }
-        showAdminToast(`${orderNumber} → ${status}`);
-      } catch (err) {
-        if (orderObj) {
-          orderObj.order_status = prevStatus;
-          orderObj.payment_status = prevPayStatus;
-        }
-        renderAdminOrders();
-        showAdminToast("Status update failed: " + (err?.message || "Error"), true);
-      } finally {
-        if (selectEl) selectEl.disabled = false;
       }
+      await loadAdminOrders();
     }
 
     initAdmin();
