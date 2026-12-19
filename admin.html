@@ -57,7 +57,7 @@
         <span class="text-xl font-extrabold tracking-tight text-white">eBuy.in</span>
         <span class="px-2.5 py-0.5 rounded-full bg-[#ffe500] text-slate-950 text-[10px] font-extrabold shrink-0">ADMIN</span>
         <span id="session-timer-badge" class="px-2.5 py-0.5 rounded-full bg-white/15 border border-white/25 text-amber-200 text-[10px] font-extrabold shrink-0" title="Auto-lock timer">
-          10:00
+          24:00:00
         </span>
       </div>
       <div class="flex items-center gap-2 shrink-0">
@@ -156,11 +156,28 @@
             <h3 class="text-base font-extrabold">Orders &amp; Dispatch</h3>
             <p class="text-[11px] text-slate-500">Live summary, status badges, search &amp; quick copy</p>
           </div>
-          <button onclick="loadAdminOrders()" class="px-3.5 py-1.5 rounded-xl bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-extrabold">
+          <button id="refresh-orders-btn" onclick="loadAdminOrders(this)" class="px-3.5 py-1.5 rounded-xl bg-[#2874f0] hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-extrabold">
             Refresh
           </button>
         </div>
-        <div id="admin-orders-list" class="space-y-3"></div>
+
+        <div id="admin-orders-summary"></div>
+
+        <div id="admin-orders-controls" class="flex flex-wrap gap-2">
+          <input id="admin-order-search" type="search" oninput="renderAdminOrders()"
+            placeholder="Search order #, name, phone, email, address, pin..."
+            class="flex-1 min-w-[180px] px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white outline-none focus:border-[#2874f0]" />
+          <select id="admin-order-status" onchange="renderAdminOrders()" class="px-3 py-2 border border-slate-300 rounded-xl text-xs font-bold bg-white">
+            <option value="ALL">All Status</option>
+            <option value="Placed">Placed</option>
+            <option value="Packed">Packed</option>
+            <option value="Shipped">Shipped</option>
+            <option value="Delivered">Delivered</option>
+            <option value="Cancelled">Cancelled</option>
+          </select>
+        </div>
+
+        <div id="admin-orders-cards" class="space-y-3"></div>
       </div>
     </section>
 
@@ -168,7 +185,7 @@
 
   <script>
     const FALLBACK_IMG = "https://placehold.co/400x400/f1f5f9/475569?text=eBuy";
-    const INACTIVITY_TIMEOUT_MS = 10 * 60 * 1000;
+    const INACTIVITY_TIMEOUT_MS = 24 * 60 * 60 * 1000;
     const DEFAULT_ADMIN_PIN = "1234";
     const SESSION_KEY = "ebuy_admin_unlocked_at";
 
@@ -179,6 +196,50 @@
     let lastActivityAt = Date.now();
     let isUnlocked = false;
 
+    function showAdminToast(msg, isError = false) {
+      let t = document.getElementById("ebuy-admin-toast");
+      if (!t) {
+        t = document.createElement("div");
+        t.id = "ebuy-admin-toast";
+        t.style.cssText =
+          "position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:9999;padding:10px 16px;border-radius:999px;font-size:12px;font-weight:800;color:#fff;box-shadow:0 10px 25px rgba(0,0,0,.22);transition:opacity .2s;pointer-events:none;";
+        document.body.appendChild(t);
+      }
+      t.style.background = isError ? "#dc2626" : "#0f172a";
+      t.textContent = msg;
+      t.style.opacity = "1";
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => { t.style.opacity = "0"; }, 2400);
+    }
+
+    function copyText(text, label = "Copied") {
+      const value = String(text || "").trim();
+      if (!value) return showAdminToast("Nothing to copy", true);
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(value)
+          .then(() => showAdminToast(`${label}!`))
+          .catch(() => fallbackCopy(value, label));
+      } else {
+        fallbackCopy(value, label);
+      }
+    }
+
+    function fallbackCopy(value, label) {
+      const ta = document.createElement("textarea");
+      ta.value = value;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showAdminToast(`${label}!`);
+      } catch (_e) {
+        showAdminToast("Copy failed", true);
+      }
+      document.body.removeChild(ta);
+    }
+
     function getAdminPin() {
       return (typeof SUPABASE_CONFIG !== "undefined" && SUPABASE_CONFIG.ADMIN_PIN)
         ? String(SUPABASE_CONFIG.ADMIN_PIN)
@@ -187,9 +248,10 @@
 
     function formatCountdown(ms) {
       const totalSec = Math.max(0, Math.floor(ms / 1000));
-      const m = String(Math.floor(totalSec / 60)).padStart(2, "0");
+      const h = String(Math.floor(totalSec / 3600)).padStart(2, "0");
+      const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
       const s = String(totalSec % 60).padStart(2, "0");
-      return `${m}:${s}`;
+      return `${h}:${m}:${s}`;
     }
 
     function resetInactivityTimer() {
@@ -620,6 +682,71 @@
       return deduped.join(", ").replace(/, (\d{6})$/, " - $1");
     }
 
+    function copyOrderAddress(orderNumber) {
+      const o = adminOrders.find((x) => String(x.order_number) === String(orderNumber));
+      if (!o) return showAdminToast("Order not found", true);
+      const addr = [
+        o.customer_name,
+        o.phone,
+        cleanAddressText(o)
+      ].filter(Boolean).join("\n");
+      copyText(addr, "Address Copied");
+    }
+
+    function downloadOrderInvoice(orderNumber) {
+      const o = adminOrders.find((x) => String(x.order_number) === String(orderNumber));
+      if (!o) return showAdminToast("Order not found", true);
+
+      const items = Array.isArray(o.items) ? o.items : [];
+      const mrpSubtotal = items.reduce((s, i) => s + Number(i.mrp || i.price || 0) * Number(i.qty || 1), 0);
+      const netAmount = Number(o.total_amount || items.reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 1), 0));
+      const discountAmt = Math.max(0, mrpSubtotal - netAmount);
+      const taxableAmt = Math.round((netAmount / 1.18) * 100) / 100;
+      const totalGst = Math.max(0, Math.round((netAmount - taxableAmt) * 100) / 100);
+      const gstin = (typeof SUPABASE_CONFIG !== "undefined" && SUPABASE_CONFIG.GSTIN) ? SUPABASE_CONFIG.GSTIN : "07AABCE1234F1Z5";
+      const rows = items.map(i => `
+        <tr>
+          <td style="padding:8px;border-bottom:1px solid #e2e8f0;"><b>${escapeHtml(i.name || "Item")}</b><br/><span style="color:#64748b;font-size:11px;">${escapeHtml(i.size || "-")} • ${escapeHtml(i.sku || "-")}</span></td>
+          <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:center;">${Number(i.qty || 1)}</td>
+          <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:right;">₹${Number(i.price || 0).toLocaleString("en-IN")}</td>
+          <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;">₹${Number((i.price || 0) * (i.qty || 1)).toLocaleString("en-IN")}</td>
+        </tr>
+      `).join("");
+
+      const html = `<!DOCTYPE html>
+      <html><head><meta charset="UTF-8"><title>Invoice ${escapeHtml(o.order_number)}</title>
+      <style>body{font-family:Inter,Arial,sans-serif;margin:0;padding:24px;color:#0f172a;background:#f8fafc;}.card{max-width:720px;margin:auto;background:#fff;border:1px solid #cbd5e1;border-radius:16px;overflow:hidden;}.head{background:#2874f0;color:#fff;padding:18px 22px;display:flex;justify-content:space-between;align-items:flex-start;}table{width:100%;border-collapse:collapse;font-size:13px;}th{background:#f1f5f9;padding:8px;text-align:left;font-size:11px;text-transform:uppercase;color:#475569;}@media print{body{background:#fff;padding:0;}.card{border:none;}}</style>
+      </head><body><div class="card">
+        <div class="head">
+          <div><div style="font-size:24px;font-weight:800;">eBuy.in</div><div style="font-size:11px;color:#dbeafe;">GSTIN: ${escapeHtml(gstin)}</div></div>
+          <div style="text-align:right;"><div style="font-weight:800;font-size:13px;">TAX INVOICE</div><div style="font-size:12px;color:#ffe500;font-weight:700;">${escapeHtml(o.order_number)}</div></div>
+        </div>
+        <div style="padding:18px 22px;background:#eff6ff;border-bottom:1px solid #dbeafe;font-size:13px;line-height:1.5;">
+          <b>Billed &amp; Shipped To:</b><br/>
+          ${escapeHtml(o.customer_name)} • ${escapeHtml(o.phone || "N/A")}<br/>
+          ${escapeHtml(o.customer_email || "")}<br/>
+          ${escapeHtml(cleanAddressText(o))}
+        </div>
+        <div style="padding:18px 22px;">
+          <table><thead><tr><th>Item</th><th style="text-align:center;">Qty</th><th style="text-align:right;">Price</th><th style="text-align:right;">Total</th></tr></thead><tbody>${rows}</tbody></table>
+          <div style="margin-top:16px;font-size:13px;line-height:1.8;max-width:300px;margin-left:auto;">
+            <div style="display:flex;justify-content:space-between;"><span>MRP Subtotal</span><b>₹${mrpSubtotal.toLocaleString("en-IN")}</b></div>
+            <div style="display:flex;justify-content:space-between;color:#15803d;"><span>Discount</span><b>- ₹${discountAmt.toLocaleString("en-IN")}</b></div>
+            <div style="display:flex;justify-content:space-between;"><span>Taxable Value</span><b>₹${taxableAmt.toLocaleString("en-IN")}</b></div>
+            <div style="display:flex;justify-content:space-between;"><span>GST (18%)</span><b>₹${totalGst.toLocaleString("en-IN")}</b></div>
+            <div style="display:flex;justify-content:space-between;font-size:15px;border-top:2px solid #2874f0;padding-top:6px;margin-top:6px;"><b>Grand Total</b><b style="color:#2874f0;">₹${netAmount.toLocaleString("en-IN")}</b></div>
+          </div>
+          <div style="margin-top:16px;font-size:12px;color:#475569;">Payment: <b>${escapeHtml(o.payment_method)}</b> (${escapeHtml(o.payment_status)}) • Status: <b>${escapeHtml(o.order_status)}</b></div>
+        </div>
+      </div><script>window.onload=function(){window.print();};<\/script></body></html>`;
+
+      const w = window.open("", "_blank");
+      if (!w) return showAdminToast("Popup blocked! Allow popups for invoice.", true);
+      w.document.open();
+      w.document.write(html);
+      w.document.close();
+    }
+
     function statusBadgeClass(st) {
       if (st === "Delivered") return "bg-emerald-100 text-emerald-800 border-emerald-200";
       if (st === "Cancelled") return "bg-rose-100 text-rose-700 border-rose-200";
@@ -637,7 +764,7 @@
         .reduce((s, o) => s + Number(o.total_amount || 0), 0);
 
       return `
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-3">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           <div class="bg-blue-50 border border-blue-200 rounded-2xl p-3">
             <div class="text-[10px] font-extrabold text-[#1d4ed8] uppercase">Orders</div>
             <div class="text-lg font-extrabold text-slate-900">${total}</div>
@@ -658,42 +785,64 @@
       `;
     }
 
-    async function loadAdminOrders() {
-      const { data, error } = await db.from("orders").select("*").order("created_at", { ascending: false }).limit(50);
-      if (error) return;
-      adminOrders = data || [];
-      renderAdminOrders();
+    async function loadAdminOrders(btn) {
+      if (!isUnlocked || !db) return;
+      const refreshBtn = btn || document.getElementById("refresh-orders-btn");
+      const prevText = refreshBtn ? refreshBtn.textContent : "Refresh";
+      if (refreshBtn) {
+        refreshBtn.disabled = true;
+        refreshBtn.textContent = "Syncing...";
+      }
+      try {
+        const { data, error } = await db
+          .from("orders")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .limit(200);
+        if (error) throw error;
+        adminOrders = data || [];
+        renderAdminOrders();
+        if (btn) showAdminToast(`Synced (${adminOrders.length} orders)`);
+      } catch (err) {
+        showAdminToast("Refresh failed: " + (err?.message || "Network error"), true);
+      } finally {
+        if (refreshBtn) {
+          refreshBtn.disabled = false;
+          refreshBtn.textContent = prevText || "Refresh";
+        }
+      }
     }
 
     function renderAdminOrders() {
-      const box = document.getElementById("admin-orders-list");
+      const summaryBox = document.getElementById("admin-orders-summary");
+      const cardsBox = document.getElementById("admin-orders-cards");
       const q = (document.getElementById("admin-order-search")?.value || "").trim().toLowerCase();
       const statusFilter = document.getElementById("admin-order-status")?.value || "ALL";
 
-      const filtered = adminOrders.filter(o => {
-        const statusOk = statusFilter === "ALL" || o.order_status === statusFilter;
-        const hay = `${o.order_number || ""} ${o.customer_name || ""} ${o.phone || ""} ${o.customer_email || ""}`.toLowerCase();
-        return statusOk && (!q || hay.includes(q));
-      });
-
-      const controls = `
-        <div class="flex flex-wrap gap-2 mb-3">
-          <input id="admin-order-search" value="${escapeHtml(q)}" oninput="renderAdminOrders()"
-            placeholder="Search order #, name, phone..." class="flex-1 min-w-[180px] px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white outline-none focus:border-[#2874f0]" />
-          <select id="admin-order-status" onchange="renderAdminOrders()" class="px-3 py-2 border border-slate-300 rounded-xl text-xs font-bold bg-white">
-            ${["ALL", "Placed", "Packed", "Shipped", "Delivered", "Cancelled"].map(s =>
-              `<option value="${s}" ${statusFilter === s ? "selected" : ""}>${s === "ALL" ? "All Status" : s}</option>`
-            ).join("")}
-          </select>
-        </div>
-      `;
+      if (summaryBox) summaryBox.innerHTML = renderOrdersSummary(adminOrders);
 
       if (!adminOrders.length) {
-        box.innerHTML = `<p class="text-xs text-slate-500">No orders yet.</p>`;
+        cardsBox.innerHTML = `<p class="text-xs text-slate-500">No orders yet.</p>`;
         return;
       }
 
-      const cards = filtered.length ? filtered.map((o) => {
+      const filtered = adminOrders.filter(o => {
+        const statusOk = statusFilter === "ALL" || o.order_status === statusFilter;
+        const hay = [
+          o.order_number,
+          o.customer_name,
+          o.phone,
+          o.customer_email,
+          o.address,
+          o.city,
+          o.pincode,
+          o.payment_method,
+          o.payment_status
+        ].join(" ").toLowerCase();
+        return statusOk && (!q || hay.includes(q));
+      });
+
+      cardsBox.innerHTML = filtered.length ? filtered.map((o) => {
         const items = Array.isArray(o.items) ? o.items : [];
         const itemsHtml = items.length
           ? `<div class="mt-2 pt-2 border-t border-slate-200 space-y-1">
@@ -708,7 +857,7 @@
                 <b class="text-sm text-[#2874f0]">${escapeHtml(o.order_number)}</b>
                 <span class="px-2.5 py-0.5 rounded-full border text-[10px] font-extrabold ${statusBadgeClass(o.order_status)}">${escapeHtml(o.order_status)}</span>
               </div>
-              <select onchange="updateOrderStatus('${escapeHtml(o.order_number)}', this.value)" class="px-2.5 py-1.5 border border-slate-300 rounded-xl bg-slate-50 font-bold text-xs">
+              <select onchange="updateOrderStatus('${escapeHtml(o.order_number)}', this.value, this)" class="px-2.5 py-1.5 border border-slate-300 rounded-xl bg-slate-50 font-bold text-xs disabled:opacity-60">
                 ${["Placed", "Packed", "Shipped", "Delivered", "Cancelled"].map(st =>
                   `<option value="${st}" ${o.order_status === st ? "selected" : ""}>${st}</option>`
                 ).join("")}
@@ -720,30 +869,58 @@
 
             <div class="flex items-center justify-between flex-wrap gap-2 pt-1 text-[11px]">
               <span>Payment: <b>${escapeHtml(o.payment_method)}</b> (${escapeHtml(o.payment_status)}) • Total: <b class="text-slate-900">₹${Number(o.total_amount || 0).toLocaleString("en-IN")}</b></span>
-              <button type="button" onclick="navigator.clipboard?.writeText('${escapeHtml(o.phone || "")}')" class="text-[#2874f0] font-bold hover:underline">Copy Phone</button>
+              <div class="flex items-center gap-3 shrink-0">
+                <button type="button" onclick="copyText('${escapeHtml(o.phone || "")}', 'Phone Copied')" class="text-[#2874f0] font-bold hover:underline">Copy Phone</button>
+                <button type="button" onclick="copyOrderAddress('${escapeHtml(o.order_number)}')" class="text-emerald-700 font-bold hover:underline">Copy Address</button>
+                <button type="button" onclick="downloadOrderInvoice('${escapeHtml(o.order_number)}')" class="text-slate-900 font-bold hover:underline">Invoice</button>
+              </div>
             </div>
             ${itemsHtml}
           </div>
         `;
       }).join("") : `<p class="text-xs text-slate-500 py-4 text-center">Matching orders nahi mile.</p>`;
-
-      box.innerHTML = renderOrdersSummary(adminOrders) + controls + cards;
     }
 
-    async function updateOrderStatus(orderNumber, status) {
+    async function updateOrderStatus(orderNumber, status, selectEl) {
       if (!isUnlocked) return lockAdminPanel();
-      const { error } = await db.from("orders").update({ order_status: status }).eq("order_number", orderNumber);
-      if (error) return alert(error.message);
+      const orderObj = adminOrders.find((o) => String(o.order_number) === String(orderNumber));
+      const prevStatus = orderObj ? orderObj.order_status : "Placed";
+      const prevPayStatus = orderObj ? orderObj.payment_status : "";
 
-      if (status === "Cancelled") {
-        const orderObj = adminOrders.find((o) => String(o.order_number) === String(orderNumber));
-        if (orderObj?.id && orderObj?.stock_deducted) {
+      const patch = { order_status: status };
+      if (status === "Delivered" && orderObj && /cod/i.test(orderObj.payment_method || "") && /pending/i.test(orderObj.payment_status || "")) {
+        patch.payment_status = "Paid";
+      } else if (status === "Cancelled" && orderObj) {
+        patch.payment_status = /paid/i.test(orderObj.payment_status || "") ? "Refund Pending" : "Cancelled";
+      }
+
+      if (selectEl) selectEl.disabled = true;
+      if (orderObj) Object.assign(orderObj, patch);
+      renderAdminOrders();
+
+      try {
+        const { error } = await db
+          .from("orders")
+          .update(patch)
+          .eq("order_number", orderNumber);
+        if (error) throw error;
+
+        if (status === "Cancelled" && orderObj?.id && orderObj?.stock_deducted) {
           const { error: rpcErr } = await db.rpc("restore_order_stock", { p_order_id: orderObj.id });
           if (rpcErr) console.warn("Stock restore skipped/failed:", rpcErr.message);
           else await loadAdminProducts();
         }
+        showAdminToast(`${orderNumber} → ${status}`);
+      } catch (err) {
+        if (orderObj) {
+          orderObj.order_status = prevStatus;
+          orderObj.payment_status = prevPayStatus;
+        }
+        renderAdminOrders();
+        showAdminToast("Status update failed: " + (err?.message || "Error"), true);
+      } finally {
+        if (selectEl) selectEl.disabled = false;
       }
-      await loadAdminOrders();
     }
 
     initAdmin();
