@@ -200,14 +200,30 @@
           <div class="space-y-3">
             <div class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2.5">
               <label class="flex items-center gap-2.5 text-sm font-semibold cursor-pointer">
-                <input type="radio" name="payment-method" value="UPI" checked />
+                <input type="radio" name="payment-method" value="UPI" checked onchange="syncPaymentBox()" />
                 <span>UPI (Pay First)</span>
               </label>
+
+              <div id="upi-payment-box" class="bg-blue-50 border border-blue-200 rounded-xl p-3 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <p class="text-[11px] font-semibold text-blue-800">Merchant UPI ID</p>
+                    <p id="upi-id-display" class="text-sm font-extrabold text-slate-900 select-all">8882489089-2@axl</p>
+                  </div>
+                  <button type="button" onclick="copyUpiId()" class="px-2.5 py-1 rounded-lg bg-[#2874f0] text-white text-xs font-bold shrink-0">Copy UPI</button>
+                </div>
+                <div class="flex items-center justify-between gap-2 pt-1">
+                  <span id="upi-copy-msg" class="text-[11px] font-semibold text-emerald-700"></span>
+                  <a id="upi-pay-link" href="#" class="px-3 py-1.5 rounded-lg bg-[#ffe500] text-slate-900 text-xs font-extrabold border border-yellow-300">Open UPI App</a>
+                </div>
+              </div>
+
               <label class="flex items-center gap-2.5 text-sm font-semibold cursor-pointer">
-                <input type="radio" name="payment-method" value="COD" />
+                <input type="radio" name="payment-method" value="COD" onchange="syncPaymentBox()" />
                 <span>Cash on Delivery (COD)</span>
               </label>
             </div>
+
             <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-sm flex justify-between font-bold">
               <span>Payable Total</span>
               <span id="checkout-total">₹0</span>
@@ -215,12 +231,9 @@
           </div>
         </div>
 
-        <div class="px-4 sm:px-6 py-3 border-t bg-slate-50 flex justify-between items-center gap-2 shrink-0">
-          <button type="button" onclick="clearSavedCustomerDraft()" class="px-3 py-2 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50">Clear Saved</button>
-          <div class="flex gap-2">
-            <button type="button" onclick="closeCheckout()" class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold">Cancel</button>
-            <button id="place-order-btn" type="submit" class="px-5 py-2 rounded-xl bg-[#2874f0] text-white text-sm font-bold">Place Order</button>
-          </div>
+        <div class="px-4 sm:px-6 py-3 border-t bg-slate-50 flex justify-end gap-2 shrink-0">
+          <button type="button" onclick="closeCheckout()" class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold">Cancel</button>
+          <button id="place-order-btn" type="submit" class="px-5 py-2 rounded-xl bg-[#2874f0] text-white text-sm font-bold">Place Order</button>
         </div>
       </form>
     </div>
@@ -240,6 +253,9 @@
     ];
 
     const cfg = window.SUPABASE_CONFIG || window.EBUY_CONFIG || {};
+    const UPI_ID = cfg.UPI_ID || "8882489089-2@axl";
+    const UPI_NAME = cfg.UPI_NAME || cfg.STORE_NAME || "eBuy.in";
+
     const sbUrl = cfg.URL || cfg.SUPABASE_URL || "https://hedhbrgajkbdbqwazzuc.supabase.co";
     const sbKey = cfg.ANON_KEY || cfg.SUPABASE_ANON_KEY || "sb_publishable_16anTkJH__E7qoSqbBlCAQ_t_Jcm1C_";
     const sb = (window.supabase && sbUrl && sbKey) ? window.supabase.createClient(sbUrl, sbKey) : null;
@@ -260,6 +276,36 @@
     let leafletMap = null;
     let leafletMarker = null;
     let manualAddressEdited = false;
+
+    function syncPaymentBox() {
+      const method = document.querySelector('input[name="payment-method"]:checked')?.value || "UPI";
+      const box = document.getElementById("upi-payment-box");
+      if (box) box.classList.toggle("hidden", method !== "UPI");
+      const total = cart.reduce((s, i) => s + i.qty * i.price, 0);
+      const disp = document.getElementById("upi-id-display");
+      if (disp) disp.textContent = UPI_ID;
+      const link = document.getElementById("upi-pay-link");
+      if (link) {
+        const params = new URLSearchParams({
+          pa: UPI_ID,
+          pn: UPI_NAME,
+          cu: "INR"
+        });
+        if (total > 0) params.set("am", String(total));
+        link.href = `upi://pay?${params.toString()}`;
+      }
+    }
+
+    window.copyUpiId = async () => {
+      const msg = document.getElementById("upi-copy-msg");
+      try {
+        await navigator.clipboard?.writeText(UPI_ID);
+        if (msg) msg.textContent = "UPI ID copied!";
+      } catch {
+        if (msg) msg.textContent = "Select & copy UPI ID.";
+      }
+      setTimeout(() => { if (msg) msg.textContent = ""; }, 2500);
+    };
 
     function saveCustomerDraft() {
       try {
@@ -298,17 +344,8 @@
           document.getElementById("header-address-label").textContent = draft["cust-address"];
         }
       } catch {}
+      syncPaymentBox();
     }
-
-    window.clearSavedCustomerDraft = () => {
-      localStorage.removeItem(DRAFT_KEY);
-      DRAFT_FIELDS.forEach((id) => {
-        const el = document.getElementById(id);
-        if (el) el.value = id === "cust-city" ? "Delhi" : "";
-      });
-      manualAddressEdited = false;
-      document.getElementById("header-address-label").textContent = "Pick delivery location...";
-    };
 
     function saveCart() {
       try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch {}
@@ -420,6 +457,7 @@
         customer_phone: order.customer_phone || "",
         address: order.address || "",
         payment_method: order.payment_method || "UPI",
+        upi_id: UPI_ID,
         total: order.total || 0,
         gst_rate: cfg.GST_RATE || 18,
         gstin: cfg.GSTIN || "",
@@ -511,6 +549,7 @@
       document.getElementById("cart-items").innerHTML = cart.length
         ? cart.map((i) => `<div class="border rounded-xl p-3 flex justify-between text-sm"><div><div class="font-bold">${esc(i.name)}</div><div class="text-xs text-slate-500">Qty: ${i.qty}</div></div><div class="font-extrabold">₹${(i.qty * i.price).toLocaleString("en-IN")}</div></div>`).join("")
         : `<p class="text-sm text-slate-500">Your cart is empty.</p>`;
+      syncPaymentBox();
     }
 
     async function loadLiveProducts() {
@@ -541,7 +580,10 @@
       if (DRAFT_FIELDS.includes(id)) saveCustomerDraft();
     });
     document.addEventListener("change", (e) => {
-      if (e.target?.name === "payment-method") saveCustomerDraft();
+      if (e.target?.name === "payment-method") {
+        syncPaymentBox();
+        saveCustomerDraft();
+      }
     });
 
     function initCheckoutMap(lat = 28.6469, lng = 77.2952) {
@@ -611,6 +653,7 @@
       const gpsNote = coords ? ` [GPS: ${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}]` : "";
       const itemsSummary = cart.map((i) => `${i.name} x${i.qty} (₹${i.price})`).join(", ");
       const orderNumber = "EB-" + Date.now().toString().slice(-6);
+      const paymentMethod = document.querySelector('input[name="payment-method"]:checked')?.value || "UPI";
 
       const payload = {
         order_number: orderNumber,
@@ -618,7 +661,7 @@
         customer_email: document.getElementById("cust-email").value.trim(),
         customer_phone: document.getElementById("cust-phone").value.trim(),
         address: `${document.getElementById("cust-address").value.trim()}, ${document.getElementById("cust-city").value.trim()} - ${document.getElementById("cust-pincode").value.trim()}${gpsNote}`,
-        payment_method: document.querySelector('input[name="payment-method"]:checked')?.value || "UPI",
+        payment_method: paymentMethod,
         status: "Pending",
         items: cart,
         items_text: itemsSummary,
