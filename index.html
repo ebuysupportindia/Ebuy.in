@@ -3,1754 +3,698 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>eBuy.in — Store, Orders & Invoice</title>
-  <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#2874f0" />
+  <title>eBuy.in — Admin Panel</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-    body { font-family: 'Inter', sans-serif; background-color: #f1f5f9; overflow-x: hidden; }
-    .no-scrollbar::-webkit-scrollbar { display: none; }
-    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-    #google-map-canvas,
-    #picked-coords-row,
-    #picked-coords-label,
-    #picked-map-link-wrap,
-    #merchant-upi-card,
-    #store-upi-display {
-      display: none !important;
+    body {
+      font-family: 'Inter', sans-serif;
+      background:
+        radial-gradient(circle at top left, rgba(40, 116, 240, 0.12), transparent 36%),
+        radial-gradient(circle at top right, rgba(255, 229, 0, 0.16), transparent 30%),
+        #f1f5f9;
     }
   </style>
 </head>
-<body class="text-slate-900 pb-24">
+<body class="text-slate-900 pb-14">
 
-  <!-- Top Flipkart-Style Header -->
-  <header class="sticky top-0 z-30 bg-gradient-to-b from-[#2874f0] via-[#4d8ff7] to-[#dcebff] px-3 pt-2.5 pb-3 shadow-xs">
-    <div class="max-w-6xl mx-auto space-y-2.5">
-      <div class="grid grid-cols-4 gap-2">
-        <button onclick="goHome()" class="bg-[#ffe500] text-slate-900 rounded-xl py-2 px-1 text-center shadow-xs border border-yellow-300 active:scale-[0.98] transition-transform">
-          <div class="text-sm font-extrabold leading-none">eBuy</div>
-          <div class="text-[10px] font-bold mt-0.5">Store</div>
-        </button>
-        <button onclick="openMinutesEssentials()" class="bg-white text-slate-900 rounded-xl py-2 px-1 text-center shadow-xs active:scale-[0.98] transition-transform">
-          <div class="text-[11px] font-extrabold bg-rose-600 text-white rounded px-1.5 inline-block">10</div>
-          <div class="text-[10px] font-bold mt-0.5">Minutes</div>
-        </button>
-        <button onclick="openStyleCategory()" class="bg-white text-slate-900 rounded-xl py-2 px-1 text-center shadow-xs active:scale-[0.98] transition-transform">
-          <div class="text-xs font-extrabold text-blue-700">⌚</div>
-          <div class="text-[10px] font-bold mt-0.5">Style</div>
-        </button>
-        <button onclick="openDiscountPage(1)" class="bg-white text-slate-900 rounded-xl py-2 px-1 text-center shadow-xs active:scale-[0.98] transition-transform">
-          <div class="text-xs font-extrabold text-emerald-700">% OFF</div>
-          <div class="text-[10px] font-bold mt-0.5">Deals 365</div>
-        </button>
-      </div>
-
-      <div class="flex items-center justify-between gap-2 text-xs text-slate-900 px-0.5">
-        <button onclick="openCheckout()" class="flex items-center gap-1.5 min-w-0 text-left">
-          <span class="font-bold shrink-0">🏠 HOME</span>
-          <span id="header-address-label" class="truncate font-medium text-slate-800">Pick delivery location...</span>
-          <span class="font-bold shrink-0">&rsaquo;</span>
-        </button>
-        <div class="flex items-center gap-1.5 shrink-0">
-          <button id="install-app-btn" onclick="installPwaApp()" class="hidden px-2 py-0.5 text-[10px] font-bold bg-[#2874f0] text-white rounded-full">
-            Install
-          </button>
-          <button id="auth-btn" onclick="openAuthModal()" class="max-w-[92px] truncate px-2.5 py-0.5 text-[10px] font-bold bg-white text-[#2874f0] border border-blue-200 rounded-full">
-            Login
-          </button>
-          <button id="header-logout-btn" onclick="logoutUser()" class="hidden px-2 py-0.5 text-[10px] font-bold bg-white/90 hover:bg-rose-50 text-rose-600 border border-rose-200 rounded-full shrink-0">
-            Logout
-          </button>
+  <!-- ADMIN LOCK SCREEN -->
+  <div id="admin-lock-screen" class="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-6 shadow-2xl border border-blue-100 space-y-4">
+      <div class="text-center space-y-1">
+        <div class="inline-flex items-center gap-2">
+          <span class="text-2xl font-extrabold text-[#2874f0]">eBuy.in</span>
+          <span class="px-2.5 py-0.5 rounded-full bg-[#ffe500] text-slate-950 text-[10px] font-extrabold shrink-0">ADMIN</span>
         </div>
+        <h2 class="text-base font-extrabold text-slate-900 pt-1">Admin Panel Locked</h2>
+        <p id="lock-reason-msg" class="text-xs text-slate-500">Continue karne ke liye Admin PIN enter karein.</p>
       </div>
 
-      <div class="bg-white border-2 border-[#2874f0] rounded-xl px-3 py-2 flex items-center gap-2 shadow-xs">
-        <span class="text-slate-400 text-sm">🔍</span>
-        <input id="search-input" type="text" oninput="applyProductFilters()" placeholder="Search for Products, SKU, Men, Shoes..."
-          class="w-full text-sm outline-none bg-transparent text-slate-900" />
-        <button onclick="document.getElementById('search-input').value='';applyProductFilters();" class="text-xs text-slate-400 font-bold">✕</button>
+      <form onsubmit="unlockAdminPanel(event)" class="space-y-3">
+        <input id="admin-pin-input" type="password" inputmode="numeric" required placeholder="Enter Admin PIN"
+          class="w-full px-4 py-3 border-2 border-blue-200 rounded-2xl text-center text-lg font-extrabold tracking-widest outline-none focus:border-[#2874f0]" />
+        <p id="admin-pin-error" class="hidden text-xs font-bold text-rose-600 text-center bg-rose-50 border border-rose-200 rounded-xl py-1.5">
+          Galat PIN! Dobara try karein.
+        </p>
+        <button type="submit" class="w-full bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] hover:opacity-95 text-white font-extrabold py-3 rounded-2xl text-sm shadow-sm">
+          Unlock Admin Panel
+        </button>
+      </form>
+
+      <a href="index.html" onclick="exitAdminToStore(event)" class="block text-center text-xs font-bold text-slate-500 hover:text-slate-900">
+        &larr; Back to Store
+      </a>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-gradient-to-r from-[#2874f0] via-[#1d4ed8] to-[#0f172a] text-white px-4 py-3 shadow-md">
+    <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="text-xl font-extrabold tracking-tight text-white">eBuy.in</span>
+        <span class="px-2.5 py-0.5 rounded-full bg-[#ffe500] text-slate-950 text-[10px] font-extrabold shrink-0">ADMIN</span>
+        <span id="session-timer-badge" class="px-2.5 py-0.5 rounded-full bg-white/15 border border-white/25 text-amber-200 text-[10px] font-extrabold shrink-0" title="24-hour session auto-logout timer">
+          24:00:00
+        </span>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <a href="index.html" onclick="exitAdminToStore(event)" class="px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-bold text-white">
+          &larr; Back to Store
+        </a>
+        <button onclick="lockAdminPanel('Aapne panel manually lock kiya.')" class="px-3 py-1.5 rounded-full bg-rose-500 hover:bg-rose-600 text-white text-xs font-extrabold shadow-xs">
+          Lock Panel
+        </button>
       </div>
     </div>
   </header>
 
-  <main class="max-w-6xl mx-auto px-3 pt-3 space-y-4">
+  <main class="max-w-5xl mx-auto px-4 pt-5 space-y-5">
 
-    <section class="bg-white rounded-2xl p-2.5 border border-slate-200">
-      <div id="category-list" class="flex gap-3 overflow-x-auto no-scrollbar pb-0.5"></div>
-    </section>
+    <!-- Tabs -->
+    <div class="flex gap-2 flex-wrap">
+      <button id="tab-orders" onclick="switchAdminTab('orders')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-white border border-slate-300 text-slate-700 shadow-2xs">
+        Orders &amp; Dispatch
+      </button>
+      <button id="tab-products" onclick="switchAdminTab('products')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white shadow-sm">
+        Products Catalog
+      </button>
+    </div>
 
-    <section class="space-y-2">
-      <div id="promo-carousel" onscroll="updateCarouselDots()" class="flex gap-3 overflow-x-auto no-scrollbar snap-x snap-mandatory">
-        <div onclick="openDiscountPage(1)" class="snap-start min-w-[88%] sm:min-w-[65%] rounded-2xl bg-gradient-to-r from-[#b91c1c] via-[#dc2626] to-[#ef4444] text-white p-5 flex items-center justify-between shadow-sm cursor-pointer active:scale-[0.99] transition-transform">
+    <!-- PRODUCTS TAB -->
+    <section id="section-products" class="space-y-5">
+
+      <!-- Bulk Excel Upload Card -->
+      <div class="bg-gradient-to-br from-blue-50 via-indigo-50/70 to-amber-50/50 border border-blue-200 rounded-3xl p-4 sm:p-5 space-y-3 shadow-xs">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
           <div>
-            <p class="text-xs font-extrabold tracking-wide">Get everything in <span class="text-yellow-300">MINUTES</span></p>
-            <div class="mt-2 leading-none">
-              <span class="text-[11px] font-bold text-yellow-200 uppercase">UP TO</span>
-              <div class="text-4xl font-extrabold text-yellow-300">80%</div>
-              <div class="text-lg font-extrabold text-yellow-300">OFF</div>
+            <div class="inline-flex items-center gap-2">
+              <h3 class="text-sm font-extrabold text-[#1d4ed8]">Bulk Upload (Excel / CSV / XLSB)</h3>
+              <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">SMART AUTO-DETECT</span>
             </div>
-            <span class="inline-block mt-2.5 text-[11px] font-bold bg-white/20 hover:bg-white/30 px-2.5 py-1 rounded-full">
-              Shop your essentials &rarr;
-            </span>
+            <p class="text-[11px] text-slate-600 mt-0.5">
+              Columns: <b>name, category, uan_code, sku, article, size, mrp, price, image_url</b>
+            </p>
           </div>
-          <div class="w-24 h-24 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center text-4xl shrink-0">
-            🛒
-          </div>
+          <button type="button" onclick="downloadSampleCsv()" class="px-3 py-1.5 rounded-xl bg-white border border-blue-300 text-[#1d4ed8] text-xs font-extrabold hover:bg-blue-50">
+            Download Sample CSV
+          </button>
         </div>
 
-        <div onclick="openMobileAccessoriesPage()" class="snap-start min-w-[82%] sm:min-w-[50%] rounded-2xl bg-gradient-to-r from-slate-950 via-slate-900 to-blue-950 text-white p-5 flex flex-col justify-between shadow-sm cursor-pointer active:scale-[0.99] transition-transform">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-[10px] font-bold uppercase tracking-wider text-cyan-300">NEW LAUNCH</span>
-            <span class="text-[10px] font-extrabold bg-white/15 text-cyan-200 px-2 py-0.5 rounded-full">🔌 ACCESSORIES</span>
-          </div>
-          <div>
-            <h3 class="text-xl font-extrabold leading-tight">Mobile Accessories</h3>
-            <p class="text-xs text-slate-300 mt-1">Chargers, Cables, Cases &amp; Audio • 18% GST Invoice</p>
-          </div>
-        </div>
-      </div>
+        <input id="excel-file-input" type="file" accept=".xlsx,.xls,.xlsb,.csv"
+          class="w-full text-xs bg-white border border-blue-200 rounded-xl p-2.5" />
 
-      <div id="carousel-dots" class="flex items-center justify-center gap-1.5">
-        <span class="w-8 h-1.5 rounded-full bg-slate-800 transition-all"></span>
-        <span class="w-1.5 h-1.5 rounded-full bg-slate-300 transition-all"></span>
-      </div>
-    </section>
-
-    <section class="bg-gradient-to-b from-[#d62235] via-[#e12e43] to-[#f43f5e] rounded-2xl p-3.5 text-white shadow-sm">
-      <div class="flex items-center justify-between mb-3">
-        <h2 class="text-base font-extrabold tracking-tight">Still looking for these?</h2>
-        <button onclick="triggerSampleOfferNotification()" class="text-[11px] font-bold bg-white/20 hover:bg-white/30 px-2.5 py-1 rounded-lg">
-          Notify Me
+        <button type="button" id="bulk-upload-btn" onclick="uploadProductsFromExcel()"
+          class="w-full bg-gradient-to-r from-slate-900 to-slate-800 hover:opacity-95 text-white text-xs font-extrabold py-3 rounded-xl shadow-xs">
+          Upload Excel &amp; Save All Products
         </button>
-      </div>
-      <div id="spotlight-row" class="flex gap-2.5 overflow-x-auto no-scrollbar pb-1"></div>
-    </section>
 
-    <section class="bg-white rounded-2xl p-3.5 border border-slate-200">
-      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <div>
-          <h2 id="active-section-title" class="text-base font-extrabold">All Categories</h2>
-          <span id="product-count-badge" class="text-[11px] text-slate-500 font-semibold">0 items</span>
+        <p id="bulk-upload-status" class="hidden text-xs font-bold text-slate-800 bg-white border border-blue-200 rounded-xl px-3 py-2"></p>
+      </div>
+
+      <!-- Add Single Product Form -->
+      <div class="bg-white border border-slate-200 rounded-3xl p-5 shadow-xs">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-base font-extrabold text-slate-900">Add New Product</h3>
+          <span class="px-2.5 py-0.5 rounded-full bg-blue-50 text-[#2874f0] text-[10px] font-extrabold">LIVE CATALOG</span>
         </div>
-        <select id="sort-select" onchange="applyProductFilters()" class="px-2.5 py-1.5 text-xs font-semibold bg-slate-50 border border-slate-300 rounded-xl">
-          <option value="newest">Sort: Latest</option>
-          <option value="price-low">Price: Low to High</option>
-          <option value="price-high">Price: High to Low</option>
-          <option value="discount">Biggest Discount</option>
-        </select>
+        <form id="add-product-form" onsubmit="addSingleProduct(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <input id="p-name" type="text" required placeholder="Product Name *" class="sm:col-span-2 w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
+          <input id="p-category" type="text" required placeholder="Category (e.g. Fashion) *" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
+          <input id="p-size" type="text" placeholder="Size (e.g. L / UK 8)" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
+          <input id="p-uan" type="text" placeholder="UAN Code" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
+          <input id="p-sku" type="text" placeholder="SKU" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
+          <input id="p-article" type="text" placeholder="Article No" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
+          <input id="p-mrp" type="number" step="0.01" required placeholder="MRP (₹) *" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
+          <input id="p-price" type="number" step="0.01" required placeholder="Selling Price (₹) *" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
+          <input id="p-image" type="url" placeholder="Image URL (https://...)" class="sm:col-span-2 w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
+          <button type="submit" id="add-product-btn" class="sm:col-span-2 w-full bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] hover:opacity-95 text-white font-extrabold py-3 rounded-xl text-sm shadow-xs">
+            + Add Product
+          </button>
+        </form>
       </div>
 
-      <div id="status-box" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-4 mb-3">
-        <p id="status-title" class="font-bold text-sm">Loading...</p>
-        <p id="status-desc" class="text-xs text-slate-500 mt-0.5"></p>
+      <!-- Catalog List -->
+      <div class="bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 space-y-3 shadow-xs">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <h3 class="text-base font-extrabold">Catalog Items (<span id="admin-prod-count" class="text-[#2874f0]">0</span>)</h3>
+          <input id="admin-prod-search" type="text" oninput="renderAdminProducts()" placeholder="Filter by name / SKU..."
+            class="px-3 py-1.5 border border-slate-300 rounded-xl text-xs outline-none focus:border-[#2874f0]" />
+        </div>
+        <div id="admin-products-list" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3"></div>
       </div>
-
-      <div id="products-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3"></div>
     </section>
+
+    <!-- ORDERS TAB -->
+    <section id="section-orders" class="hidden space-y-3">
+      <div class="bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 space-y-3 shadow-xs">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-base font-extrabold">Orders &amp; Dispatch</h3>
+            <p class="text-[11px] text-slate-500">Live summary, status badges, search &amp; quick copy</p>
+          </div>
+          <button onclick="loadAdminOrders()" class="px-3.5 py-1.5 rounded-xl bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-extrabold">
+            Refresh
+          </button>
+        </div>
+        <div id="admin-orders-list" class="space-y-3"></div>
+      </div>
+    </section>
+
   </main>
 
-  <nav class="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 px-2 py-1.5">
-    <div class="max-w-6xl mx-auto grid grid-cols-4 text-center text-[11px] font-bold">
-      <button onclick="goHome()" class="flex flex-col items-center text-[#2874f0]">
-        <span class="text-lg leading-none">🏠</span>
-        <span>Home</span>
-      </button>
-      <button onclick="document.getElementById('category-list').scrollIntoView({behavior:'smooth'})" class="flex flex-col items-center text-slate-600">
-        <span class="text-lg leading-none">⊞</span>
-        <span>Categories</span>
-      </button>
-      <button onclick="openMyOrders()" class="flex flex-col items-center text-slate-600">
-        <span class="text-lg leading-none">👤</span>
-        <span>Orders</span>
-      </button>
-      <button onclick="toggleCart(true)" class="relative flex flex-col items-center text-slate-600">
-        <span class="text-lg leading-none">🛒</span>
-        <span>Cart</span>
-        <span id="cart-count" class="absolute -top-0.5 right-5 bg-[#2874f0] text-white text-[10px] font-extrabold px-1.5 rounded-full">0</span>
-      </button>
-    </div>
-  </nav>
-
-  <!-- Login / Signup Modal (EmailJS OTP) -->
-  <div id="auth-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-3 sm:p-4">
-    <div onclick="closeAuthModal()" class="absolute inset-0 bg-black/50"></div>
-    <div class="relative bg-white w-full max-w-sm rounded-2xl p-5 shadow-xl z-10 max-h-[90dvh] overflow-y-auto">
-      <div class="flex justify-between items-center mb-3">
-        <h3 class="text-lg font-extrabold">Login / Signup (Email OTP)</h3>
-        <button onclick="closeAuthModal()" class="text-xl font-bold text-slate-400">&times;</button>
-      </div>
-      <div id="otp-step-1" class="space-y-2.5">
-        <div>
-          <label class="text-xs font-semibold text-slate-600">Customer Name (for Signup / Invoice)</label>
-          <input id="auth-name" type="text" placeholder="Full Name" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm" />
-        </div>
-        <div>
-          <label class="text-xs font-semibold text-slate-600">Mobile Number</label>
-          <input id="auth-phone" type="tel" pattern="[0-9]{10}" placeholder="10-digit mobile number" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm" />
-        </div>
-        <div>
-          <label class="text-xs font-semibold text-slate-600">Email Address *</label>
-          <input id="auth-email" type="email" required placeholder="customer@example.com" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm" />
-        </div>
-        <button onclick="sendEmailOtp()" id="send-otp-btn" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-sm">
-          Send Login OTP to Email
-        </button>
-      </div>
-      <div id="otp-step-2" class="hidden mt-3 space-y-2.5">
-        <p class="text-xs text-blue-900 bg-blue-50 border border-blue-200 p-2.5 rounded-xl leading-relaxed">
-          6-digit OTP sent to <strong id="otp-sent-email"></strong>. Inbox ya Spam check karein (5 min valid).
-        </p>
-        <input id="auth-otp" type="text" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit OTP" class="w-full px-3 py-2 border rounded-xl text-sm tracking-widest font-bold text-center" />
-        <button onclick="verifyEmailOtp()" id="verify-otp-btn" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-sm">
-          Verify OTP & Login
-        </button>
-        <div class="flex items-center justify-between gap-2 pt-0.5">
-          <button type="button" onclick="sendEmailOtp()" id="resend-otp-btn" class="text-xs font-bold text-[#2874f0] hover:underline">
-            Resend OTP
-          </button>
-          <button type="button" onclick="backToOtpStep1()" class="text-xs text-slate-500 hover:underline">
-            Change Email / Details
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Cart Drawer -->
-  <div id="cart-modal" class="fixed inset-0 z-50 hidden">
-    <div onclick="toggleCart(false)" class="absolute inset-0 bg-black/40"></div>
-    <div class="absolute right-0 top-0 h-full w-full max-w-md bg-white shadow-2xl flex flex-col">
-      <div class="p-4 border-b flex items-center justify-between">
-        <h3 class="text-lg font-extrabold">Your Cart</h3>
-        <button onclick="toggleCart(false)" class="text-slate-500 font-bold text-xl px-2">&times;</button>
-      </div>
-      <div id="cart-items" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
-      <div id="cart-footer" class="p-4 border-t bg-slate-50 hidden">
-        <div class="flex justify-between font-bold text-base mb-3">
-          <span>Total Amount</span>
-          <span id="cart-total">₹0</span>
-        </div>
-        <button onclick="openCheckout()" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white font-bold py-3 rounded-xl">Proceed to Checkout</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Checkout Modal -->
-  <div id="checkout-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-2 sm:p-4">
-    <div onclick="closeCheckout()" class="absolute inset-0 bg-slate-950/60 backdrop-blur-[1px]"></div>
-    <div class="relative bg-white w-full max-w-4xl h-[92dvh] sm:h-auto sm:max-h-[90dvh] rounded-2xl shadow-2xl z-10 flex flex-col overflow-hidden border border-slate-200">
-      <div class="px-4 sm:px-6 py-3.5 bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white flex justify-between items-center shrink-0">
-        <div class="min-w-0">
-          <h3 class="text-base sm:text-lg font-extrabold tracking-tight truncate">Secure Checkout</h3>
-          <p class="text-[11px] text-blue-100">eBuy.in • 18% GST Tax Invoice • UPI &amp; COD</p>
-        </div>
-        <button onclick="closeCheckout()" class="text-2xl font-bold text-white/80 hover:text-white leading-none px-1">&times;</button>
-      </div>
-
-      <form id="checkout-form" onsubmit="placeOrder(event)" class="flex-1 flex flex-col min-h-0 overflow-hidden">
-        <div class="flex-1 overflow-y-auto overflow-x-hidden px-4 sm:px-6 py-4 space-y-3.5 md:space-y-0 md:grid md:grid-cols-2 md:gap-5">
-          <div class="space-y-3 min-w-0">
-            <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500">1. Delivery Details</div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div>
-                <label class="text-xs font-semibold text-slate-700">Customer Name *</label>
-                <input required id="cust-name" type="text" placeholder="Full Name" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:border-[#2874f0] outline-none" />
-              </div>
-              <div>
-                <label class="text-xs font-semibold text-slate-700">Email (Invoice) *</label>
-                <input required id="cust-email" type="email" placeholder="customer@mail.com" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:border-[#2874f0] outline-none" />
-              </div>
-            </div>
-            <div>
-              <label class="text-xs font-semibold text-slate-700">Mobile Number *</label>
-              <input required id="cust-phone" type="tel" pattern="[0-9]{10}" placeholder="10-digit mobile" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:border-[#2874f0] outline-none" />
-            </div>
-            <div>
-              <label class="text-xs font-semibold text-slate-700">Full Delivery Address *</label>
-              <textarea required id="cust-address" rows="2" placeholder="House no, Street, Landmark" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm break-words focus:border-[#2874f0] outline-none"></textarea>
-            </div>
-            <div class="grid grid-cols-2 gap-2.5">
-              <div>
-                <label class="text-xs font-semibold text-slate-700">City *</label>
-                <input required id="cust-city" type="text" placeholder="City" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:border-[#2874f0] outline-none" />
-              </div>
-              <div>
-                <label class="text-xs font-semibold text-slate-700">Pincode *</label>
-                <input required id="cust-pincode" type="text" pattern="[0-9]{6}" placeholder="6-digit PIN" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:border-[#2874f0] outline-none" />
-              </div>
-            </div>
-
-            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2">
-              <div class="flex items-center justify-between gap-2 flex-wrap">
-                <span class="text-xs font-bold text-slate-800">Map Location Pin</span>
-                <button type="button" onclick="useCurrentGpsOnMap()" class="text-xs font-bold bg-[#2874f0] hover:bg-blue-700 text-white px-3 py-1 rounded-lg">
-                  Use Current GPS
-                </button>
-              </div>
-              <div class="flex gap-1.5">
-                <input id="map-search-input" type="text" onkeydown="if(event.key==='Enter'){event.preventDefault();searchMapPlace();}" placeholder="Search place / area..." class="flex-1 min-w-0 px-3 py-1.5 bg-white border border-slate-300 rounded-xl text-xs outline-none" />
-                <button type="button" onclick="searchMapPlace()" class="px-3 py-1.5 bg-slate-900 text-white rounded-xl text-xs font-bold shrink-0">Search</button>
-              </div>
-              <div id="google-map-canvas" class="hidden w-full h-40 rounded-xl border border-slate-300 bg-slate-200 z-0" style="display:none !important;"></div>
-              <div id="picked-coords-row" class="hidden text-[11px] text-slate-600 items-center justify-between gap-2" style="display:none !important;">
-                <span class="truncate">Coords: <b id="picked-coords-label">Not picked yet</b></span>
-                <span id="picked-map-link-wrap" class="shrink-0"></span>
-              </div>
-            </div>
-          </div>
-
-          <div class="space-y-3 min-w-0">
-            <div class="text-xs font-extrabold uppercase tracking-wider text-[#1d4ed8]">2. Payment Method</div>
-
-            <div class="bg-white border-2 border-[#2874f0] ring-4 ring-[#2874f0]/15 rounded-2xl overflow-hidden shadow-md">
-              <div class="p-3.5 bg-gradient-to-r from-[#eff6ff] via-[#dbeafe] to-[#eff6ff] border-b border-blue-200 space-y-2">
-                <div class="flex items-center justify-between gap-2">
-                  <label for="cust-payment" class="text-xs font-extrabold uppercase tracking-wide text-[#1d4ed8]">
-                    Payment Method (UPI First, Then COD) *
-                  </label>
-                  <span class="px-2 py-0.5 rounded-full bg-[#ffe500] text-slate-950 text-[10px] font-extrabold tracking-wide shadow-2xs shrink-0">
-                    INSTANT UPI
-                  </span>
-                </div>
-                <select id="cust-payment" onchange="toggleUpiBox()"
-                  class="w-full px-3.5 py-2.5 border-2 border-[#2874f0]/75 rounded-xl text-sm bg-white font-extrabold text-slate-900 shadow-2xs focus:border-[#1d4ed8] focus:ring-2 focus:ring-[#2874f0]/25 outline-none transition">
-                  <option value="UPI">1. UPI Payment (Recommended - Instant Pay)</option>
-                  <option value="COD">2. Cash on Delivery (COD)</option>
-                </select>
-              </div>
-
-              <div id="upi-box" class="bg-gradient-to-br from-blue-50/70 to-indigo-50/60 p-3.5 space-y-3 text-xs border-t-4 border-t-[#2874f0]">
-                <div class="flex items-start justify-between gap-3">
-                  <div class="min-w-0">
-                    <div class="text-[10px] font-bold uppercase tracking-wider text-[#2874f0]">Amount Payable</div>
-                    <div id="upi-pay-amount" class="text-xl font-extrabold text-slate-900 leading-tight mt-0.5">₹0</div>
-                  </div>
-                  <span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-extrabold text-[10px] shrink-0" id="upi-status-badge">Pending</span>
-                </div>
-
-                <div id="merchant-upi-card" class="hidden bg-white border border-blue-200 rounded-xl px-3 py-2 flex items-center justify-between gap-2" style="display:none !important;">
-                  <div class="min-w-0">
-                    <div class="text-[10px] font-semibold text-slate-500">Merchant UPI ID</div>
-                    <div id="store-upi-display" class="font-extrabold text-slate-900 truncate select-all"></div>
-                  </div>
-                  <button type="button" onclick="copyUpiId()" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[11px] shrink-0">
-                    Copy
-                  </button>
-                </div>
-
-                <div class="hidden" style="display:none !important;">
-                  <a id="upi-intent-link" href="#" onclick="handleUpiPlaceOrder(event)" class="w-full inline-flex items-center justify-center bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-extrabold py-2.5 px-4 rounded-xl shadow-xs transition-colors">
-                    Pay via UPI App &amp; Place Order
-                  </a>
-                </div>
-
-                <div class="pt-1 border-t border-blue-200/70 space-y-1.5">
-                  <label class="font-semibold text-slate-700 block">UPI UTR / Transaction Ref (Optional / Verify)</label>
-                  <div class="flex gap-2">
-                    <input id="upi-ref-input" type="text" inputmode="numeric" maxlength="12" oninput="onUpiRefInput()" placeholder="Enter 12-digit UPI UTR" class="flex-1 min-w-0 px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs outline-none focus:border-[#2874f0]" />
-                    <button type="button" onclick="checkUpiPaymentStatus()" class="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl text-xs shrink-0">
-                      Verify
-                    </button>
-                  </div>
-                  <p id="upi-guard-msg" class="hidden text-[11px] font-semibold text-amber-800" style="display:none !important;"></p>
-                </div>
-              </div>
-            </div>
-
-            <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-3 text-[11px] text-emerald-950 flex items-center justify-between gap-2">
-              <span class="font-semibold">GSTIN: <b id="checkout-gstin-label">07AABCE1234F1Z5</b></span>
-              <span class="font-extrabold text-emerald-700">18% GST Included</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="px-4 sm:px-6 py-3 border-t border-slate-200 bg-white shrink-0">
-          <button id="place-order-btn" type="submit" class="w-full bg-[#2874f0] hover:bg-blue-700 disabled:bg-slate-400 disabled:cursor-not-allowed text-white font-extrabold py-3 rounded-xl shadow-md transition-colors">
-            Pay via UPI &amp; Place Order
-          </button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- Orders Modal -->
-  <div id="orders-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-3 sm:p-4">
-    <div onclick="closeOrdersModal()" class="absolute inset-0 bg-black/50"></div>
-    <div class="relative bg-white w-full max-w-2xl rounded-2xl p-5 sm:p-6 shadow-xl z-10 max-h-[88dvh] overflow-y-auto">
-      <div class="flex justify-between items-center mb-3">
-        <h3 id="orders-modal-title" class="text-xl font-extrabold">My Orders & Tracking</h3>
-        <div class="flex items-center gap-2">
-          <button onclick="closeOrdersModal();openAuthModal();" class="text-xs font-bold text-[#2874f0] underline">OTP Login</button>
-          <button onclick="closeOrdersModal()" class="text-xl font-bold text-slate-400">&times;</button>
-        </div>
-      </div>
-      <div class="flex gap-2 mb-4">
-        <input id="modal-track-input" type="text" placeholder="Search Order No (e.g. EBUY-849201)" class="w-full px-3 py-2 border rounded-xl text-xs" />
-        <button onclick="trackOrderFromModal()" class="bg-slate-900 text-white text-xs font-bold px-4 rounded-xl">Track</button>
-      </div>
-      <div id="orders-modal-body" class="space-y-4"></div>
-    </div>
-  </div>
-
-  <!-- eBuy.in Invoice Modal (Colourful 18% GST) -->
-  <div id="invoice-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-3 sm:p-4">
-    <div onclick="continueToShopping()" class="absolute inset-0 bg-slate-950/60 backdrop-blur-[1px]"></div>
-    <div class="relative bg-white w-full max-w-xl rounded-2xl overflow-hidden shadow-2xl z-10 max-h-[90dvh] flex flex-col border border-blue-200">
-      <div class="bg-gradient-to-r from-[#2874f0] via-[#3b82f6] to-[#1d4ed8] text-white px-5 py-3.5 flex justify-between items-center shrink-0">
-        <div class="flex items-center gap-2">
-          <span class="bg-[#ffe500] text-slate-900 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full">18% GST TAX INVOICE</span>
-          <span class="text-xs font-bold tracking-wide">eBuy.in</span>
-        </div>
-        <button onclick="continueToShopping()" class="text-xl font-bold text-white/80 hover:text-white leading-none">&times;</button>
-      </div>
-      <div class="p-5 overflow-y-auto space-y-4">
-        <div id="invoice-printable-area" class="border-2 border-blue-100 rounded-2xl overflow-hidden bg-white text-xs shadow-xs"></div>
-        <div class="flex gap-2">
-          <button onclick="printInvoice()" class="flex-1 bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] hover:opacity-95 text-white font-bold py-2.5 rounded-xl text-xs shadow-xs">
-            Print / Save PDF Invoice
-          </button>
-          <button onclick="continueToShopping()" class="px-4 py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-900 rounded-xl font-extrabold text-xs">
-            Continue to Shopping
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Discount Deals Page Modal -->
-  <div id="discount-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-2 sm:p-4">
-    <div onclick="closeDiscountPage()" class="absolute inset-0 bg-slate-950/60 backdrop-blur-[1px]"></div>
-    <div class="relative bg-slate-50 w-full max-w-5xl h-[92dvh] rounded-2xl shadow-2xl z-10 flex flex-col overflow-hidden border border-red-200">
-      <div class="px-4 sm:px-6 py-3.5 bg-gradient-to-r from-[#b91c1c] via-[#dc2626] to-[#ef4444] text-white flex justify-between items-center shrink-0">
-        <div class="min-w-0">
-          <div class="flex items-center gap-2">
-            <span class="bg-[#ffe500] text-slate-950 text-[10px] font-extrabold px-2 py-0.5 rounded-full">UP TO 80% OFF</span>
-            <h3 class="text-base sm:text-lg font-extrabold truncate">Best Discount Deals</h3>
-          </div>
-          <p id="discount-count-label" class="text-[11px] text-red-100 mt-0.5">Loading deals...</p>
-        </div>
-        <button onclick="closeDiscountPage()" class="text-2xl font-bold text-white/90 hover:text-white leading-none px-1">&times;</button>
-      </div>
-
-      <div class="bg-white border-b border-slate-200 px-3 sm:px-5 py-2.5 flex gap-2 overflow-x-auto no-scrollbar shrink-0">
-        <button onclick="renderDiscountProducts(1)" data-disc-min="1" class="disc-chip px-3 py-1 rounded-full text-xs font-extrabold bg-[#dc2626] text-white whitespace-nowrap">All Deals</button>
-        <button onclick="renderDiscountProducts(20)" data-disc-min="20" class="disc-chip px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 whitespace-nowrap">20%+ OFF</button>
-        <button onclick="renderDiscountProducts(50)" data-disc-min="50" class="disc-chip px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 whitespace-nowrap">50%+ OFF</button>
-        <button onclick="renderDiscountProducts(70)" data-disc-min="70" class="disc-chip px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 whitespace-nowrap">70%+ OFF</button>
-      </div>
-
-      <div class="flex-1 overflow-y-auto p-3 sm:p-5">
-        <div id="discount-products-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3"></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Mobile Accessories Modal -->
-  <div id="mobile-accessories-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-2 sm:p-4">
-    <div onclick="closeMobileAccessoriesPage()" class="absolute inset-0 bg-slate-950/60 backdrop-blur-[1px]"></div>
-    <div class="relative bg-slate-50 w-full max-w-5xl h-[92dvh] rounded-2xl shadow-2xl z-10 flex flex-col overflow-hidden border border-blue-200">
-      <div class="px-4 sm:px-6 py-3.5 bg-gradient-to-r from-slate-950 via-[#1d4ed8] to-[#2874f0] text-white flex justify-between items-center shrink-0">
-        <div class="min-w-0">
-          <div class="flex items-center gap-2">
-            <span class="bg-[#ffe500] text-slate-950 text-[10px] font-extrabold px-2 py-0.5 rounded-full">NEW LAUNCH</span>
-            <h3 class="text-base sm:text-lg font-extrabold truncate">Mobile Accessories</h3>
-          </div>
-          <p id="mobile-acc-count-label" class="text-[11px] text-blue-100 mt-0.5">Loading accessories...</p>
-        </div>
-        <button onclick="closeMobileAccessoriesPage()" class="text-2xl font-bold text-white/90 hover:text-white leading-none px-1">&times;</button>
-      </div>
-
-      <div class="bg-white border-b border-slate-200 px-3 sm:px-5 py-2.5 flex gap-2 overflow-x-auto no-scrollbar shrink-0">
-        <button onclick="renderMobileAccessories('all')" data-acc-filter="all" class="acc-chip px-3 py-1 rounded-full text-xs font-extrabold bg-[#2874f0] text-white whitespace-nowrap">All Accessories</button>
-        <button onclick="renderMobileAccessories('charger')" data-acc-filter="charger" class="acc-chip px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 whitespace-nowrap">Chargers &amp; Cables</button>
-        <button onclick="renderMobileAccessories('audio')" data-acc-filter="audio" class="acc-chip px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 whitespace-nowrap">Earbuds &amp; Audio</button>
-        <button onclick="renderMobileAccessories('case')" data-acc-filter="case" class="acc-chip px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 whitespace-nowrap">Cases &amp; Powerbanks</button>
-      </div>
-
-      <div class="flex-1 overflow-y-auto p-3 sm:p-5">
-        <div id="mobile-accessories-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3"></div>
-      </div>
-    </div>
-  </div>
-
   <script>
-    const ADMIN_INVOICE_EMAIL = "ebuysupportindia@gmail.com";
     const FALLBACK_IMG = "https://placehold.co/400x400/f1f5f9/475569?text=eBuy";
-    const CATEGORY_ICONS = {
-      All: "🛍️", Men: "👔", Women: "👗", Shoes: "👟",
-      Accessories: "👜", Watches: "⌚", Grocery: "🛒",
-      Mobile: "📱", "Mobile Accessories": "🔌"
-    };
+    const SESSION_DURATION_MS = 24 * 60 * 60 * 1000;
+    const DEFAULT_ADMIN_PIN = "1234";
+    const SESSION_EXPIRES_KEY = "ebuy_admin_session_expires_at";
 
     let db = null;
-    let currentUser = null;
-    let savedCustomer = JSON.parse(localStorage.getItem("ebuy_customer_profile") || "null");
-    let allProducts = [];
-    let selectedCategory = "All";
-    let cart = JSON.parse(localStorage.getItem("ebuy_cart") || "[]");
-    let upiVerifiedPaid = false;
-    let verifiedUpiRef = "";
-    let deferredInstallPrompt = null;
-    let cachedOrdersList = [];
-    let pickedLatLng = null;
-    let currentExactLocation = "";
-    let pendingOtpState = null;
-    let otpCooldownTimer = null;
+    let adminProducts = [];
+    let adminOrders = [];
+    let sessionInterval = null;
+    let isUnlocked = false;
 
-    function goHome() {
-      const searchEl = document.getElementById("search-input");
-      if (searchEl) searchEl.value = "";
-      selectedCategory = "All";
-      const sortEl = document.getElementById("sort-select");
-      if (sortEl) sortEl.value = "newest";
-      renderCategories();
-      applyProductFilters();
-      ["auth-modal", "cart-modal", "checkout-modal", "orders-modal", "invoice-modal", "discount-modal", "mobile-accessories-modal"].forEach(id => {
-        document.getElementById(id)?.classList.add("hidden");
-      });
-      syncBodyScrollLock();
-      window.scrollTo({ top: 0, behavior: "smooth" });
+    function getAdminPin() {
+      return (typeof SUPABASE_CONFIG !== "undefined" && SUPABASE_CONFIG.ADMIN_PIN)
+        ? String(SUPABASE_CONFIG.ADMIN_PIN)
+        : DEFAULT_ADMIN_PIN;
     }
 
-    function openMinutesEssentials() {
-      goHome();
-      const sortEl = document.getElementById("sort-select");
-      if (sortEl) sortEl.value = "price-low";
-      applyProductFilters();
-      document.getElementById("products-grid")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    function formatCountdown(ms) {
+      const totalSec = Math.max(0, Math.floor(ms / 1000));
+      const h = String(Math.floor(totalSec / 3600)).padStart(2, "0");
+      const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
+      const s = String(totalSec % 60).padStart(2, "0");
+      return `${h}:${m}:${s}`;
     }
 
-    function openStyleCategory() {
-      const styleCats = ["Fashion", "Men", "Women", "Shoes", "Watches"];
-      const matched = allProducts.find(p => styleCats.includes(p.category));
-      selectedCategory = matched ? matched.category : "All";
-      renderCategories();
-      applyProductFilters();
-      document.getElementById("products-grid")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    function getSessionExpiresAt() {
+      const raw = Number(localStorage.getItem(SESSION_EXPIRES_KEY) || 0);
+      return Number.isFinite(raw) ? raw : 0;
     }
 
-    function getProductDiscount(p) {
-      if (p.discount_percent && Number(p.discount_percent) > 0) return Number(p.discount_percent);
-      const mrp = Number(p.mrp || 0);
-      const price = Number(p.price || 0);
-      return mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
-    }
+    function startSessionWatch() {
+      stopSessionWatch();
+      const badge = document.getElementById("session-timer-badge");
 
-    function openDiscountPage(minPercent = 1) {
-      renderDiscountProducts(minPercent);
-      document.getElementById("discount-modal").classList.remove("hidden");
-      resetModalScroll("discount-modal");
-      syncBodyScrollLock();
-    }
+      const tick = () => {
+        const expiresAt = getSessionExpiresAt();
+        const remaining = expiresAt - Date.now();
 
-    function closeDiscountPage() {
-      document.getElementById("discount-modal").classList.add("hidden");
-      syncBodyScrollLock();
-    }
+        if (!expiresAt || remaining <= 0) {
+          lockAdminPanel("24 hours poore ho gaye. Session auto-logout ho gaya.");
+          return;
+        }
 
-    function renderDiscountProducts(minPercent = 1) {
-      document.querySelectorAll(".disc-chip").forEach(btn => {
-        const active = Number(btn.getAttribute("data-disc-min")) === minPercent;
-        btn.className = active
-          ? "disc-chip px-3 py-1 rounded-full text-xs font-extrabold bg-[#dc2626] text-white whitespace-nowrap"
-          : "disc-chip px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 whitespace-nowrap";
-      });
-
-      const deals = allProducts
-        .map(p => ({ ...p, _disc: getProductDiscount(p) }))
-        .filter(p => p._disc >= minPercent)
-        .sort((a, b) => b._disc - a._disc);
-
-      document.getElementById("discount-count-label").textContent = `${deals.length} discounted items available`;
-
-      const grid = document.getElementById("discount-products-grid");
-      if (!deals.length) {
-        grid.innerHTML = `<div class="col-span-full text-center py-12 text-slate-500 text-sm font-semibold">Is range (${minPercent}%+ OFF) mein abhi koi product nahi hai.</div>`;
-        return;
-      }
-
-      grid.innerHTML = deals.map(p => {
-        const saveAmt = p.mrp > p.price ? Math.round(Number(p.mrp) - Number(p.price)) : 0;
-        return `
-          <div class="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between shadow-2xs">
-            <div>
-              <div class="relative aspect-square bg-slate-100">
-                <img src="${p.image_url || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${p.name}" class="w-full h-full object-cover" loading="lazy" />
-                <span class="absolute top-1.5 left-1.5 bg-[#dc2626] text-white text-[10px] font-extrabold px-2 py-0.5 rounded-md shadow-2xs">↓ ${p._disc}% OFF</span>
-              </div>
-              <div class="p-2.5">
-                <p class="text-[10px] font-bold text-[#2874f0] uppercase">${p.category || "Deal"}</p>
-                <h4 class="text-xs font-bold line-clamp-2 mt-0.5 text-slate-900">${p.name}</h4>
-                <p class="text-[10px] text-slate-400 mt-0.5">${p.size || "-"} • ${p.sku || "-"}</p>
-              </div>
-            </div>
-            <div class="px-2.5 pb-2.5">
-              <div class="flex items-baseline gap-1.5 mb-0.5">
-                <span class="text-sm font-extrabold text-slate-900">₹${Number(p.price).toLocaleString("en-IN")}</span>
-                ${p.mrp > p.price ? `<span class="text-[10px] text-slate-400 line-through">₹${Number(p.mrp).toLocaleString("en-IN")}</span>` : ""}
-              </div>
-              ${saveAmt > 0 ? `<p class="text-[10px] font-bold text-emerald-700 mb-1.5">You save ₹${saveAmt.toLocaleString("en-IN")}</p>` : `<div class="mb-1.5"></div>`}
-              <button onclick="addToCart('${p.id}'); closeDiscountPage();" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-bold py-1.5 rounded-lg">
-                Add to Cart
-              </button>
-            </div>
-          </div>
-        `;
-      }).join("");
-    }
-
-    function openMobileAccessoriesPage(subFilter = "all") {
-      renderMobileAccessories(subFilter);
-      document.getElementById("mobile-accessories-modal").classList.remove("hidden");
-      resetModalScroll("mobile-accessories-modal");
-      syncBodyScrollLock();
-    }
-
-    function closeMobileAccessoriesPage() {
-      document.getElementById("mobile-accessories-modal").classList.add("hidden");
-      syncBodyScrollLock();
-    }
-
-    function renderMobileAccessories(subFilter = "all") {
-      document.querySelectorAll(".acc-chip").forEach(btn => {
-        const active = btn.getAttribute("data-acc-filter") === subFilter;
-        btn.className = active
-          ? "acc-chip px-3 py-1 rounded-full text-xs font-extrabold bg-[#2874f0] text-white whitespace-nowrap"
-          : "acc-chip px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 whitespace-nowrap";
-      });
-
-      const keywords = {
-        charger: ["charger", "cable", "adapter", "usb", "type-c", "type c", "wire"],
-        audio: ["earbud", "buds", "airpod", "headphone", "earphone", "neckband", "audio", "tws"],
-        case: ["cover", "case", "back cover", "tempered", "glass", "powerbank", "power bank", "holder", "stand"]
+        if (badge) {
+          badge.textContent = formatCountdown(remaining);
+          badge.className = remaining <= 60 * 60 * 1000
+            ? "px-2.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-extrabold shrink-0"
+            : "px-2.5 py-0.5 rounded-full bg-white/15 border border-white/25 text-amber-200 text-[10px] font-extrabold shrink-0";
+        }
       };
 
-      let list = allProducts.filter(p => {
-        const cat = (p.category || "").toLowerCase();
-        return cat.includes("mobile accessories") || cat.includes("accessories") || cat === "mobile";
-      });
+      tick();
+      sessionInterval = setInterval(tick, 1000);
+    }
 
-      if (subFilter !== "all") {
-        const keys = keywords[subFilter] || [];
-        list = list.filter(p => {
-          const hay = `${p.name || ""} ${p.category || ""} ${p.sku || ""}`.toLowerCase();
-          return keys.some(k => hay.includes(k));
-        });
+    function stopSessionWatch() {
+      if (sessionInterval) {
+        clearInterval(sessionInterval);
+        sessionInterval = null;
       }
+    }
 
-      document.getElementById("mobile-acc-count-label").textContent = `${list.length} mobile accessories available`;
+    function unlockAdminPanel(e) {
+      e.preventDefault();
+      const input = document.getElementById("admin-pin-input");
+      const errEl = document.getElementById("admin-pin-error");
+      const entered = input.value.trim();
 
-      const grid = document.getElementById("mobile-accessories-grid");
-      if (!list.length) {
-        grid.innerHTML = `
-          <div class="col-span-full text-center py-12 space-y-2">
-            <p class="text-slate-600 text-sm font-bold">Is filter mein abhi koi Mobile Accessory nahi hai.</p>
-            <button onclick="closeMobileAccessoriesPage(); selectCategory('Mobile Accessories'); document.getElementById('products-grid')?.scrollIntoView({behavior:'smooth'});"
-              class="px-4 py-2 rounded-xl bg-[#2874f0] text-white text-xs font-bold">
-              View All Catalog Items
-            </button>
-          </div>
-        `;
+      if (entered !== getAdminPin()) {
+        errEl.classList.remove("hidden");
+        input.value = "";
+        input.focus();
         return;
       }
 
-      grid.innerHTML = list.map(p => {
-        const disc = getProductDiscount(p);
-        return `
-          <div class="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between shadow-2xs">
-            <div>
-              <div class="relative aspect-square bg-slate-100">
-                <img src="${p.image_url || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${p.name}" class="w-full h-full object-cover" loading="lazy" />
-                ${disc > 0 ? `<span class="absolute top-1.5 left-1.5 bg-[#2874f0] text-white text-[10px] font-extrabold px-2 py-0.5 rounded-md">↓ ${disc}% OFF</span>` : ""}
-              </div>
-              <div class="p-2.5">
-                <p class="text-[10px] font-bold text-[#2874f0] uppercase">${p.category || "Mobile Accessories"}</p>
-                <h4 class="text-xs font-bold line-clamp-2 mt-0.5 text-slate-900">${p.name}</h4>
-                <p class="text-[10px] text-slate-400 mt-0.5">${p.size || "-"} • ${p.sku || "-"}</p>
-              </div>
-            </div>
-            <div class="px-2.5 pb-2.5">
-              <div class="flex items-baseline gap-1.5 mb-1.5">
-                <span class="text-sm font-extrabold text-slate-900">₹${Number(p.price).toLocaleString("en-IN")}</span>
-                ${p.mrp > p.price ? `<span class="text-[10px] text-slate-400 line-through">₹${Number(p.mrp).toLocaleString("en-IN")}</span>` : ""}
-              </div>
-              <button onclick="addToCart('${p.id}'); closeMobileAccessoriesPage();" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-bold py-1.5 rounded-lg">
-                Add to Cart
-              </button>
-            </div>
-          </div>
-        `;
-      }).join("");
+      errEl.classList.add("hidden");
+      input.value = "";
+      localStorage.setItem(SESSION_EXPIRES_KEY, String(Date.now() + SESSION_DURATION_MS));
+      isUnlocked = true;
+      document.getElementById("admin-lock-screen").classList.add("hidden");
+      startSessionWatch();
+      loadAdminProducts();
+      loadAdminOrders();
     }
 
-    function forceHideCheckoutMeta() {
-      ["google-map-canvas", "picked-coords-row", "merchant-upi-card"].forEach((id) => {
-        const el = document.getElementById(id);
-        if (el) {
-          el.classList.add("hidden");
-          el.style.setProperty("display", "none", "important");
-        }
-      });
-    }
-
-    function syncBodyScrollLock() {
-      const anyOpen = ["auth-modal", "cart-modal", "checkout-modal", "orders-modal", "invoice-modal", "discount-modal", "mobile-accessories-modal"]
-        .some(id => !document.getElementById(id)?.classList.contains("hidden"));
-      document.body.classList.toggle("overflow-hidden", anyOpen);
-    }
-
-    function resetModalScroll(modalId) {
-      const modal = document.getElementById(modalId);
-      if (!modal) return;
-      const scroller = modal.querySelector(".overflow-y-auto");
-      if (scroller) scroller.scrollTop = 0;
-      requestAnimationFrame(() => {
-        if (scroller) scroller.scrollTop = 0;
-      });
-    }
-
-    function copyUpiId() {
-      const upiId = SUPABASE_CONFIG?.UPI_ID || "8882489089-2@axl";
-      navigator.clipboard?.writeText(upiId).catch(() => {});
-      alert("UPI ID copied: " + upiId);
-    }
-
-    window.addEventListener("beforeinstallprompt", (e) => {
-      e.preventDefault();
-      deferredInstallPrompt = e;
-      document.getElementById("install-app-btn")?.classList.remove("hidden");
-    });
-
-    window.addEventListener("appinstalled", () => {
-      deferredInstallPrompt = null;
-      document.getElementById("install-app-btn")?.classList.add("hidden");
-    });
-
-    async function installPwaApp() {
-      if (!deferredInstallPrompt) return alert("Use browser menu -> Install app / Add to Home Screen.");
-      deferredInstallPrompt.prompt();
-      const { outcome } = await deferredInstallPrompt.userChoice;
-      deferredInstallPrompt = null;
-      if (outcome === "accepted") document.getElementById("install-app-btn")?.classList.add("hidden");
-    }
-
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js").catch((err) => console.error("SW error:", err));
-      });
-    }
-
-    async function showOfferPush(title, body) {
-      if (!("Notification" in window) || Notification.permission !== "granted") return;
-      const reg = await navigator.serviceWorker.getRegistration();
-      const opts = { body, icon: "https://placehold.co/192x192/2563eb/ffffff?text=eBuy" };
-      if (reg?.showNotification) reg.showNotification(title, opts);
-      else new Notification(title, opts);
-    }
-
-    function showStatus(title, desc) {
-      const box = document.getElementById("status-box");
-      box.classList.remove("hidden");
-      document.getElementById("status-title").textContent = title;
-      document.getElementById("status-desc").textContent = desc;
-    }
-
-    function hideStatus() {
-      document.getElementById("status-box").classList.add("hidden");
-    }
-
-    function generateRandomOrderNumber() {
-      return `EBUY-${Math.floor(100000 + Math.random() * 900000)}`;
-    }
-
-    function syncAddressHeader() {
-      const el = document.getElementById("header-address-label");
-      if (!el) return;
-      el.textContent = savedCustomer?.address
-        ? `${savedCustomer.address}${savedCustomer.pincode ? " - " + savedCustomer.pincode : ""}`
-        : "Pick delivery location...";
-    }
-
-    function updateCarouselDots() {
-      const el = document.getElementById("promo-carousel");
-      const dots = document.querySelectorAll("#carousel-dots span");
-      if (!el || !dots.length) return;
-      const idx = el.scrollLeft > el.clientWidth * 0.35 ? 1 : 0;
-      dots.forEach((d, i) => {
-        d.className = i === idx
-          ? "w-8 h-1.5 rounded-full bg-slate-800 transition-all"
-          : "w-1.5 h-1.5 rounded-full bg-slate-300 transition-all";
-      });
-    }
-
-    async function initStore() {
-      updateCartUI();
-      syncAddressHeader();
-      renderSpotlight();
-      forceHideCheckoutMeta();
-
-      const gstEl = document.getElementById("checkout-gstin-label");
-      if (gstEl && typeof SUPABASE_CONFIG !== "undefined" && SUPABASE_CONFIG.GSTIN) {
-        gstEl.textContent = SUPABASE_CONFIG.GSTIN;
+    function lockAdminPanel(reasonMsg = "Continue karne ke liye Admin PIN enter karein.") {
+      isUnlocked = false;
+      stopSessionWatch();
+      localStorage.removeItem(SESSION_EXPIRES_KEY);
+      sessionStorage.removeItem("ebuy_admin_unlocked_at");
+      const badge = document.getElementById("session-timer-badge");
+      if (badge) {
+        badge.textContent = "24:00:00";
+        badge.className = "px-2.5 py-0.5 rounded-full bg-white/15 border border-white/25 text-amber-200 text-[10px] font-extrabold shrink-0";
       }
+      document.getElementById("lock-reason-msg").textContent = reasonMsg;
+      document.getElementById("admin-pin-error").classList.add("hidden");
+      document.getElementById("admin-pin-input").value = "";
+      document.getElementById("admin-lock-screen").classList.remove("hidden");
+    }
 
-      const otpSess = JSON.parse(localStorage.getItem("ebuy_otp_session") || "null");
-      if (otpSess?.email && Date.now() < (otpSess.expiresAt || 0)) {
-        handleSessionUpdate({ email: otpSess.email, user_metadata: { full_name: savedCustomer?.name || "" } });
-      } else {
-        handleSessionUpdate(null);
-      }
+    function exitAdminToStore(e) {
+      if (e) e.preventDefault();
+      stopSessionWatch();
+      window.location.replace("index.html");
+    }
 
-      if (typeof emailjs !== "undefined" && typeof SUPABASE_CONFIG !== "undefined" && SUPABASE_CONFIG.EMAILJS_PUBLIC_KEY) {
-        emailjs.init({ publicKey: SUPABASE_CONFIG.EMAILJS_PUBLIC_KEY });
-      }
+    function initAdmin() {
       if (typeof SUPABASE_CONFIG === "undefined" || !SUPABASE_CONFIG.URL || SUPABASE_CONFIG.URL.includes("YOUR_PROJECT_ID")) {
-        return showStatus("Supabase setup pending.", "Add URL & Anon Key in config.js");
+        alert("config.js mein Supabase URL & ANON_KEY check karein.");
+        return;
       }
       db = window.supabase.createClient(SUPABASE_CONFIG.URL, SUPABASE_CONFIG.ANON_KEY, {
         auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
       });
-      loadProducts();
-    }
 
-    function handleSessionUpdate(user) {
-      currentUser = user;
-      if (user?.email) {
-        savedCustomer = { ...(savedCustomer || {}), email: user.email };
-        localStorage.setItem("ebuy_customer_profile", JSON.stringify(savedCustomer));
-      }
-
-      const authBtn = document.getElementById("auth-btn");
-      const logoutBtn = document.getElementById("header-logout-btn");
-      const activeEmail = currentUser?.email || savedCustomer?.email || "";
-      const metaName = currentUser?.user_metadata?.full_name || currentUser?.user_metadata?.name || "";
-      const customerName =
-        (savedCustomer?.name && savedCustomer.name.trim()) ||
-        (metaName && metaName.trim()) ||
-        (activeEmail ? activeEmail.split("@")[0] : "");
-
-      if (currentUser?.email && customerName) {
-        if (authBtn) {
-          authBtn.textContent = customerName.split(/\s+/)[0];
-          authBtn.title = `${customerName} (${activeEmail})`;
-        }
-        logoutBtn?.classList.remove("hidden");
+      const expiresAt = getSessionExpiresAt();
+      if (expiresAt > Date.now()) {
+        isUnlocked = true;
+        document.getElementById("admin-lock-screen").classList.add("hidden");
+        startSessionWatch();
+        loadAdminProducts();
+        loadAdminOrders();
       } else {
-        if (authBtn) {
-          authBtn.textContent = "Login";
-          authBtn.title = "Login";
-        }
-        logoutBtn?.classList.add("hidden");
+        lockAdminPanel(expiresAt ? "24 hours poore ho gaye. Dobara PIN enter karein." : "Admin panel open karne ke liye PIN enter karein.");
       }
     }
 
-    function openAuthModal() {
-      if (savedCustomer) {
-        if (savedCustomer.name) document.getElementById("auth-name").value = savedCustomer.name;
-        if (savedCustomer.phone) document.getElementById("auth-phone").value = savedCustomer.phone;
-        if (savedCustomer.email) document.getElementById("auth-email").value = savedCustomer.email;
-      }
-      document.getElementById("auth-modal").classList.remove("hidden");
-      resetModalScroll("auth-modal");
-      syncBodyScrollLock();
-    }
-    function closeAuthModal() {
-      document.getElementById("auth-modal").classList.add("hidden");
-      syncBodyScrollLock();
-    }
-    function backToOtpStep1() {
-      document.getElementById("otp-step-2").classList.add("hidden");
-      document.getElementById("otp-step-1").classList.remove("hidden");
+    function switchAdminTab(tab) {
+      const isProd = tab === "products";
+      document.getElementById("section-products").classList.toggle("hidden", !isProd);
+      document.getElementById("section-orders").classList.toggle("hidden", isProd);
+      document.getElementById("tab-products").className = isProd
+        ? "px-4 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white shadow-sm"
+        : "px-4 py-2 rounded-xl text-xs font-extrabold bg-white border border-slate-300 text-slate-700";
+      document.getElementById("tab-orders").className = !isProd
+        ? "px-4 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white shadow-sm"
+        : "px-4 py-2 rounded-xl text-xs font-extrabold bg-white border border-slate-300 text-slate-700";
     }
 
-    function generateSixDigitOtp() {
-      const arr = new Uint32Array(1);
-      crypto.getRandomValues(arr);
-      return String(100000 + (arr[0] % 900000));
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
     }
 
-    function startOtpCooldown(seconds = 60) {
-      const resendBtn = document.getElementById("resend-otp-btn");
-      if (!resendBtn) return;
-      clearInterval(otpCooldownTimer);
-      let left = seconds;
-      resendBtn.disabled = true;
-      resendBtn.textContent = `Resend in ${left}s`;
-
-      otpCooldownTimer = setInterval(() => {
-        left -= 1;
-        if (left <= 0) {
-          clearInterval(otpCooldownTimer);
-          resendBtn.disabled = false;
-          resendBtn.textContent = "Resend OTP";
-        } else {
-          resendBtn.textContent = `Resend in ${left}s`;
-        }
-      }, 1000);
-    }
-
-    async function sendEmailOtp() {
-      const email = document.getElementById("auth-email").value.trim().toLowerCase();
-      const name = document.getElementById("auth-name").value.trim();
-      const phone = document.getElementById("auth-phone").value.trim();
-      const sendBtn = document.getElementById("send-otp-btn");
-      const resendBtn = document.getElementById("resend-otp-btn");
-
-      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        return alert("Valid email address enter karein.");
-      }
-
-      const otpTemplateId = SUPABASE_CONFIG?.EMAILJS_OTP_TEMPLATE_ID || "template_y8s0n3t";
-      if (typeof emailjs === "undefined" || !SUPABASE_CONFIG?.EMAILJS_PUBLIC_KEY || !SUPABASE_CONFIG?.EMAILJS_SERVICE_ID) {
-        return alert("EmailJS config check karein.");
-      }
-
-      const otpCode = generateSixDigitOtp();
-      const state = {
-        email,
-        name,
-        phone,
-        otpCode,
-        attempts: 0,
-        expiresAt: Date.now() + 5 * 60 * 1000
+    function copyOrderField(btn, value, defaultLabel) {
+      const text = String(value || "").trim();
+      if (!text) return;
+      const done = () => {
+        if (!btn) return;
+        const prev = btn.textContent;
+        btn.textContent = "Copied!";
+        setTimeout(() => { btn.textContent = defaultLabel || prev; }, 1200);
       };
-      pendingOtpState = state;
-      sessionStorage.setItem("ebuy_pending_otp", JSON.stringify(state));
-
-      if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = "Sending..."; }
-      if (resendBtn) { resendBtn.disabled = true; resendBtn.textContent = "Sending..."; }
-
-      try {
-        await emailjs.send(SUPABASE_CONFIG.EMAILJS_SERVICE_ID, otpTemplateId, {
-          to_email: email,
-          customer_name: name || email.split("@")[0],
-          brand_name: SUPABASE_CONFIG.STORE_NAME || "eBuy.in",
-          otp_code: otpCode
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          ta.remove();
+          done();
         });
-
-        document.getElementById("otp-sent-email").textContent = email;
-        document.getElementById("auth-otp").value = "";
-        document.getElementById("otp-step-1").classList.add("hidden");
-        document.getElementById("otp-step-2").classList.remove("hidden");
-        startOtpCooldown(60);
-      } catch (e) {
-        alert("OTP Mail Error: " + (e?.text || e?.message || "Failed to send"));
-        if (resendBtn) { resendBtn.disabled = false; resendBtn.textContent = "Resend OTP"; }
-      } finally {
-        if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = "Send Login OTP to Email"; }
+      } else {
+        done();
       }
     }
 
-    async function verifyEmailOtp() {
-      const email = document.getElementById("auth-email").value.trim().toLowerCase();
-      const token = document.getElementById("auth-otp").value.trim().replace(/\D/g, "");
-      const btn = document.getElementById("verify-otp-btn");
+    function downloadSampleCsv() {
+      const csv = [
+        "name,category,uan_code,sku,article,size,mrp,price,image_url",
+        "Classic White Shirt,Fashion,UAN101,SKU-101,ART-1,L,1499,899,https://placehold.co/400x400?text=Shirt",
+        "Fast Charger 65W,Mobile Accessories,UAN102,SKU-102,ART-2,Universal,1299,699,https://placehold.co/400x400?text=Charger"
+      ].join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "ebuy_products_sample.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
 
-      const stored = pendingOtpState || JSON.parse(sessionStorage.getItem("ebuy_pending_otp") || "null");
-      if (!stored || stored.email !== email) return alert("Pehle OTP send karein.");
+    function normalizeHeaderKey(key) {
+      return String(key || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    }
 
-      if (Date.now() > stored.expiresAt) {
-        sessionStorage.removeItem("ebuy_pending_otp");
-        pendingOtpState = null;
-        return alert("OTP expire ho gaya. Resend OTP karein.");
+    function pickFirstValue(map, keys) {
+      for (const k of keys) {
+        const val = map[k];
+        if (val !== undefined && val !== null && String(val).trim() !== "") return val;
       }
+      return "";
+    }
 
-      if (token.length !== 6) return alert("6-digit OTP enter karein.");
+    function parseMoneyNumber(val) {
+      if (typeof val === "number") return Number.isFinite(val) ? val : 0;
+      const cleaned = String(val || "").replace(/[^\d.]/g, "");
+      const num = Number(cleaned);
+      return Number.isFinite(num) ? num : 0;
+    }
 
-      if (token !== stored.otpCode) {
-        stored.attempts = (stored.attempts || 0) + 1;
-        if (stored.attempts >= 5) {
-          sessionStorage.removeItem("ebuy_pending_otp");
-          pendingOtpState = null;
-          return alert("Too many wrong attempts. Naya OTP send karein.");
+    function extractRowsSmart(wb) {
+      for (const sheetName of wb.SheetNames || []) {
+        const sheet = wb.Sheets[sheetName];
+        const matrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
+        if (!matrix.length) continue;
+
+        let headerIdx = 0;
+        let bestScore = -1;
+        const scanLimit = Math.min(matrix.length, 15);
+        for (let i = 0; i < scanLimit; i++) {
+          const normRow = matrix[i].map(normalizeHeaderKey);
+          const hasName = normRow.some(h => ["name", "productname", "itemname", "item", "description", "desc", "title", "article"].includes(h));
+          const hasPrice = normRow.some(h => ["price", "sellingprice", "rate", "mrp", "amount", "netprice", "netrate", "sp", "offerprice"].includes(h));
+          const score = (hasName ? 2 : 0) + (hasPrice ? 2 : 0);
+          if (score > bestScore) {
+            bestScore = score;
+            headerIdx = i;
+          }
         }
-        pendingOtpState = stored;
-        sessionStorage.setItem("ebuy_pending_otp", JSON.stringify(stored));
-        return alert(`Galat OTP. ${5 - stored.attempts} attempts bache hain.`);
-      }
 
-      if (btn) { btn.disabled = true; btn.textContent = "Verifying..."; }
+        const headers = matrix[headerIdx].map(normalizeHeaderKey);
+        const dataRows = matrix.slice(headerIdx + 1);
+        const parsed = [];
+
+        for (const row of dataRows) {
+          if (!row || row.every(v => String(v || "").trim() === "")) continue;
+          const map = {};
+          headers.forEach((h, idx) => {
+            if (h) map[h] = row[idx];
+          });
+
+          const name = String(pickFirstValue(map, [
+            "name", "productname", "itemname", "description", "desc", "item", "title", "product", "articlename"
+          ])).trim();
+
+          const mrpRaw = parseMoneyNumber(pickFirstValue(map, ["mrp", "maxretailprice", "listprice"]));
+          const priceRaw = parseMoneyNumber(pickFirstValue(map, [
+            "price", "sellingprice", "sellprice", "rate", "netrate", "netprice", "offerprice", "amount", "sp"
+          ]));
+          const price = priceRaw > 0 ? priceRaw : mrpRaw;
+          const mrp = mrpRaw > 0 ? mrpRaw : price;
+
+          if (!name || price <= 0) continue;
+
+          const discount_percent = mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
+          parsed.push({
+            name,
+            category: String(pickFirstValue(map, ["category", "cat", "department", "group"]) || "General").trim(),
+            uan_code: String(pickFirstValue(map, ["uancode", "uan", "ean", "barcode"]) || "").trim(),
+            sku: String(pickFirstValue(map, ["sku", "skucode", "itemcode"]) || "").trim(),
+            article: String(pickFirstValue(map, ["article", "articleno", "stylecode", "model"]) || "").trim(),
+            size: String(pickFirstValue(map, ["size", "sz"]) || "").trim(),
+            mrp,
+            price,
+            discount_percent,
+            image_url: String(pickFirstValue(map, ["imageurl", "image", "img", "photo"]) || "").trim(),
+            in_stock: true
+          });
+        }
+
+        if (parsed.length) return { rows: parsed, sheetName };
+      }
+      return { rows: [], sheetName: "" };
+    }
+
+    async function addSingleProduct(e) {
+      e.preventDefault();
+      if (!isUnlocked) return lockAdminPanel();
+      const btn = document.getElementById("add-product-btn");
+      const mrp = Number(document.getElementById("p-mrp").value || 0);
+      const price = Number(document.getElementById("p-price").value || 0);
+      const discount_percent = mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
+
+      const payload = {
+        name: document.getElementById("p-name").value.trim(),
+        category: document.getElementById("p-category").value.trim() || "General",
+        uan_code: document.getElementById("p-uan").value.trim(),
+        sku: document.getElementById("p-sku").value.trim(),
+        article: document.getElementById("p-article").value.trim(),
+        size: document.getElementById("p-size").value.trim(),
+        mrp,
+        price,
+        discount_percent,
+        image_url: document.getElementById("p-image").value.trim(),
+        in_stock: true
+      };
+
+      btn.disabled = true;
+      btn.textContent = "Saving...";
       try {
-        clearInterval(otpCooldownTimer);
-        sessionStorage.removeItem("ebuy_pending_otp");
-        pendingOtpState = null;
-
-        savedCustomer = {
-          ...(savedCustomer || {}),
-          name: stored.name || savedCustomer?.name || email.split("@")[0],
-          phone: stored.phone || savedCustomer?.phone || "",
-          email
-        };
-
-        const sessionObj = {
-          email,
-          verifiedAt: Date.now(),
-          expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000
-        };
-
-        localStorage.setItem("ebuy_customer_profile", JSON.stringify(savedCustomer));
-        localStorage.setItem("ebuy_otp_session", JSON.stringify(sessionObj));
-
-        handleSessionUpdate({ email, user_metadata: { full_name: savedCustomer.name } });
-        document.getElementById("auth-otp").value = "";
-        backToOtpStep1();
-        closeAuthModal();
+        const { error } = await db.from("products").insert([payload]);
+        if (error) throw error;
+        document.getElementById("add-product-form").reset();
+        await loadAdminProducts();
+        alert("Product added!");
+      } catch (err) {
+        alert("Error: " + (err.message || err));
       } finally {
-        if (btn) { btn.disabled = false; btn.textContent = "Verify OTP & Login"; }
+        btn.disabled = false;
+        btn.textContent = "+ Add Product";
       }
     }
 
-    async function logoutUser() {
-      clearInterval(otpCooldownTimer);
-      currentUser = null;
-      savedCustomer = null;
-      pendingOtpState = null;
-      cachedOrdersList = [];
-      localStorage.removeItem("ebuy_customer_profile");
-      localStorage.removeItem("ebuy_otp_session");
-      sessionStorage.removeItem("ebuy_pending_otp");
-      const ordersBody = document.getElementById("orders-modal-body");
-      if (ordersBody) ordersBody.innerHTML = "";
-      handleSessionUpdate(null);
-      syncAddressHeader();
+    async function uploadProductsFromExcel() {
+      if (!isUnlocked) return lockAdminPanel();
+      const fileInput = document.getElementById("excel-file-input");
+      const statusEl = document.getElementById("bulk-upload-status");
+      const btn = document.getElementById("bulk-upload-btn");
+      const file = fileInput?.files?.[0];
+
+      if (!file) return alert("Pehle Excel (.xlsx, .xls, .xlsb) ya CSV file select karein.");
+
+      statusEl.classList.remove("hidden");
+      statusEl.textContent = "File read ho rahi hai...";
+      btn.disabled = true;
+
+      try {
+        const buf = await file.arrayBuffer();
+        const wb = XLSX.read(buf, { type: "array" });
+        const { rows: products, sheetName } = extractRowsSmart(wb);
+
+        if (!products.length) {
+          const firstHeaders = wb.SheetNames?.length
+            ? XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 })[0] || []
+            : [];
+          throw new Error(
+            `Valid rows nahi mile. Detected columns: ${firstHeaders.filter(Boolean).join(", ") || "none"}.`
+          );
+        }
+
+        const chunkSize = 100;
+        let inserted = 0;
+        for (let i = 0; i < products.length; i += chunkSize) {
+          const batch = products.slice(i, i + chunkSize);
+          statusEl.textContent = `Saving ${Math.min(i + batch.length, products.length)} / ${products.length} (${sheetName})...`;
+          const { error } = await db.from("products").insert(batch);
+          if (error) throw error;
+          inserted += batch.length;
+        }
+
+        statusEl.textContent = `Success! ${inserted} products "${sheetName}" se live catalog mein add ho gaye.`;
+        fileInput.value = "";
+        await loadAdminProducts();
+      } catch (err) {
+        statusEl.textContent = "Upload Failed: " + (err.message || err);
+      } finally {
+        btn.disabled = false;
+      }
     }
 
-    async function loadProducts() {
-      showStatus("Loading products...", "Fetching catalog...");
-      const { data, error } = await db.from("products").select("*").eq("in_stock", true).order("created_at", { ascending: false });
-      if (error) return showStatus("Error", error.message);
-      allProducts = data || [];
-      hideStatus();
-      renderCategories();
-      renderSpotlight();
-      applyProductFilters();
+    async function loadAdminProducts() {
+      const { data, error } = await db.from("products").select("*").order("created_at", { ascending: false });
+      if (error) return;
+      adminProducts = data || [];
+      renderAdminProducts();
     }
 
-    function renderCategories() {
-      const cats = ["All", ...new Set(allProducts.map(p => p.category || "General"))];
-      document.getElementById("category-list").innerHTML = cats.map(cat => {
-        const active = selectedCategory === cat;
-        return `
-          <button onclick="selectCategory('${cat.replace(/'/g, "\\'")}')"
-            class="flex flex-col items-center min-w-[68px] pb-1.5 border-b-2 ${active ? "border-[#2874f0] text-[#2874f0]" : "border-transparent text-slate-700"}">
-            <span class="w-11 h-11 rounded-2xl bg-slate-100 flex items-center justify-center text-xl">${CATEGORY_ICONS[cat] || "📦"}</span>
-            <span class="text-[11px] font-bold mt-1 whitespace-nowrap">${cat}</span>
+    function renderAdminProducts() {
+      const q = (document.getElementById("admin-prod-search")?.value || "").trim().toLowerCase();
+      const list = adminProducts.filter((p) =>
+        !q ||
+        (p.name || "").toLowerCase().includes(q) ||
+        (p.sku || "").toLowerCase().includes(q) ||
+        (p.category || "").toLowerCase().includes(q)
+      );
+      document.getElementById("admin-prod-count").textContent = list.length;
+      document.getElementById("admin-products-list").innerHTML = list.map((p) => `
+        <div class="border border-slate-200 rounded-2xl p-3 flex flex-col justify-between gap-2 bg-slate-50/80">
+          <div class="flex gap-3">
+            <img src="${escapeHtml(p.image_url) || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-16 h-16 rounded-xl object-cover bg-white shrink-0 border border-slate-200" />
+            <div class="min-w-0">
+              <div class="text-[10px] font-extrabold text-[#2874f0] uppercase">${escapeHtml(p.category || "General")}</div>
+              <div class="text-xs font-extrabold truncate text-slate-900">${escapeHtml(p.name)}</div>
+              <div class="text-[10px] text-slate-500">${escapeHtml(p.size || "-")} • ${escapeHtml(p.sku || "-")}</div>
+              <div class="text-xs font-bold mt-0.5 text-slate-900">₹${Number(p.price || 0).toLocaleString("en-IN")} ${p.mrp > p.price ? `<span class="text-slate-400 line-through text-[10px]">₹${Number(p.mrp).toLocaleString("en-IN")}</span>` : ""}</div>
+            </div>
+          </div>
+          <button onclick="deleteProduct('${escapeHtml(p.id)}')" class="w-full py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold">
+            Delete
           </button>
-        `;
-      }).join("");
-    }
-
-    function selectCategory(cat) {
-      selectedCategory = cat;
-      renderCategories();
-      applyProductFilters();
-    }
-
-    function renderSpotlight() {
-      const fallback = [
-        { id: "", name: "Appliance Parts...", price: "Deals for you", discount_percent: 81, image_url: "https://placehold.co/300x300/f1f5f9/0f172a?text=Deals" },
-        { id: "", name: "Washing Machine", price: 18990, discount_percent: 47, image_url: "https://placehold.co/300x300/f1f5f9/0f172a?text=Washer" },
-        { id: "", name: "Physical Game", price: 3175, discount_percent: 30, image_url: "https://placehold.co/300x300/f1f5f9/0f172a?text=Game" }
-      ];
-      const source = allProducts.length
-        ? [...allProducts].sort((a, b) => getProductDiscount(b) - getProductDiscount(a)).slice(0, 6)
-        : fallback;
-
-      document.getElementById("spotlight-row").innerHTML = source.map(p => {
-        const disc = getProductDiscount(p);
-        const priceText = typeof p.price === "number" ? `₹${p.price.toLocaleString("en-IN")}` : p.price;
-        return `
-          <div ${p.id ? `onclick="addToCart('${p.id}')"` : ""} class="min-w-[122px] max-w-[122px] bg-white text-slate-900 rounded-xl p-1.5 cursor-pointer shrink-0 shadow-xs">
-            <div class="relative aspect-square rounded-lg overflow-hidden bg-slate-100">
-              <img src="${p.image_url || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${p.name}" class="w-full h-full object-cover" />
-              ${disc > 0 ? `<span class="absolute top-1.5 left-1.5 bg-[#2874f0] text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded">↓${disc}%</span>` : ""}
-            </div>
-            <p class="text-[11px] font-semibold text-slate-600 truncate mt-1.5 px-0.5">${p.name}</p>
-            <p class="text-xs font-extrabold text-slate-900 px-0.5 pb-0.5">${priceText}</p>
-          </div>
-        `;
-      }).join("");
-    }
-
-    function applyProductFilters() {
-      const q = (document.getElementById("search-input")?.value || "").trim().toLowerCase();
-      const sortVal = document.getElementById("sort-select")?.value || "newest";
-      let list = allProducts.filter(p => {
-        const catOk = selectedCategory === "All" || (p.category || "General") === selectedCategory;
-        const qOk = !q || (p.name || "").toLowerCase().includes(q) || (p.sku || "").toLowerCase().includes(q) || (p.category || "").toLowerCase().includes(q);
-        return catOk && qOk;
-      });
-      if (sortVal === "price-low") list.sort((a, b) => Number(a.price) - Number(b.price));
-      else if (sortVal === "price-high") list.sort((a, b) => Number(b.price) - Number(a.price));
-      else if (sortVal === "discount") list.sort((a, b) => getProductDiscount(b) - getProductDiscount(a));
-
-      document.getElementById("active-section-title").textContent = selectedCategory === "All" ? "All Categories" : selectedCategory;
-      document.getElementById("product-count-badge").textContent = `${list.length} items`;
-      document.getElementById("products-grid").innerHTML = list.map(p => {
-        const disc = getProductDiscount(p);
-        return `
-          <div class="border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between bg-white">
-            <div>
-              <div class="relative aspect-square bg-slate-100">
-                <img src="${p.image_url || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-full h-full object-cover" loading="lazy" />
-                ${disc > 0 ? `<span class="absolute top-1.5 left-1.5 bg-emerald-600 text-white text-[10px] font-extrabold px-2 py-0.5 rounded">${disc}% OFF</span>` : ""}
-              </div>
-              <div class="p-2.5">
-                <p class="text-[10px] font-bold text-[#2874f0] uppercase">${p.category || "General"}</p>
-                <h3 class="text-xs font-bold line-clamp-2 mt-0.5">${p.name}</h3>
-                <p class="text-[10px] text-slate-400 mt-0.5">${p.size || "-"} • ${p.sku || "-"}</p>
-              </div>
-            </div>
-            <div class="px-2.5 pb-2.5">
-              <div class="flex items-baseline gap-1.5 mb-1.5">
-                <span class="text-sm font-extrabold">₹${p.price}</span>
-                ${p.mrp ? `<span class="text-[10px] text-slate-400 line-through">₹${p.mrp}</span>` : ""}
-              </div>
-              <button onclick="addToCart('${p.id}')" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-bold py-1.5 rounded-lg">Add to Cart</button>
-            </div>
-          </div>
-        `;
-      }).join("");
-    }
-
-    function addToCart(id) {
-      const p = allProducts.find(x => x.id === id);
-      if (!p) return;
-      const found = cart.find(i => i.id === id);
-      if (found) found.qty += 1;
-      else cart.push({
-        id: p.id, name: p.name, price: Number(p.price), mrp: Number(p.mrp || p.price),
-        uan_code: p.uan_code || "", sku: p.sku || "", article: p.article || "",
-        size: p.size || "", image_url: p.image_url, qty: 1
-      });
-      saveCart();
-      toggleCart(true);
-    }
-
-    function changeQty(id, d) {
-      const item = cart.find(i => i.id === id);
-      if (!item) return;
-      item.qty += d;
-      if (item.qty <= 0) cart = cart.filter(i => i.id !== id);
-      saveCart();
-    }
-
-    function saveCart() {
-      localStorage.setItem("ebuy_cart", JSON.stringify(cart));
-      updateCartUI();
-    }
-
-    function updateCartUI() {
-      document.getElementById("cart-count").textContent = cart.reduce((s, i) => s + i.qty, 0);
-      const box = document.getElementById("cart-items");
-      const footer = document.getElementById("cart-footer");
-      if (!cart.length) {
-        box.innerHTML = `<p class="text-center text-slate-400 py-12 text-sm">Cart is empty.</p>`;
-        footer.classList.add("hidden");
-        return;
-      }
-      footer.classList.remove("hidden");
-      box.innerHTML = cart.map(i => `
-        <div class="flex items-center gap-3 border rounded-xl p-2.5">
-          <img src="${i.image_url || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-14 h-14 rounded-lg object-cover" />
-          <div class="flex-1 min-w-0">
-            <p class="font-bold text-sm truncate">${i.name}</p>
-            <p class="text-xs font-bold">₹${i.price} × ${i.qty}</p>
-          </div>
-          <div class="flex items-center gap-1">
-            <button onclick="changeQty('${i.id}',-1)" class="w-7 h-7 bg-slate-100 rounded-lg font-bold">-</button>
-            <span class="text-sm font-bold w-5 text-center">${i.qty}</span>
-            <button onclick="changeQty('${i.id}',1)" class="w-7 h-7 bg-slate-100 rounded-lg font-bold">+</button>
-          </div>
         </div>
       `).join("");
-      document.getElementById("cart-total").textContent = `₹${cart.reduce((s, i) => s + i.price * i.qty, 0)}`;
     }
 
-    function toggleCart(open) {
-      document.getElementById("cart-modal").classList.toggle("hidden", !open);
-      syncBodyScrollLock();
+    async function deleteProduct(id) {
+      if (!isUnlocked) return lockAdminPanel();
+      if (!confirm("Delete this product?")) return;
+      const { error } = await db.from("products").delete().eq("id", id);
+      if (error) return alert(error.message);
+      loadAdminProducts();
     }
 
-    function renderLeafletMap(_lat, _lng) {
-      forceHideCheckoutMeta();
-    }
-
-    function initLeafletMapPicker() {
-      const c = pickedLatLng || { lat: 28.6139, lng: 77.2090 };
-      setPickedLocation(c.lat, c.lng, false);
-    }
-
-    async function searchMapPlace() {
-      const q = document.getElementById("map-search-input").value.trim();
-      if (!q) return;
-      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`);
-      const rows = await res.json();
-      if (!rows?.length) return;
-      await setPickedLocation(parseFloat(rows[0].lat), parseFloat(rows[0].lon), true);
-      if (!document.getElementById("cust-address").value.trim()) {
-        document.getElementById("cust-address").value = rows[0].display_name;
+    function cleanAddressText(o) {
+      const parts = [o.address, o.city, o.pincode].filter(Boolean).map(s => String(s).trim());
+      const deduped = [];
+      for (const p of parts) {
+        if (!deduped.some(x => x.toLowerCase() === p.toLowerCase())) deduped.push(p);
       }
+      return deduped.join(", ").replace(/, (\d{6})$/, " - $1");
     }
 
-    async function reverseGeocodeCoords(lat, lng) {
-      try {
-        const res = await fetch(
-          `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}`,
-          { headers: { "Accept": "application/json" } }
-        );
-        if (res.ok) {
-          const d = await res.json();
-          const a = d?.address || {};
-          const city = a.city || a.town || a.village || a.county || a.state_district || "";
-          const pincode = String(a.postcode || "").replace(/\D/g, "").slice(0, 6);
-          const line = [
-            a.house_number,
-            a.road || a.neighbourhood || a.suburb,
-            city,
-            a.state
-          ].filter(Boolean).join(", ") || d?.display_name || "";
-          if (line || city || pincode) return { address: line, city, pincode };
-        }
-      } catch (_e) {}
-
-      try {
-        const res = await fetch(
-          `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`
-        );
-        if (res.ok) {
-          const d = await res.json();
-          const city = d.city || d.locality || d.principalSubdivision || "";
-          const pincode = String(d.postcode || "").replace(/\D/g, "").slice(0, 6);
-          const parts = [d.locality, d.city, d.principalSubdivision].filter(Boolean);
-          return { address: parts.join(", "), city, pincode };
-        }
-      } catch (_e) {}
-
-      return null;
+    function statusBadgeClass(st) {
+      if (st === "Delivered") return "bg-emerald-100 text-emerald-800 border-emerald-200";
+      if (st === "Cancelled") return "bg-rose-100 text-rose-700 border-rose-200";
+      if (st === "Shipped") return "bg-indigo-100 text-indigo-800 border-indigo-200";
+      if (st === "Packed") return "bg-amber-100 text-amber-800 border-amber-200";
+      return "bg-blue-100 text-blue-800 border-blue-200";
     }
 
-    async function fallbackLocationByIp() {
-      try {
-        const res = await fetch("https://ipapi.co/json/");
-        if (res.ok) {
-          const d = await res.json();
-          const city = d.city || d.region || "";
-          const pincode = String(d.postal || "").replace(/\D/g, "").slice(0, 6);
-          const address = [d.city, d.region, d.country_name].filter(Boolean).join(", ");
-          if (address || city || pincode) {
-            return {
-              lat: Number(d.latitude) || 28.6139,
-              lng: Number(d.longitude) || 77.2090,
-              address,
-              city,
-              pincode
-            };
-          }
-        }
-      } catch (_e) {}
+    function renderOrdersSummary(orders) {
+      const total = orders.length;
+      const delivered = orders.filter(o => o.order_status === "Delivered").length;
+      const cancelled = orders.filter(o => o.order_status === "Cancelled").length;
+      const revenue = orders
+        .filter(o => o.order_status !== "Cancelled" && /paid|delivered/i.test(`${o.payment_status} ${o.order_status}`))
+        .reduce((s, o) => s + Number(o.total_amount || 0), 0);
 
-      try {
-        const res = await fetch("https://ipwho.is/");
-        if (res.ok) {
-          const d = await res.json();
-          if (d?.success) {
-            const city = d.city || d.region || "";
-            const pincode = String(d.postal || "").replace(/\D/g, "").slice(0, 6);
-            const address = [d.city, d.region, d.country].filter(Boolean).join(", ");
-            return {
-              lat: Number(d.latitude) || 28.6139,
-              lng: Number(d.longitude) || 77.2090,
-              address,
-              city,
-              pincode
-            };
-          }
-        }
-      } catch (_e) {}
-
-      return null;
-    }
-
-    function applyLocationFields({ address, city, pincode }) {
-      const addrEl = document.getElementById("cust-address");
-      const cityEl = document.getElementById("cust-city");
-      const pinEl = document.getElementById("cust-pincode");
-      if (address && addrEl) addrEl.value = address;
-      if (city && cityEl) cityEl.value = city;
-      if (pincode && pinEl) pinEl.value = pincode;
-      currentExactLocation = [address, city, pincode ? `- ${pincode}` : ""]
-        .filter(Boolean)
-        .join(", ")
-        .replace(", - ", " - ");
-    }
-
-    async function setPickedLocation(lat, lng, rev) {
-      pickedLatLng = { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) };
-      renderLeafletMap(pickedLatLng.lat, pickedLatLng.lng);
-
-      const coordsEl = document.getElementById("picked-coords-label");
-      if (coordsEl) coordsEl.textContent = `${pickedLatLng.lat}, ${pickedLatLng.lng}`;
-      const linkWrap = document.getElementById("picked-map-link-wrap");
-      if (linkWrap) {
-        linkWrap.innerHTML = `<a target="_blank" href="https://www.openstreetmap.org/?mlat=${pickedLatLng.lat}&mlon=${pickedLatLng.lng}#map=16/${pickedLatLng.lat}/${pickedLatLng.lng}" class="text-[#2874f0] font-bold underline">Map</a>`;
-      }
-      forceHideCheckoutMeta();
-
-      if (!rev) return;
-
-      const geo = await reverseGeocodeCoords(pickedLatLng.lat, pickedLatLng.lng);
-      if (geo) {
-        applyLocationFields(geo);
-      } else {
-        const addrEl = document.getElementById("cust-address");
-        currentExactLocation = addrEl?.value?.trim() || "";
-      }
-    }
-
-    async function useCurrentGpsOnMap() {
-      const btn = document.querySelector('button[onclick="useCurrentGpsOnMap()"]');
-      const prevText = btn ? btn.textContent : "";
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = "Locating...";
-      }
-
-      const done = () => {
-        if (btn) {
-          btn.disabled = false;
-          btn.textContent = prevText || "Use Current GPS";
-        }
-      };
-
-      const runIpFallback = async () => {
-        const ipLoc = await fallbackLocationByIp();
-        if (ipLoc) {
-          pickedLatLng = { lat: ipLoc.lat, lng: ipLoc.lng };
-          applyLocationFields(ipLoc);
-          return true;
-        }
-        document.getElementById("map-search-input")?.focus();
-        return false;
-      };
-
-      if (!navigator.geolocation) {
-        await runIpFallback();
-        done();
-        return;
-      }
-
-      navigator.geolocation.getCurrentPosition(
-        async (pos) => {
-          try {
-            await setPickedLocation(pos.coords.latitude, pos.coords.longitude, true);
-          } finally {
-            done();
-          }
-        },
-        async () => {
-          try {
-            await runIpFallback();
-          } finally {
-            done();
-          }
-        },
-        { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
-      );
-    }
-
-    function syncCheckoutSubmitGate() {
-      const method = document.getElementById("cust-payment").value;
-      const btn = document.getElementById("place-order-btn");
-      if (!btn) return;
-      btn.disabled = false;
-      btn.textContent = method === "UPI"
-        ? "Pay via UPI & Place Order"
-        : "Place Order (COD) & Send Invoice";
-    }
-
-    function openCheckout() {
-      toggleCart(false);
-      if (savedCustomer) {
-        ["name", "email", "phone", "address", "city", "pincode"].forEach(k => {
-          const el = document.getElementById("cust-" + k);
-          if (el && savedCustomer[k]) el.value = savedCustomer[k];
-        });
-      }
-      document.getElementById("cust-payment").value = "UPI";
-      document.getElementById("upi-ref-input").value = "";
-      upiVerifiedPaid = false;
-      verifiedUpiRef = "";
-      const b = document.getElementById("upi-status-badge");
-      if (b) { b.textContent = "Pending"; b.className = "px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-extrabold text-[10px] shrink-0"; }
-      const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
-      const upiId = SUPABASE_CONFIG.UPI_ID || "store@upi";
-      document.getElementById("upi-pay-amount").textContent = `₹${total.toLocaleString("en-IN")}`;
-      document.getElementById("store-upi-display").textContent = upiId;
-      document.getElementById("upi-intent-link").href = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(SUPABASE_CONFIG.UPI_NAME || "eBuy.in")}&am=${total}&cu=INR`;
-      toggleUpiBox();
-      forceHideCheckoutMeta();
-      document.getElementById("checkout-modal").classList.remove("hidden");
-      syncBodyScrollLock();
-      initLeafletMapPicker();
-      resetModalScroll("checkout-modal");
-    }
-
-    function closeCheckout() {
-      document.getElementById("checkout-modal").classList.add("hidden");
-      syncBodyScrollLock();
-    }
-
-    function toggleUpiBox() {
-      const isUpi = document.getElementById("cust-payment").value === "UPI";
-      document.getElementById("upi-box").classList.toggle("hidden", !isUpi);
-      syncCheckoutSubmitGate();
-    }
-
-    function onUpiRefInput() {
-      const current = document.getElementById("upi-ref-input").value.replace(/\D/g, "").slice(0, 12);
-      document.getElementById("upi-ref-input").value = current;
-      if (upiVerifiedPaid && current !== verifiedUpiRef) {
-        upiVerifiedPaid = false;
-        const b = document.getElementById("upi-status-badge");
-        if (b) { b.textContent = "Pending"; b.className = "px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-extrabold text-[10px] shrink-0"; }
-      }
-      syncCheckoutSubmitGate();
-    }
-
-    function checkUpiPaymentStatus() {
-      const utr = document.getElementById("upi-ref-input").value.replace(/\D/g, "");
-      if (!/^\d{12}$/.test(utr)) {
-        upiVerifiedPaid = false;
-        syncCheckoutSubmitGate();
-        return alert("Valid 12-digit UPI UTR enter karein.");
-      }
-      upiVerifiedPaid = true;
-      verifiedUpiRef = utr;
-      const b = document.getElementById("upi-status-badge");
-      b.textContent = "Paid (Verified)";
-      b.className = "px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-extrabold text-[10px] shrink-0";
-      syncCheckoutSubmitGate();
-    }
-
-    function computeInvoiceBreakdown(orderObj) {
-      const items = orderObj.items || [];
-      const mrpSubtotal = items.reduce((s, i) => s + Number(i.mrp || i.price || 0) * Number(i.qty || 1), 0);
-      const netAmount = Number(orderObj.total_amount || items.reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 1), 0));
-      const discountAmt = Math.max(0, mrpSubtotal - netAmount);
-      const gstRate = 18;
-      const taxableAmt = Math.round((netAmount / (1 + gstRate / 100)) * 100) / 100;
-      const totalGst = Math.max(0, Math.round((netAmount - taxableAmt) * 100) / 100);
-      const halfGst = Math.round((totalGst / 2) * 100) / 100;
-
-      return {
-        mrpSubtotal,
-        netAmount,
-        discountAmt,
-        gstRate,
-        gstHalf: 9,
-        taxableAmt,
-        cgstAmt: halfGst,
-        sgstAmt: Math.round((totalGst - halfGst) * 100) / 100,
-        totalGst,
-        offerName: discountAmt > 0 ? "eBuy Instant Deal" : "No Coupon Applied",
-        gstin: SUPABASE_CONFIG.GSTIN || "07AABCE1234F1Z5"
-      };
-    }
-
-    async function sendEmailInvoiceToCustomer(orderObj) {
-      const invoiceTemplateId = SUPABASE_CONFIG?.EMAILJS_TEMPLATE_ID || "template_1zjlrpo";
-      if (typeof emailjs === "undefined" || !SUPABASE_CONFIG?.EMAILJS_PUBLIC_KEY || !SUPABASE_CONFIG?.EMAILJS_SERVICE_ID || !invoiceTemplateId) {
-        return { sent: false, reason: "EmailJS config missing" };
-      }
-      const items = orderObj.items || [];
-      const b = computeInvoiceBreakdown(orderObj);
-      const itemsHtml = items.map(i => {
-        const imgSrc = i.image_url && /^https?:\/\//i.test(i.image_url) ? i.image_url : "https://placehold.co/120x120/e2e8f0/475569?text=eBuy";
-        const itemMrp = Number(i.mrp || i.price || 0);
-        const itemPrice = Number(i.price || 0);
-        const itemDisc = itemMrp > itemPrice ? Math.round(((itemMrp - itemPrice) / itemMrp) * 100) : 0;
-        return `<table width="100%" cellpadding="0" cellspacing="0" style="border-bottom:1px solid #e2e8f0;padding:8px 0;"><tr><td width="72" valign="middle" style="padding-right:10px;"><img src="${imgSrc}" alt="${i.name}" width="64" height="64" style="display:block;width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;" /></td><td valign="middle" style="font-size:12px;line-height:1.45;color:#0f172a;"><strong>${i.name}</strong>${itemDisc > 0 ? ` <span style="background:#dcfce7;color:#15803d;font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;">${itemDisc}% OFF</span>` : ""}<br/><span style="color:#64748b;">Size: ${i.size || "-"} • SKU: ${i.sku || "-"}</span><br/><span>Qty: ${i.qty} × ₹${itemPrice}${itemMrp > itemPrice ? ` <s style="color:#94a3b8;">₹${itemMrp}</s>` : ""} = <strong>₹${itemPrice * i.qty}</strong></span></td></tr></table>`;
-      }).join("");
-
-      const params = {
-        to_email: orderObj.customer_email,
-        reply_to: orderObj.customer_email,
-        customer_name: orderObj.customer_name,
-        customer_phone: orderObj.phone || "N/A",
-        customer_email: orderObj.customer_email,
-        brand_name: SUPABASE_CONFIG.STORE_NAME || "eBuy.in",
-        gstin_number: b.gstin,
-        order_number: orderObj.order_number,
-        offer_name: b.offerName,
-        subtotal_amount: `₹${b.mrpSubtotal.toLocaleString("en-IN")}`,
-        discount_amount: `₹${b.discountAmt.toLocaleString("en-IN")}`,
-        taxable_amount: `₹${b.taxableAmt.toLocaleString("en-IN")}`,
-        gst_rate_half: 9,
-        cgst_amount: `₹${b.cgstAmt.toLocaleString("en-IN")}`,
-        sgst_amount: `₹${b.sgstAmt.toLocaleString("en-IN")}`,
-        gst_total_amount: `₹${b.totalGst.toLocaleString("en-IN")}`,
-        delivery_charge: "FREE",
-        total_amount: `₹${b.netAmount.toLocaleString("en-IN")}`,
-        payment_method: orderObj.payment_method,
-        payment_status: orderObj.payment_status,
-        delivery_address: `${orderObj.address}, ${orderObj.city} - ${orderObj.pincode}`,
-        gps_coords: orderObj.gps_coords || "N/A",
-        items_html: itemsHtml
-      };
-      try {
-        await emailjs.send(SUPABASE_CONFIG.EMAILJS_SERVICE_ID, invoiceTemplateId, params);
-        return { sent: true };
-      } catch (e) {
-        console.warn("Invoice mail failed:", e);
-        return { sent: false, reason: e?.text || e?.message || "EmailJS error" };
-      }
-    }
-
-    function handleUpiPlaceOrder(e) {
-      e.preventDefault();
-      if (!document.getElementById("checkout-form").reportValidity() || !cart.length) return;
-      const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
-      window.location.href = `upi://pay?pa=${encodeURIComponent(SUPABASE_CONFIG.UPI_ID || "store@upi")}&pn=${encodeURIComponent(SUPABASE_CONFIG.UPI_NAME || "eBuy.in")}&am=${total}&cu=INR`;
-    }
-
-    function buildOrderPayload(method, payStatus, upiRef) {
-      const name = document.getElementById("cust-name").value.trim();
-      const email = document.getElementById("cust-email").value.trim();
-      const phone = document.getElementById("cust-phone").value.trim();
-      const address = document.getElementById("cust-address").value.trim();
-      const city = document.getElementById("cust-city").value.trim();
-      const pincode = document.getElementById("cust-pincode").value.trim();
-      savedCustomer = { name, email, phone, address, city, pincode };
-      localStorage.setItem("ebuy_customer_profile", JSON.stringify(savedCustomer));
-      handleSessionUpdate(currentUser);
-      syncAddressHeader();
-      const gps = pickedLatLng ? `${pickedLatLng.lat}, ${pickedLatLng.lng}` : null;
-      const exactLoc = currentExactLocation || `${address}, ${city} - ${pincode}`;
-      return {
-        order_number: generateRandomOrderNumber(),
-        customer_email: email,
-        customer_name: name,
-        phone,
-        address,
-        city,
-        pincode,
-        items: cart,
-        total_amount: cart.reduce((s, i) => s + i.price * i.qty, 0),
-        payment_method: method,
-        upi_ref: upiRef || null,
-        payment_status: payStatus,
-        order_status: "Placed",
-        current_location: exactLoc,
-        gps_coords: gps,
-        tracking_history: [{ status: "Placed", location: exactLoc, gps, time: new Date().toLocaleString() }]
-      };
-    }
-
-    async function placeOrder(e) {
-      e.preventDefault();
-      if (!cart.length) return alert("Cart empty hai.");
-      const method = document.getElementById("cust-payment").value;
-      const utr = document.getElementById("upi-ref-input").value.replace(/\D/g, "");
-      const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
-
-      const submitBtn = document.getElementById("place-order-btn");
-      if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Placing Order..."; }
-
-      try {
-        if (method === "UPI") {
-          const upiId = SUPABASE_CONFIG?.UPI_ID || "8882489089-2@axl";
-          const upiName = SUPABASE_CONFIG?.UPI_NAME || "eBuy.in";
-          window.location.href = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(upiName)}&am=${total}&cu=INR`;
-        }
-
-        const isUtrValid = /^\d{12}$/.test(utr);
-        const payStatus = method === "COD"
-          ? "COD Pending"
-          : (upiVerifiedPaid || isUtrValid ? "Paid" : "UPI Pending");
-
-        const payload = buildOrderPayload(method, payStatus, isUtrValid ? utr : null);
-        const { error } = await db.from("orders").insert([payload]);
-        if (error) return alert(error.message);
-        const mailRes = await sendEmailInvoiceToCustomer(payload);
-        cart = [];
-        saveCart();
-        upiVerifiedPaid = false;
-        verifiedUpiRef = "";
-        closeCheckout();
-        showEbuyInvoiceModal(
-          payload,
-          mailRes.sent
-            ? `Emailed to ${payload.customer_email} (Bcc: ${ADMIN_INVOICE_EMAIL})`
-            : `Mail notice: ${mailRes.reason || "Check EmailJS"}`
-        );
-      } finally {
-        syncCheckoutSubmitGate();
-      }
-    }
-
-    function showEbuyInvoiceModal(o, mailText) {
-      const isPaid = /paid|verified/i.test(o.payment_status || "");
-      const isRefundOrCancel = /cancel|refund/i.test(o.payment_status || "") || /cancel/i.test(o.order_status || "");
-      const statusBg = isRefundOrCancel ? "#fee2e2" : isPaid ? "#dcfce7" : "#fef3c7";
-      const statusFg = isRefundOrCancel ? "#b91c1c" : isPaid ? "#15803d" : "#b45309";
-      const b = computeInvoiceBreakdown(o);
-
-      document.getElementById("invoice-printable-area").innerHTML = `
-        <div style="background:linear-gradient(90deg,#2874f0 0%,#3b82f6 65%,#1e40af 100%);color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:flex-start;">
-          <div>
-            <div style="font-size:22px;font-weight:800;letter-spacing:-0.02em;line-height:1;">eBuy.in</div>
-            <div style="font-size:11px;color:#dbeafe;margin-top:4px;">${ADMIN_INVOICE_EMAIL}</div>
-            <div style="font-size:10px;color:#fde047;margin-top:2px;font-weight:700;">GSTIN: ${b.gstin}</div>
+      return `
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-3">
+          <div class="bg-blue-50 border border-blue-200 rounded-2xl p-3">
+            <div class="text-[10px] font-extrabold text-[#1d4ed8] uppercase">Orders</div>
+            <div class="text-lg font-extrabold text-slate-900">${total}</div>
           </div>
-          <div style="text-align:right;">
-            <span style="display:inline-block;background:#ffe500;color:#0f172a;font-weight:800;font-size:10px;padding:2px 8px;border-radius:999px;">${o.order_number}</span>
-            <div style="font-size:11px;color:#eff6ff;margin-top:4px;font-weight:700;">${o.payment_method}</div>
+          <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3">
+            <div class="text-[10px] font-extrabold text-emerald-700 uppercase">Delivered</div>
+            <div class="text-lg font-extrabold text-emerald-900">${delivered}</div>
           </div>
-        </div>
-        <div style="padding:12px 16px;background:#eff6ff;border-bottom:1px solid #dbeafe;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-          <div>
-            <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#2874f0;">Billed &amp; Shipped To</div>
-            <div style="font-weight:800;color:#0f172a;margin-top:2px;">${o.customer_name} • ${o.phone || "N/A"}</div>
-            <div style="color:#334155;margin-top:1px;">${o.customer_email}</div>
-            <div style="color:#475569;margin-top:2px;">${o.address}, ${o.city} - ${o.pincode}</div>
-            <div style="color:#64748b;font-size:10px;margin-top:2px;">${mailText}</div>
+          <div class="bg-rose-50 border border-rose-200 rounded-2xl p-3">
+            <div class="text-[10px] font-extrabold text-rose-700 uppercase">Cancelled</div>
+            <div class="text-lg font-extrabold text-rose-900">${cancelled}</div>
           </div>
-          <div style="text-align:right;">
-            <span style="display:inline-block;background:${statusBg};color:${statusFg};font-weight:800;font-size:10px;padding:3px 9px;border-radius:999px;">${o.payment_status}</span>
-            <div style="font-size:10px;color:#475569;margin-top:4px;font-weight:700;">Order: ${o.order_status}</div>
+          <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3">
+            <div class="text-[10px] font-extrabold text-amber-800 uppercase">Revenue</div>
+            <div class="text-lg font-extrabold text-slate-900">₹${revenue.toLocaleString("en-IN")}</div>
           </div>
-        </div>
-        <div style="padding:8px 16px;background:#fefce8;border-bottom:1px solid #fef08a;display:flex;justify-content:space-between;font-size:11px;font-weight:800;">
-          <span style="color:#854d0e;">🎉 ${b.offerName}</span>
-          <span style="color:#15803d;">Saved ₹${b.discountAmt.toLocaleString("en-IN")}</span>
-        </div>
-        <div style="padding:8px 16px;">
-          ${(o.items || []).map(i => `
-            <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px dashed #e2e8f0;padding:8px 0;">
-              <div>
-                <div style="font-weight:700;color:#0f172a;">${i.name} <span style="color:#2874f0;">× ${i.qty}</span></div>
-                <div style="font-size:10px;color:#64748b;">${i.size || "-"} • ${i.sku || "-"}</div>
-              </div>
-              <b style="color:#0f172a;">₹${i.price * i.qty}</b>
-            </div>
-          `).join("")}
-        </div>
-        <div style="padding:10px 16px;background:#f8fafc;border-top:1px solid #e2e8f0;font-size:11px;line-height:1.7;">
-          <div style="display:flex;justify-content:space-between;"><span>Subtotal (MRP)</span><b>₹${b.mrpSubtotal.toLocaleString("en-IN")}</b></div>
-          <div style="display:flex;justify-content:space-between;color:#15803d;"><span>Offer Discount</span><b>- ₹${b.discountAmt.toLocaleString("en-IN")}</b></div>
-          <div style="display:flex;justify-content:space-between;"><span>Taxable Value</span><b>₹${b.taxableAmt.toLocaleString("en-IN")}</b></div>
-          <div style="display:flex;justify-content:space-between;"><span>CGST (9%) + SGST (9%)</span><b>₹${b.totalGst.toLocaleString("en-IN")}</b></div>
-          <div style="display:flex;justify-content:space-between;color:#2874f0;"><span>Delivery</span><b>FREE</b></div>
-        </div>
-        <div style="background:#eff6ff;border-top:2px solid #2874f0;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;">
-          <span style="font-weight:800;color:#1e3a8a;font-size:13px;">Grand Total (Incl. 18% GST)</span>
-          <span style="font-weight:800;color:#2874f0;font-size:16px;">₹${b.netAmount.toLocaleString("en-IN")}</span>
         </div>
       `;
-      document.getElementById("invoice-modal").classList.remove("hidden");
-      resetModalScroll("invoice-modal");
-      syncBodyScrollLock();
     }
 
-    function continueToShopping() {
-      document.getElementById("invoice-modal").classList.add("hidden");
-      closeOrdersModal();
-      syncBodyScrollLock();
+    async function loadAdminOrders() {
+      const { data, error } = await db.from("orders").select("*").order("created_at", { ascending: false }).limit(50);
+      if (error) return;
+      adminOrders = data || [];
+      renderAdminOrders();
     }
 
-    function printInvoice() {
-      const w = window.open("", "_blank");
-      w.document.write(document.getElementById("invoice-printable-area").innerHTML + "<script>window.print();<\/script>");
-      w.document.close();
-    }
+    function renderAdminOrders() {
+      const box = document.getElementById("admin-orders-list");
+      const q = (document.getElementById("admin-order-search")?.value || "").trim().toLowerCase();
+      const statusFilter = document.getElementById("admin-order-status")?.value || "ALL";
 
-    function renderOrderCards(orders) {
-      cachedOrdersList = orders || [];
-      const body = document.getElementById("orders-modal-body");
-      if (!cachedOrdersList.length) {
-        body.innerHTML = `<p class="text-sm text-slate-500">No orders found.</p>`;
+      const filtered = adminOrders.filter(o => {
+        const statusOk = statusFilter === "ALL" || o.order_status === statusFilter;
+        const hay = `${o.order_number || ""} ${o.customer_name || ""} ${o.phone || ""} ${o.customer_email || ""}`.toLowerCase();
+        return statusOk && (!q || hay.includes(q));
+      });
+
+      const controls = `
+        <div class="flex flex-wrap gap-2 mb-3">
+          <input id="admin-order-search" value="${escapeHtml(q)}" oninput="renderAdminOrders()"
+            placeholder="Search order #, name, phone..." class="flex-1 min-w-[180px] px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white outline-none focus:border-[#2874f0]" />
+          <select id="admin-order-status" onchange="renderAdminOrders()" class="px-3 py-2 border border-slate-300 rounded-xl text-xs font-bold bg-white">
+            ${["ALL", "Placed", "Packed", "Shipped", "Delivered", "Cancelled"].map(s =>
+              `<option value="${s}" ${statusFilter === s ? "selected" : ""}>${s === "ALL" ? "All Status" : s}</option>`
+            ).join("")}
+          </select>
+        </div>
+      `;
+
+      if (!adminOrders.length) {
+        box.innerHTML = `<p class="text-xs text-slate-500">No orders yet.</p>`;
         return;
       }
-      body.innerHTML = cachedOrdersList.map(o => {
-        const canCancel = o.order_status !== "Cancelled" && o.order_status !== "Delivered";
+
+      const cards = filtered.length ? filtered.map((o) => {
+        const items = Array.isArray(o.items) ? o.items : [];
+        const addressText = cleanAddressText(o);
+        const itemsHtml = items.length
+          ? `<div class="mt-2 pt-2 border-t border-slate-200 space-y-1">
+              ${items.map(i => `<div class="flex justify-between text-[11px] text-slate-700"><span>${escapeHtml(i.name || "Item")} × ${Number(i.qty || 1)}</span><b>₹${Number((i.price || 0) * (i.qty || 1)).toLocaleString("en-IN")}</b></div>`).join("")}
+            </div>`
+          : "";
+
         return `
-          <div class="border rounded-2xl p-4 bg-slate-50 space-y-2 text-xs">
-            <div class="flex justify-between items-center flex-wrap gap-1">
-              <b class="text-sm text-[#2874f0]">${o.order_number}</b>
-              <span class="px-2 py-0.5 rounded-full font-bold ${o.order_status === "Cancelled" ? "bg-red-100 text-red-700" : "bg-blue-100 text-blue-700"}">${o.order_status}</span>
+          <div class="border border-slate-200 rounded-2xl p-4 bg-white shadow-2xs text-xs space-y-2">
+            <div class="flex justify-between items-center flex-wrap gap-2">
+              <div class="flex items-center gap-2">
+                <b class="text-sm text-[#2874f0]">${escapeHtml(o.order_number)}</b>
+                <span class="px-2.5 py-0.5 rounded-full border text-[10px] font-extrabold ${statusBadgeClass(o.order_status)}">${escapeHtml(o.order_status)}</span>
+              </div>
+              <select onchange="updateOrderStatus('${escapeHtml(o.order_number)}', this.value)" class="px-2.5 py-1.5 border border-slate-300 rounded-xl bg-slate-50 font-bold text-xs">
+                ${["Placed", "Packed", "Shipped", "Delivered", "Cancelled"].map(st =>
+                  `<option value="${st}" ${o.order_status === st ? "selected" : ""}>${st}</option>`
+                ).join("")}
+              </select>
             </div>
-            <div>Payment: <b>${o.payment_status}</b> (${o.payment_method}) • Total: <b>₹${o.total_amount}</b></div>
-            <div class="flex gap-2 pt-1">
-              <button onclick="showEbuyInvoiceModal(cachedOrdersList.find(x=>x.order_number==='${o.order_number}'),'Copy')" class="flex-1 bg-[#2874f0] text-white font-bold py-2 rounded-xl">Invoice</button>
-              ${canCancel ? `<button onclick="cancelOrderByCustomer('${o.order_number}')" class="px-4 bg-red-600 text-white font-bold py-2 rounded-xl">Cancel Order</button>` : ""}
+
+            <div class="font-semibold text-slate-900">${escapeHtml(o.customer_name)} • <span class="text-slate-600">${escapeHtml(o.phone || "")}</span> • <span class="text-slate-600">${escapeHtml(o.customer_email || "")}</span></div>
+            <div class="text-slate-600">${escapeHtml(addressText)}</div>
+
+            <div class="flex items-center justify-between flex-wrap gap-2 pt-1 text-[11px]">
+              <span>Payment: <b>${escapeHtml(o.payment_method)}</b> (${escapeHtml(o.payment_status)}) • Total: <b class="text-slate-900">₹${Number(o.total_amount || 0).toLocaleString("en-IN")}</b></span>
+              <div class="flex items-center gap-3">
+                <button type="button" onclick="copyOrderField(this, '${escapeHtml(o.phone || "")}', 'Copy Phone')" class="text-[#2874f0] font-bold hover:underline">Copy Phone</button>
+                <button type="button" onclick="copyOrderField(this, '${escapeHtml(addressText)}', 'Copy Address')" class="text-[#2874f0] font-bold hover:underline">Copy Address</button>
+              </div>
             </div>
+            ${itemsHtml}
           </div>
         `;
-      }).join("");
+      }).join("") : `<p class="text-xs text-slate-500 py-4 text-center">Matching orders nahi mile.</p>`;
+
+      box.innerHTML = renderOrdersSummary(adminOrders) + controls + cards;
     }
 
-    async function cancelOrderByCustomer(orderNumber) {
-      const o = cachedOrdersList.find(x => x.order_number === orderNumber);
-      if (!o || !confirm(`Cancel ${orderNumber}?`)) return;
-      const reason = prompt("Reason:", "Cancelled by customer") || "Cancelled by customer";
-      const { error } = await db.from("orders").update({
-        order_status: "Cancelled",
-        payment_status: o.payment_status === "Paid" ? "Refund Pending" : "Cancelled",
-        current_location: `Cancelled (${reason})`
-      }).eq("order_number", orderNumber);
+    async function updateOrderStatus(orderNumber, status) {
+      if (!isUnlocked) return lockAdminPanel();
+      const { error } = await db.from("orders").update({ order_status: status }).eq("order_number", orderNumber);
       if (error) return alert(error.message);
-      await sendEmailInvoiceToCustomer({
-        ...o,
-        order_status: "Cancelled",
-        payment_status: o.payment_status === "Paid" ? "Refund Pending" : "Cancelled"
-      });
-      openMyOrders();
+      await loadAdminOrders();
     }
 
-    async function trackOrderFromModal() {
-      const num = document.getElementById("modal-track-input").value.trim().toUpperCase();
-      if (!num) return openMyOrders();
-      const { data } = await db.from("orders").select("*").eq("order_number", num);
-      renderOrderCards(data);
-    }
-
-    async function openMyOrders() {
-      const email = currentUser?.email || savedCustomer?.email;
-      const q = email
-        ? db.from("orders").select("*").eq("customer_email", email).order("created_at", { ascending: false })
-        : db.from("orders").select("*").order("created_at", { ascending: false }).limit(20);
-      const { data, error } = await q;
-      if (error) return alert(error.message);
-      renderOrderCards(data);
-      if (currentUser?.email && !savedCustomer?.name && data?.[0]?.customer_name) {
-        savedCustomer = { ...(savedCustomer || {}), name: data[0].customer_name };
-        localStorage.setItem("ebuy_customer_profile", JSON.stringify(savedCustomer));
-        handleSessionUpdate(currentUser);
-      }
-      document.getElementById("orders-modal").classList.remove("hidden");
-      resetModalScroll("orders-modal");
-      syncBodyScrollLock();
-    }
-
-    function closeOrdersModal() {
-      document.getElementById("orders-modal").classList.add("hidden");
-      syncBodyScrollLock();
-    }
-
-    async function triggerSampleOfferNotification() {
-      if (!("Notification" in window)) return;
-      if (Notification.permission !== "granted" && (await Notification.requestPermission()) !== "granted") return;
-      showOfferPush("eBuy.in Flash Deal", "Up to 80% off live!");
-    }
-
-    initStore();
+    initAdmin();
   </script>
 </body>
 </html>
