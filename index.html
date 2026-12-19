@@ -342,10 +342,15 @@
       if (!window.emailjs) return;
       const adminEmail = cfg.STORE_EMAIL || cfg.ADMIN_EMAIL || "ebuysupportindia@gmail.com";
       const base = {
-        order_id: order.id || "", customer_name: order.customer_name || "",
-        customer_email: order.customer_email || "", customer_phone: order.customer_phone || "",
-        address: order.address || "", payment_method: order.payment_method || "UPI",
-        total: order.total || 0, gst_rate: cfg.GST_RATE || 18, gstin: cfg.GSTIN || "",
+        order_id: order.order_number || order.id || "",
+        customer_name: order.customer_name || "",
+        customer_email: order.customer_email || "",
+        customer_phone: order.customer_phone || "",
+        address: order.address || "",
+        payment_method: order.payment_method || "UPI",
+        total: order.total || 0,
+        gst_rate: cfg.GST_RATE || 18,
+        gstin: cfg.GSTIN || "",
         store_name: cfg.STORE_NAME || "eBuy.in"
       };
       const jobs = [
@@ -478,6 +483,25 @@
     window.openCheckout = () => { document.getElementById("checkout-modal").classList.remove("hidden"); syncCombinedAddress(false); initCheckoutMap(); };
     window.closeCheckout = () => document.getElementById("checkout-modal").classList.add("hidden");
 
+    async function insertOrderSchemaSafe(basePayload) {
+      let payload = { ...basePayload };
+      let lastError = null;
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const { error } = await sb.from("orders").insert([payload]);
+        if (!error) return { error: null };
+        lastError = error;
+        const match = /Could not find the '([^']+)' column/i.exec(error.message || "");
+        if (match && match[1] in payload) {
+          const next = { ...payload };
+          delete next[match[1]];
+          payload = next;
+          continue;
+        }
+        break;
+      }
+      return { error: lastError };
+    }
+
     window.placeOrder = async (event) => {
       event.preventDefault();
       syncCombinedAddress(false);
@@ -489,8 +513,10 @@
       const coords = leafletMarker?.getLatLng();
       const gpsNote = coords ? ` [GPS: ${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}]` : "";
       const itemsSummary = cart.map((i) => `${i.name} x${i.qty} (₹${i.price})`).join(", ");
+      const orderNumber = "EB-" + Date.now().toString().slice(-6);
 
       const payload = {
+        order_number: orderNumber,
         customer_name: document.getElementById("cust-name").value.trim(),
         customer_email: document.getElementById("cust-email").value.trim(),
         customer_phone: document.getElementById("cust-phone").value.trim(),
@@ -504,13 +530,12 @@
         lng: coords ? coords.lng : null
       };
 
-      const { error } = await sb.from("orders").insert([payload]);
+      const { error } = await insertOrderSchemaSafe(payload);
       btn.disabled = false;
       btn.textContent = "Place Order";
       if (error) return alert("Order error: " + error.message);
 
-      const orderId = "EB-" + Date.now().toString().slice(-6);
-      await sendOrderInvoices({ ...payload, id: orderId });
+      await sendOrderInvoices({ ...payload, id: orderNumber });
       cart = [];
       renderCart();
       closeCheckout();
