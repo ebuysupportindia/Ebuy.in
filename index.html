@@ -632,16 +632,15 @@
       btn.textContent = "Placing...";
       const total = cart.reduce((s, i) => s + i.qty * i.price, 0);
       const coords = leafletMarker?.getLatLng();
+      const gpsNote = coords ? ` [GPS: ${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}]` : "";
 
       const payload = {
         customer_name: document.getElementById("cust-name").value.trim(),
         customer_email: document.getElementById("cust-email").value.trim(),
         customer_phone: document.getElementById("cust-phone").value.trim(),
-        address: `${document.getElementById("cust-address").value.trim()}, ${document.getElementById("cust-city").value.trim()} - ${document.getElementById("cust-pincode").value.trim()}`,
+        address: `${document.getElementById("cust-address").value.trim()}, ${document.getElementById("cust-city").value.trim()} - ${document.getElementById("cust-pincode").value.trim()}${gpsNote}`,
         payment_method: document.querySelector('input[name="payment-method"]:checked')?.value || "UPI",
-        total,
-        lat: coords ? coords.lat : null,
-        lng: coords ? coords.lng : null
+        total
       };
 
       const { data, error } = await sb.from("orders").insert([payload]).select().maybeSingle();
