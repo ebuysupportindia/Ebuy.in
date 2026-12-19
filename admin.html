@@ -8,7 +8,6 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="./ebuy-notify-me.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
     body {
@@ -57,8 +56,8 @@
       <div class="flex items-center gap-2 shrink-0">
         <span class="text-xl font-extrabold tracking-tight text-white">eBuy.in</span>
         <span class="px-2.5 py-0.5 rounded-full bg-[#ffe500] text-slate-950 text-[10px] font-extrabold shrink-0">ADMIN</span>
-        <span id="session-timer-badge" class="px-2.5 py-0.5 rounded-full bg-white/15 border border-white/25 text-amber-200 text-[10px] font-extrabold shrink-0" title="Auto-lock timer">
-          10:00
+        <span id="session-timer-badge" class="px-2.5 py-0.5 rounded-full bg-white/15 border border-white/25 text-amber-200 text-[10px] font-extrabold shrink-0" title="24-hour session auto-logout timer">
+          24:00:00
         </span>
       </div>
       <div class="flex items-center gap-2 shrink-0">
@@ -96,7 +95,7 @@
               <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">SMART AUTO-DETECT</span>
             </div>
             <p class="text-[11px] text-slate-600 mt-0.5">
-              Columns: <b>name, category, uan_code, sku, article, size, mrp, price, stock_qty, image_url</b>
+              Columns: <b>name, category, uan_code, sku, article, size, mrp, price, image_url</b>
             </p>
           </div>
           <button type="button" onclick="downloadSampleCsv()" class="px-3 py-1.5 rounded-xl bg-white border border-blue-300 text-[#1d4ed8] text-xs font-extrabold hover:bg-blue-50">
@@ -128,7 +127,6 @@
           <input id="p-uan" type="text" placeholder="UAN Code" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
           <input id="p-sku" type="text" placeholder="SKU" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
           <input id="p-article" type="text" placeholder="Article No" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
-          <input id="p-stock" type="number" min="0" step="1" value="0" required placeholder="Available Stock Qty (0 = Out of Stock) *" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
           <input id="p-mrp" type="number" step="0.01" required placeholder="MRP (₹) *" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
           <input id="p-price" type="number" step="0.01" required placeholder="Selling Price (₹) *" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
           <input id="p-image" type="url" placeholder="Image URL (https://...)" class="sm:col-span-2 w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
@@ -169,15 +167,14 @@
 
   <script>
     const FALLBACK_IMG = "https://placehold.co/400x400/f1f5f9/475569?text=eBuy";
-    const INACTIVITY_TIMEOUT_MS = 10 * 60 * 1000;
+    const SESSION_DURATION_MS = 24 * 60 * 60 * 1000;
     const DEFAULT_ADMIN_PIN = "1234";
-    const SESSION_KEY = "ebuy_admin_unlocked_at";
+    const SESSION_EXPIRES_KEY = "ebuy_admin_session_expires_at";
 
     let db = null;
     let adminProducts = [];
     let adminOrders = [];
-    let inactivityInterval = null;
-    let lastActivityAt = Date.now();
+    let sessionInterval = null;
     let isUnlocked = false;
 
     function getAdminPin() {
@@ -188,60 +185,47 @@
 
     function formatCountdown(ms) {
       const totalSec = Math.max(0, Math.floor(ms / 1000));
-      const m = String(Math.floor(totalSec / 60)).padStart(2, "0");
+      const h = String(Math.floor(totalSec / 3600)).padStart(2, "0");
+      const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
       const s = String(totalSec % 60).padStart(2, "0");
-      return `${m}:${s}`;
+      return `${h}:${m}:${s}`;
     }
 
-    function resetInactivityTimer() {
-      if (!isUnlocked) return;
-      lastActivityAt = Date.now();
-      sessionStorage.setItem(SESSION_KEY, String(lastActivityAt));
+    function getSessionExpiresAt() {
+      const raw = Number(localStorage.getItem(SESSION_EXPIRES_KEY) || 0);
+      return Number.isFinite(raw) ? raw : 0;
     }
 
     function startSessionWatch() {
       stopSessionWatch();
-      lastActivityAt = Date.now();
-      sessionStorage.setItem(SESSION_KEY, String(lastActivityAt));
-
       const badge = document.getElementById("session-timer-badge");
-      if (badge) badge.textContent = formatCountdown(INACTIVITY_TIMEOUT_MS);
 
-      inactivityInterval = setInterval(() => {
-        if (!isUnlocked) return;
-        const stored = Number(sessionStorage.getItem(SESSION_KEY) || lastActivityAt);
-        const remaining = INACTIVITY_TIMEOUT_MS - (Date.now() - stored);
+      const tick = () => {
+        const expiresAt = getSessionExpiresAt();
+        const remaining = expiresAt - Date.now();
+
+        if (!expiresAt || remaining <= 0) {
+          lockAdminPanel("24 hours poore ho gaye. Session auto-logout ho gaya.");
+          return;
+        }
 
         if (badge) {
           badge.textContent = formatCountdown(remaining);
-          badge.className = remaining <= 60000
+          badge.className = remaining <= 60 * 60 * 1000
             ? "px-2.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-extrabold shrink-0"
             : "px-2.5 py-0.5 rounded-full bg-white/15 border border-white/25 text-amber-200 text-[10px] font-extrabold shrink-0";
         }
+      };
 
-        if (remaining <= 0) {
-          lockAdminPanel("Inactivity ke kaaran session auto-lock ho gaya.");
-        }
-      }, 1000);
+      tick();
+      sessionInterval = setInterval(tick, 1000);
     }
 
     function stopSessionWatch() {
-      if (inactivityInterval) {
-        clearInterval(inactivityInterval);
-        inactivityInterval = null;
+      if (sessionInterval) {
+        clearInterval(sessionInterval);
+        sessionInterval = null;
       }
-    }
-
-    function bindActivityEvents() {
-      ["mousemove", "mousedown", "keydown", "scroll", "touchstart", "click"].forEach((evt) => {
-        window.addEventListener(evt, resetInactivityTimer, { passive: true });
-      });
-      const clearOnLeave = () => {
-        stopSessionWatch();
-        sessionStorage.removeItem(SESSION_KEY);
-      };
-      window.addEventListener("pagehide", clearOnLeave);
-      window.addEventListener("beforeunload", clearOnLeave);
     }
 
     function unlockAdminPanel(e) {
@@ -259,6 +243,7 @@
 
       errEl.classList.add("hidden");
       input.value = "";
+      localStorage.setItem(SESSION_EXPIRES_KEY, String(Date.now() + SESSION_DURATION_MS));
       isUnlocked = true;
       document.getElementById("admin-lock-screen").classList.add("hidden");
       startSessionWatch();
@@ -269,7 +254,13 @@
     function lockAdminPanel(reasonMsg = "Continue karne ke liye Admin PIN enter karein.") {
       isUnlocked = false;
       stopSessionWatch();
-      sessionStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem(SESSION_EXPIRES_KEY);
+      sessionStorage.removeItem("ebuy_admin_unlocked_at");
+      const badge = document.getElementById("session-timer-badge");
+      if (badge) {
+        badge.textContent = "24:00:00";
+        badge.className = "px-2.5 py-0.5 rounded-full bg-white/15 border border-white/25 text-amber-200 text-[10px] font-extrabold shrink-0";
+      }
       document.getElementById("lock-reason-msg").textContent = reasonMsg;
       document.getElementById("admin-pin-error").classList.add("hidden");
       document.getElementById("admin-pin-input").value = "";
@@ -278,7 +269,7 @@
 
     function exitAdminToStore(e) {
       if (e) e.preventDefault();
-      lockAdminPanel("Store se wapas aane par panel lock ho gaya.");
+      stopSessionWatch();
       window.location.replace("index.html");
     }
 
@@ -290,8 +281,17 @@
       db = window.supabase.createClient(SUPABASE_CONFIG.URL, SUPABASE_CONFIG.ANON_KEY, {
         auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
       });
-      bindActivityEvents();
-      lockAdminPanel("Admin panel open karne ke liye PIN enter karein.");
+
+      const expiresAt = getSessionExpiresAt();
+      if (expiresAt > Date.now()) {
+        isUnlocked = true;
+        document.getElementById("admin-lock-screen").classList.add("hidden");
+        startSessionWatch();
+        loadAdminProducts();
+        loadAdminOrders();
+      } else {
+        lockAdminPanel(expiresAt ? "24 hours poore ho gaye. Dobara PIN enter karein." : "Admin panel open karne ke liye PIN enter karein.");
+      }
     }
 
     function switchAdminTab(tab) {
@@ -314,29 +314,35 @@
         .replace(/"/g, "&quot;");
     }
 
-    function parseStockQty(val) {
-      if (val === null || val === undefined) return 0;
-      const cleaned = String(val).replace(/[^\d.-]/g, "").trim();
-      const num = parseInt(cleaned, 10);
-      return Number.isFinite(num) && num > 0 ? num : 0;
-    }
-
-    function stockBadgeHtml(stockQty) {
-      const q = parseStockQty(stockQty);
-      if (q <= 0) {
-        return `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-extrabold">Out of Stock (0)</span>`;
+    function copyOrderField(btn, value, defaultLabel) {
+      const text = String(value || "").trim();
+      if (!text) return;
+      const done = () => {
+        if (!btn) return;
+        const prev = btn.textContent;
+        btn.textContent = "Copied!";
+        setTimeout(() => { btn.textContent = defaultLabel || prev; }, 1200);
+      };
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          ta.remove();
+          done();
+        });
+      } else {
+        done();
       }
-      if (q <= 3) {
-        return `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold">Low Stock (${q})</span>`;
-      }
-      return `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">In Stock (${q})</span>`;
     }
 
     function downloadSampleCsv() {
       const csv = [
-        "name,category,uan_code,sku,article,size,mrp,price,stock_qty,image_url",
-        "Classic White Shirt,Fashion,UAN101,SKU-101,ART-1,L,1499,899,15,https://placehold.co/400x400?text=Shirt",
-        "Fast Charger 65W,Mobile Accessories,UAN102,SKU-102,ART-2,Universal,1299,699,0,https://placehold.co/400x400?text=Charger"
+        "name,category,uan_code,sku,article,size,mrp,price,image_url",
+        "Classic White Shirt,Fashion,UAN101,SKU-101,ART-1,L,1499,899,https://placehold.co/400x400?text=Shirt",
+        "Fast Charger 65W,Mobile Accessories,UAN102,SKU-102,ART-2,Universal,1299,699,https://placehold.co/400x400?text=Charger"
       ].join("\n");
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
@@ -410,12 +416,7 @@
 
           if (!name || price <= 0) continue;
 
-          const stockRaw = pickFirstValue(map, [
-            "stockqty", "stock", "quantity", "qty", "availqty", "availableqty", "available"
-          ]);
-          const stock_qty = stockRaw === "" ? 0 : parseStockQty(stockRaw);
           const discount_percent = mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
-
           parsed.push({
             name,
             category: String(pickFirstValue(map, ["category", "cat", "department", "group"]) || "General").trim(),
@@ -426,9 +427,8 @@
             mrp,
             price,
             discount_percent,
-            stock_qty,
             image_url: String(pickFirstValue(map, ["imageurl", "image", "img", "photo"]) || "").trim(),
-            in_stock: stock_qty > 0
+            in_stock: true
           });
         }
 
@@ -443,7 +443,6 @@
       const btn = document.getElementById("add-product-btn");
       const mrp = Number(document.getElementById("p-mrp").value || 0);
       const price = Number(document.getElementById("p-price").value || 0);
-      const stock_qty = parseStockQty(document.getElementById("p-stock").value);
       const discount_percent = mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
 
       const payload = {
@@ -456,9 +455,8 @@
         mrp,
         price,
         discount_percent,
-        stock_qty,
         image_url: document.getElementById("p-image").value.trim(),
-        in_stock: stock_qty > 0
+        in_stock: true
       };
 
       btn.disabled = true;
@@ -467,7 +465,6 @@
         const { error } = await db.from("products").insert([payload]);
         if (error) throw error;
         document.getElementById("add-product-form").reset();
-        document.getElementById("p-stock").value = "0";
         await loadAdminProducts();
         alert("Product added!");
       } catch (err) {
@@ -532,33 +529,6 @@
       renderAdminProducts();
     }
 
-    function stepStockInput(id, delta) {
-      const input = document.getElementById(`stock-input-${id}`);
-      if (!input) return;
-      const next = parseStockQty(input.value) + delta;
-      input.value = String(next);
-    }
-
-    async function saveProductStock(id, explicitQty = null) {
-      if (!isUnlocked) return lockAdminPanel();
-      const input = document.getElementById(`stock-input-${id}`);
-      const nextQty = parseStockQty(explicitQty !== null ? explicitQty : input?.value);
-
-      const { error } = await db
-        .from("products")
-        .update({ stock_qty: nextQty, in_stock: nextQty > 0 })
-        .eq("id", id);
-
-      if (error) return alert("Stock update failed: " + error.message);
-
-      const target = adminProducts.find((item) => String(item.id) === String(id));
-      if (target) {
-        target.stock_qty = nextQty;
-        target.in_stock = nextQty > 0;
-      }
-      renderAdminProducts();
-    }
-
     function renderAdminProducts() {
       const q = (document.getElementById("admin-prod-search")?.value || "").trim().toLowerCase();
       const list = adminProducts.filter((p) =>
@@ -568,40 +538,22 @@
         (p.category || "").toLowerCase().includes(q)
       );
       document.getElementById("admin-prod-count").textContent = list.length;
-      document.getElementById("admin-products-list").innerHTML = list.map((p) => {
-        const stockQty = parseStockQty(p.stock_qty);
-        const safeId = escapeHtml(p.id);
-        return `
+      document.getElementById("admin-products-list").innerHTML = list.map((p) => `
         <div class="border border-slate-200 rounded-2xl p-3 flex flex-col justify-between gap-2 bg-slate-50/80">
           <div class="flex gap-3">
             <img src="${escapeHtml(p.image_url) || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-16 h-16 rounded-xl object-cover bg-white shrink-0 border border-slate-200" />
-            <div class="min-w-0 flex-1">
-              <div class="flex items-center justify-between gap-1 flex-wrap">
-                <span class="text-[10px] font-extrabold text-[#2874f0] uppercase">${escapeHtml(p.category || "General")}</span>
-                ${stockBadgeHtml(stockQty)}
-              </div>
-              <div class="text-xs font-extrabold truncate text-slate-900 mt-0.5">${escapeHtml(p.name)}</div>
+            <div class="min-w-0">
+              <div class="text-[10px] font-extrabold text-[#2874f0] uppercase">${escapeHtml(p.category || "General")}</div>
+              <div class="text-xs font-extrabold truncate text-slate-900">${escapeHtml(p.name)}</div>
               <div class="text-[10px] text-slate-500">${escapeHtml(p.size || "-")} • ${escapeHtml(p.sku || "-")}</div>
               <div class="text-xs font-bold mt-0.5 text-slate-900">₹${Number(p.price || 0).toLocaleString("en-IN")} ${p.mrp > p.price ? `<span class="text-slate-400 line-through text-[10px]">₹${Number(p.mrp).toLocaleString("en-IN")}</span>` : ""}</div>
             </div>
           </div>
-
-          <div class="flex items-center gap-1.5 pt-1">
-            <button type="button" onclick="stepStockInput('${safeId}', -1)" class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-extrabold hover:bg-slate-100">-</button>
-            <input id="stock-input-${safeId}" type="number" min="0" step="1" value="${stockQty}"
-              class="w-full px-2 py-1.5 border border-slate-300 rounded-xl text-xs font-extrabold text-center bg-white outline-none focus:border-[#2874f0]" />
-            <button type="button" onclick="stepStockInput('${safeId}', 1)" class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-extrabold hover:bg-slate-100">+</button>
-            <button type="button" onclick="saveProductStock('${safeId}')" class="px-3 py-1.5 rounded-xl bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-extrabold shrink-0">
-              Save
-            </button>
-          </div>
-
-          <button onclick="deleteProduct('${safeId}')" class="w-full py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold">
+          <button onclick="deleteProduct('${escapeHtml(p.id)}')" class="w-full py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold">
             Delete
           </button>
         </div>
-      `;
-      }).join("");
+      `).join("");
     }
 
     async function deleteProduct(id) {
@@ -696,6 +648,7 @@
 
       const cards = filtered.length ? filtered.map((o) => {
         const items = Array.isArray(o.items) ? o.items : [];
+        const addressText = cleanAddressText(o);
         const itemsHtml = items.length
           ? `<div class="mt-2 pt-2 border-t border-slate-200 space-y-1">
               ${items.map(i => `<div class="flex justify-between text-[11px] text-slate-700"><span>${escapeHtml(i.name || "Item")} × ${Number(i.qty || 1)}</span><b>₹${Number((i.price || 0) * (i.qty || 1)).toLocaleString("en-IN")}</b></div>`).join("")}
@@ -717,11 +670,14 @@
             </div>
 
             <div class="font-semibold text-slate-900">${escapeHtml(o.customer_name)} • <span class="text-slate-600">${escapeHtml(o.phone || "")}</span> • <span class="text-slate-600">${escapeHtml(o.customer_email || "")}</span></div>
-            <div class="text-slate-600">${escapeHtml(cleanAddressText(o))}</div>
+            <div class="text-slate-600">${escapeHtml(addressText)}</div>
 
             <div class="flex items-center justify-between flex-wrap gap-2 pt-1 text-[11px]">
               <span>Payment: <b>${escapeHtml(o.payment_method)}</b> (${escapeHtml(o.payment_status)}) • Total: <b class="text-slate-900">₹${Number(o.total_amount || 0).toLocaleString("en-IN")}</b></span>
-              <button type="button" onclick="navigator.clipboard?.writeText('${escapeHtml(o.phone || "")}')" class="text-[#2874f0] font-bold hover:underline">Copy Phone</button>
+              <div class="flex items-center gap-3">
+                <button type="button" onclick="copyOrderField(this, '${escapeHtml(o.phone || "")}', 'Copy Phone')" class="text-[#2874f0] font-bold hover:underline">Copy Phone</button>
+                <button type="button" onclick="copyOrderField(this, '${escapeHtml(addressText)}', 'Copy Address')" class="text-[#2874f0] font-bold hover:underline">Copy Address</button>
+              </div>
             </div>
             ${itemsHtml}
           </div>
@@ -735,15 +691,6 @@
       if (!isUnlocked) return lockAdminPanel();
       const { error } = await db.from("orders").update({ order_status: status }).eq("order_number", orderNumber);
       if (error) return alert(error.message);
-
-      if (status === "Cancelled") {
-        const orderObj = adminOrders.find((o) => String(o.order_number) === String(orderNumber));
-        if (orderObj?.id && orderObj?.stock_deducted) {
-          const { error: rpcErr } = await db.rpc("restore_order_stock", { p_order_id: orderObj.id });
-          if (rpcErr) console.warn("Stock restore skipped/failed:", rpcErr.message);
-          else await loadAdminProducts();
-        }
-      }
       await loadAdminOrders();
     }
 
