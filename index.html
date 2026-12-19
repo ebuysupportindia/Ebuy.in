@@ -33,38 +33,38 @@
   <header class="sticky top-0 z-30 bg-gradient-to-b from-[#2874f0] via-[#4d8ff7] to-[#dcebff] px-3 pt-2.5 pb-3 shadow-xs">
     <div class="max-w-6xl mx-auto space-y-2.5">
       <div class="grid grid-cols-4 gap-2">
-        <button type="button" onclick="goHome()" class="bg-[#ffe500] text-slate-900 rounded-xl py-2 px-1 text-center shadow-xs border border-yellow-300 active:scale-[0.98] transition-transform">
+        <button onclick="goHome()" class="bg-[#ffe500] text-slate-900 rounded-xl py-2 px-1 text-center shadow-xs border border-yellow-300 active:scale-[0.98] transition-transform">
           <div class="text-sm font-extrabold leading-none">eBuy</div>
           <div class="text-[10px] font-bold mt-0.5">Store</div>
         </button>
-        <button type="button" onclick="openMinutesEssentials()" class="bg-white text-slate-900 rounded-xl py-2 px-1 text-center shadow-xs active:scale-[0.98] transition-transform">
+        <button onclick="openMinutesEssentials()" class="bg-white text-slate-900 rounded-xl py-2 px-1 text-center shadow-xs active:scale-[0.98] transition-transform">
           <div class="text-[11px] font-extrabold bg-rose-600 text-white rounded px-1.5 inline-block">10</div>
           <div class="text-[10px] font-bold mt-0.5">Minutes</div>
         </button>
-        <button type="button" onclick="openStyleCategory()" class="bg-white text-slate-900 rounded-xl py-2 px-1 text-center shadow-xs active:scale-[0.98] transition-transform">
+        <button onclick="openStyleCategory()" class="bg-white text-slate-900 rounded-xl py-2 px-1 text-center shadow-xs active:scale-[0.98] transition-transform">
           <div class="text-xs font-extrabold text-blue-700">⌚</div>
           <div class="text-[10px] font-bold mt-0.5">Style</div>
         </button>
-        <button type="button" onclick="openDiscountPage(1)" class="bg-white text-slate-900 rounded-xl py-2 px-1 text-center shadow-xs active:scale-[0.98] transition-transform">
+        <button onclick="openDiscountPage(1)" class="bg-white text-slate-900 rounded-xl py-2 px-1 text-center shadow-xs active:scale-[0.98] transition-transform">
           <div class="text-xs font-extrabold text-emerald-700">% OFF</div>
           <div class="text-[10px] font-bold mt-0.5">Deals 365</div>
         </button>
       </div>
 
       <div class="flex items-center justify-between gap-2 text-xs text-slate-900 px-0.5">
-        <button type="button" onclick="openCheckout()" class="flex items-center gap-1.5 min-w-0 text-left">
+        <button onclick="openCheckout()" class="flex items-center gap-1.5 min-w-0 text-left">
           <span class="font-bold shrink-0">🏠 HOME</span>
           <span id="header-address-label" class="truncate font-medium text-slate-800">Pick delivery location...</span>
           <span class="font-bold shrink-0">&rsaquo;</span>
         </button>
         <div class="flex items-center gap-1.5 shrink-0">
-          <button id="install-app-btn" type="button" onclick="installPwaApp()" class="hidden px-2 py-0.5 text-[10px] font-bold bg-[#2874f0] text-white rounded-full">
+          <button id="install-app-btn" onclick="installPwaApp()" class="hidden px-2 py-0.5 text-[10px] font-bold bg-[#2874f0] text-white rounded-full">
             Install
           </button>
-          <button id="auth-btn" type="button" onclick="openAuthModal()" class="max-w-[92px] truncate px-2.5 py-0.5 text-[10px] font-bold bg-white text-[#2874f0] border border-blue-200 rounded-full">
+          <button id="auth-btn" onclick="openAuthModal()" class="px-2 py-0.5 text-[10px] font-bold bg-white text-[#2874f0] border border-blue-200 rounded-full">
             Login
           </button>
-          <a href="admin.html" class="px-2.5 py-0.5 text-[10px] font-extrabold bg-slate-900 text-white rounded-full shrink-0">
+          <a href="admin.html" class="px-2 py-0.5 text-[10px] font-extrabold bg-slate-900 text-white rounded-full">
             Admin
           </a>
         </div>
@@ -74,7 +74,7 @@
         <span class="text-slate-400 text-sm">🔍</span>
         <input id="search-input" type="text" oninput="applyProductFilters()" placeholder="Search for Products, SKU, Men, Shoes..."
           class="w-full text-sm outline-none bg-transparent text-slate-900" />
-        <button type="button" onclick="document.getElementById('search-input').value='';applyProductFilters();" class="text-xs text-slate-400 font-bold">✕</button>
+        <button onclick="document.getElementById('search-input').value='';applyProductFilters();" class="text-xs text-slate-400 font-bold">✕</button>
       </div>
     </div>
   </header>
@@ -88,7 +88,7 @@
         <span class="font-extrabold bg-blue-50 text-[#2874f0] border border-blue-200 text-[10px] px-2 py-0.5 rounded-full shrink-0">PROFILE</span>
         <strong id="user-name-label" class="truncate text-sm text-slate-900"></strong>
       </div>
-      <button type="button" onclick="logoutUser()" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-600 border border-slate-200 font-bold shrink-0 transition-colors">
+      <button onclick="logoutUser()" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-600 border border-slate-200 font-bold shrink-0 transition-colors">
         Logout
       </button>
     </div>
@@ -137,7 +137,7 @@
     <section class="bg-gradient-to-b from-[#d62235] via-[#e12e43] to-[#f43f5e] rounded-2xl p-3.5 text-white shadow-sm">
       <div class="flex items-center justify-between mb-3">
         <h2 class="text-base font-extrabold tracking-tight">Still looking for these?</h2>
-        <button type="button" onclick="triggerSampleOfferNotification()" class="text-[11px] font-bold bg-white/20 hover:bg-white/30 px-2.5 py-1 rounded-lg">
+        <button onclick="triggerSampleOfferNotification()" class="text-[11px] font-bold bg-white/20 hover:bg-white/30 px-2.5 py-1 rounded-lg">
           Notify Me
         </button>
       </div>
@@ -169,19 +169,19 @@
 
   <nav class="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 px-2 py-1.5">
     <div class="max-w-6xl mx-auto grid grid-cols-4 text-center text-[11px] font-bold">
-      <button type="button" onclick="goHome()" class="flex flex-col items-center text-[#2874f0]">
+      <button onclick="goHome()" class="flex flex-col items-center text-[#2874f0]">
         <span class="text-lg leading-none">🏠</span>
         <span>Home</span>
       </button>
-      <button type="button" onclick="document.getElementById('category-list').scrollIntoView({behavior:'smooth'})" class="flex flex-col items-center text-slate-600">
+      <button onclick="document.getElementById('category-list').scrollIntoView({behavior:'smooth'})" class="flex flex-col items-center text-slate-600">
         <span class="text-lg leading-none">⊞</span>
         <span>Categories</span>
       </button>
-      <button type="button" onclick="openMyOrders()" class="flex flex-col items-center text-slate-600">
+      <button onclick="openMyOrders()" class="flex flex-col items-center text-slate-600">
         <span class="text-lg leading-none">👤</span>
         <span>Orders</span>
       </button>
-      <button type="button" onclick="toggleCart(true)" class="relative flex flex-col items-center text-slate-600">
+      <button onclick="toggleCart(true)" class="relative flex flex-col items-center text-slate-600">
         <span class="text-lg leading-none">🛒</span>
         <span>Cart</span>
         <span id="cart-count" class="absolute -top-0.5 right-5 bg-[#2874f0] text-white text-[10px] font-extrabold px-1.5 rounded-full">0</span>
@@ -195,7 +195,7 @@
     <div class="relative bg-white w-full max-w-sm rounded-2xl p-5 shadow-xl z-10 max-h-[90dvh] overflow-y-auto">
       <div class="flex justify-between items-center mb-3">
         <h3 class="text-lg font-extrabold">Login / Signup (Email OTP)</h3>
-        <button type="button" onclick="closeAuthModal()" class="text-xl font-bold text-slate-400">&times;</button>
+        <button onclick="closeAuthModal()" class="text-xl font-bold text-slate-400">&times;</button>
       </div>
       <div id="otp-step-1" class="space-y-2.5">
         <div>
@@ -210,17 +210,17 @@
           <label class="text-xs font-semibold text-slate-600">Email Address *</label>
           <input id="auth-email" type="email" required placeholder="customer@example.com" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm" />
         </div>
-        <button type="button" onclick="sendEmailOtp()" id="send-otp-btn" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-sm">
+        <button onclick="sendEmailOtp()" id="send-otp-btn" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-sm">
           Send Login OTP to Email
         </button>
       </div>
       <div id="otp-step-2" class="hidden mt-3 space-y-2.5">
         <p class="text-xs text-blue-900 bg-blue-50 border border-blue-200 p-2.5 rounded-xl leading-relaxed">
-          6-digit OTP sent to <strong id="otp-sent-email"></strong>. Inbox ya Spam check karein (15 min valid).
+          6-digit OTP sent to <strong id="otp-sent-email"></strong>. Inbox ya Spam check karein (5 min valid).
         </p>
         <input id="auth-otp" type="text" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit OTP" class="w-full px-3 py-2 border rounded-xl text-sm tracking-widest font-bold text-center" />
-        <button type="button" onclick="verifyEmailOtp()" id="verify-otp-btn" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-sm">
-          Verify OTP &amp; Login
+        <button onclick="verifyEmailOtp()" id="verify-otp-btn" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-sm">
+          Verify OTP & Login
         </button>
         <div class="flex items-center justify-between gap-2 pt-0.5">
           <button type="button" onclick="sendEmailOtp()" id="resend-otp-btn" class="text-xs font-bold text-[#2874f0] hover:underline">
@@ -231,7 +231,6 @@
           </button>
         </div>
       </div>
-      <p id="auth-msg" class="text-xs font-semibold text-rose-600 mt-2 min-h-[1rem]"></p>
     </div>
   </div>
 
@@ -241,7 +240,7 @@
     <div class="absolute right-0 top-0 h-full w-full max-w-md bg-white shadow-2xl flex flex-col">
       <div class="p-4 border-b flex items-center justify-between">
         <h3 class="text-lg font-extrabold">Your Cart</h3>
-        <button type="button" onclick="toggleCart(false)" class="text-slate-500 font-bold text-xl px-2">&times;</button>
+        <button onclick="toggleCart(false)" class="text-slate-500 font-bold text-xl px-2">&times;</button>
       </div>
       <div id="cart-items" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
       <div id="cart-footer" class="p-4 border-t bg-slate-50 hidden">
@@ -249,7 +248,7 @@
           <span>Total Amount</span>
           <span id="cart-total">₹0</span>
         </div>
-        <button type="button" onclick="toggleCart(false);openCheckout();" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white font-bold py-3 rounded-xl">Proceed to Checkout</button>
+        <button onclick="openCheckout()" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white font-bold py-3 rounded-xl">Proceed to Checkout</button>
       </div>
     </div>
   </div>
@@ -261,9 +260,9 @@
       <div class="px-4 sm:px-6 py-3.5 bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white flex justify-between items-center shrink-0">
         <div class="min-w-0">
           <h3 class="text-base sm:text-lg font-extrabold tracking-tight truncate">Secure Checkout</h3>
-          <p class="text-[11px] text-blue-100">eBuy.in • 18% GST Tax Invoice • UPI &amp; COD (Auto-saved)</p>
+          <p class="text-[11px] text-blue-100">eBuy.in • 18% GST Tax Invoice • UPI &amp; COD</p>
         </div>
-        <button type="button" onclick="closeCheckout()" class="text-2xl font-bold text-white/80 hover:text-white leading-none px-1">&times;</button>
+        <button onclick="closeCheckout()" class="text-2xl font-bold text-white/80 hover:text-white leading-none px-1">&times;</button>
       </div>
 
       <form id="checkout-form" onsubmit="placeOrder(event)" class="flex-1 flex flex-col min-h-0 overflow-hidden">
@@ -291,470 +290,1472 @@
             <div class="grid grid-cols-2 gap-2.5">
               <div>
                 <label class="text-xs font-semibold text-slate-700">City *</label>
-                <input required id="cust-city" type="text" value="Delhi" placeholder="City" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:border-[#2874f0] outline-none" />
+                <input required id="cust-city" type="text" placeholder="City" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:border-[#2874f0] outline-none" />
               </div>
               <div>
                 <label class="text-xs font-semibold text-slate-700">Pincode *</label>
                 <input required id="cust-pincode" type="text" pattern="[0-9]{6}" placeholder="6-digit PIN" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:border-[#2874f0] outline-none" />
               </div>
             </div>
+
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <span class="text-xs font-bold text-slate-800">Map Location Pin</span>
+                <button type="button" onclick="useCurrentGpsOnMap()" class="text-xs font-bold bg-[#2874f0] hover:bg-blue-700 text-white px-3 py-1 rounded-lg">
+                  Use Current GPS
+                </button>
+              </div>
+              <div class="flex gap-1.5">
+                <input id="map-search-input" type="text" onkeydown="if(event.key==='Enter'){event.preventDefault();searchMapPlace();}" placeholder="Search place / area..." class="flex-1 min-w-0 px-3 py-1.5 bg-white border border-slate-300 rounded-xl text-xs outline-none" />
+                <button type="button" onclick="searchMapPlace()" class="px-3 py-1.5 bg-slate-900 text-white rounded-xl text-xs font-bold shrink-0">Search</button>
+              </div>
+              <div id="google-map-canvas" class="hidden w-full h-40 rounded-xl border border-slate-300 bg-slate-200 z-0" style="display:none !important;"></div>
+              <div id="picked-coords-row" class="hidden text-[11px] text-slate-600 items-center justify-between gap-2" style="display:none !important;">
+                <span class="truncate">Coords: <b id="picked-coords-label">Not picked yet</b></span>
+                <span id="picked-map-link-wrap" class="shrink-0"></span>
+              </div>
+            </div>
           </div>
 
           <div class="space-y-3 min-w-0">
             <div class="text-xs font-extrabold uppercase tracking-wider text-[#1d4ed8]">2. Payment Method</div>
-            <div class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2.5">
-              <label class="flex items-center gap-2.5 text-sm font-semibold cursor-pointer">
-                <input type="radio" name="payment-method" value="UPI" checked onchange="syncPaymentBox()" />
-                <span>UPI (Pay First)</span>
-              </label>
 
-              <div id="upi-payment-box" class="bg-blue-50 border border-blue-200 rounded-xl p-3 space-y-2">
+            <div class="bg-white border-2 border-[#2874f0] ring-4 ring-[#2874f0]/15 rounded-2xl overflow-hidden shadow-md">
+              <div class="p-3.5 bg-gradient-to-r from-[#eff6ff] via-[#dbeafe] to-[#eff6ff] border-b border-blue-200 space-y-2">
                 <div class="flex items-center justify-between gap-2">
-                  <div>
-                    <p class="text-[11px] font-semibold text-blue-800">Merchant UPI ID</p>
-                    <p id="upi-id-display" class="text-sm font-extrabold text-slate-900 select-all">8882489089-2@axl</p>
-                  </div>
-                  <button type="button" onclick="copyUpiId()" class="px-2.5 py-1 rounded-lg bg-[#2874f0] text-white text-xs font-bold shrink-0">Copy UPI</button>
+                  <label for="cust-payment" class="text-xs font-extrabold uppercase tracking-wide text-[#1d4ed8]">
+                    Payment Method (UPI First, Then COD) *
+                  </label>
+                  <span class="px-2 py-0.5 rounded-full bg-[#ffe500] text-slate-950 text-[10px] font-extrabold tracking-wide shadow-2xs shrink-0">
+                    INSTANT UPI
+                  </span>
                 </div>
-                <div class="flex items-center justify-between gap-2 pt-1">
-                  <span id="upi-copy-msg" class="text-[11px] font-semibold text-emerald-700"></span>
-                  <a id="upi-pay-link" href="#" class="px-3 py-1.5 rounded-lg bg-[#ffe500] text-slate-900 text-xs font-extrabold border border-yellow-300">Open UPI App</a>
-                </div>
+                <select id="cust-payment" onchange="toggleUpiBox()"
+                  class="w-full px-3.5 py-2.5 border-2 border-[#2874f0]/75 rounded-xl text-sm bg-white font-extrabold text-slate-900 shadow-2xs focus:border-[#1d4ed8] focus:ring-2 focus:ring-[#2874f0]/25 outline-none transition">
+                  <option value="UPI">1. UPI Payment (Recommended - Instant Pay)</option>
+                  <option value="COD">2. Cash on Delivery (COD)</option>
+                </select>
               </div>
 
-              <label class="flex items-center gap-2.5 text-sm font-semibold cursor-pointer">
-                <input type="radio" name="payment-method" value="COD" onchange="syncPaymentBox()" />
-                <span>Cash on Delivery (COD)</span>
-              </label>
+              <div id="upi-box" class="bg-gradient-to-br from-blue-50/70 to-indigo-50/60 p-3.5 space-y-3 text-xs border-t-4 border-t-[#2874f0]">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-[#2874f0]">Amount Payable</div>
+                    <div id="upi-pay-amount" class="text-xl font-extrabold text-slate-900 leading-tight mt-0.5">₹0</div>
+                  </div>
+                  <span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-extrabold text-[10px] shrink-0" id="upi-status-badge">Pending</span>
+                </div>
+
+                <div id="merchant-upi-card" class="hidden bg-white border border-blue-200 rounded-xl px-3 py-2 flex items-center justify-between gap-2" style="display:none !important;">
+                  <div class="min-w-0">
+                    <div class="text-[10px] font-semibold text-slate-500">Merchant UPI ID</div>
+                    <div id="store-upi-display" class="font-extrabold text-slate-900 truncate select-all"></div>
+                  </div>
+                  <button type="button" onclick="copyUpiId()" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[11px] shrink-0">
+                    Copy
+                  </button>
+                </div>
+
+                <div class="hidden" style="display:none !important;">
+                  <a id="upi-intent-link" href="#" onclick="handleUpiPlaceOrder(event)" class="w-full inline-flex items-center justify-center bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-extrabold py-2.5 px-4 rounded-xl shadow-xs transition-colors">
+                    Pay via UPI App &amp; Place Order
+                  </a>
+                </div>
+
+                <div class="pt-1 border-t border-blue-200/70 space-y-1.5">
+                  <label class="font-semibold text-slate-700 block">UPI UTR / Transaction Ref (Optional / Verify)</label>
+                  <div class="flex gap-2">
+                    <input id="upi-ref-input" type="text" inputmode="numeric" maxlength="12" oninput="onUpiRefInput()" placeholder="Enter 12-digit UPI UTR" class="flex-1 min-w-0 px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs outline-none focus:border-[#2874f0]" />
+                    <button type="button" onclick="checkUpiPaymentStatus()" class="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl text-xs shrink-0">
+                      Verify
+                    </button>
+                  </div>
+                  <p id="upi-guard-msg" class="hidden text-[11px] font-semibold text-amber-800" style="display:none !important;"></p>
+                </div>
+              </div>
             </div>
 
-            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-sm flex justify-between font-bold">
-              <span>Payable Total</span>
-              <span id="checkout-total">₹0</span>
+            <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-3 text-[11px] text-emerald-950 flex items-center justify-between gap-2">
+              <span class="font-semibold">GSTIN: <b id="checkout-gstin-label">07AABCE1234F1Z5</b></span>
+              <span class="font-extrabold text-emerald-700">18% GST Included</span>
             </div>
           </div>
         </div>
 
-        <div class="px-4 sm:px-6 py-3 border-t bg-slate-50 flex justify-end gap-2 shrink-0">
-          <button type="button" onclick="closeCheckout()" class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold">Cancel</button>
-          <button id="place-order-btn" type="submit" class="px-5 py-2 rounded-xl bg-[#2874f0] hover:bg-blue-700 text-white text-sm font-bold">Place Order</button>
+        <div class="px-4 sm:px-6 py-3 border-t border-slate-200 bg-white shrink-0">
+          <button id="place-order-btn" type="submit" class="w-full bg-[#2874f0] hover:bg-blue-700 disabled:bg-slate-400 disabled:cursor-not-allowed text-white font-extrabold py-3 rounded-xl shadow-md transition-colors">
+            Pay via UPI &amp; Place Order
+          </button>
         </div>
       </form>
     </div>
   </div>
 
   <!-- Orders Modal -->
-  <div id="orders-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-3">
+  <div id="orders-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-3 sm:p-4">
     <div onclick="closeOrdersModal()" class="absolute inset-0 bg-black/50"></div>
-    <div class="relative bg-white w-full max-w-lg rounded-2xl p-5 shadow-xl z-10 max-h-[85dvh] overflow-y-auto space-y-3">
-      <div class="flex justify-between items-center">
-        <h3 class="text-lg font-extrabold">My Orders</h3>
-        <button type="button" onclick="closeOrdersModal()" class="text-xl font-bold text-slate-400">&times;</button>
+    <div class="relative bg-white w-full max-w-2xl rounded-2xl p-5 sm:p-6 shadow-xl z-10 max-h-[88dvh] overflow-y-auto">
+      <div class="flex justify-between items-center mb-3">
+        <h3 id="orders-modal-title" class="text-xl font-extrabold">My Orders & Tracking</h3>
+        <div class="flex items-center gap-2">
+          <button onclick="closeOrdersModal();openAuthModal();" class="text-xs font-bold text-[#2874f0] underline">OTP Login</button>
+          <button onclick="closeOrdersModal()" class="text-xl font-bold text-slate-400">&times;</button>
+        </div>
       </div>
-      <div id="my-orders-list" class="space-y-2.5 text-sm text-slate-600">
-        Login karke ya checkout ke baad apne orders yahan dekhein.
+      <div class="flex gap-2 mb-4">
+        <input id="modal-track-input" type="text" placeholder="Search Order No (e.g. EBUY-849201)" class="w-full px-3 py-2 border rounded-xl text-xs" />
+        <button onclick="trackOrderFromModal()" class="bg-slate-900 text-white text-xs font-bold px-4 rounded-xl">Track</button>
+      </div>
+      <div id="orders-modal-body" class="space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- eBuy.in Invoice Modal (Colourful 18% GST) -->
+  <div id="invoice-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-3 sm:p-4">
+    <div onclick="continueToShopping()" class="absolute inset-0 bg-slate-950/60 backdrop-blur-[1px]"></div>
+    <div class="relative bg-white w-full max-w-xl rounded-2xl overflow-hidden shadow-2xl z-10 max-h-[90dvh] flex flex-col border border-blue-200">
+      <div class="bg-gradient-to-r from-[#2874f0] via-[#3b82f6] to-[#1d4ed8] text-white px-5 py-3.5 flex justify-between items-center shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="bg-[#ffe500] text-slate-900 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full">18% GST TAX INVOICE</span>
+          <span class="text-xs font-bold tracking-wide">eBuy.in</span>
+        </div>
+        <button onclick="continueToShopping()" class="text-xl font-bold text-white/80 hover:text-white leading-none">&times;</button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-4">
+        <div id="invoice-printable-area" class="border-2 border-blue-100 rounded-2xl overflow-hidden bg-white text-xs shadow-xs"></div>
+        <div class="flex gap-2">
+          <button onclick="printInvoice()" class="flex-1 bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] hover:opacity-95 text-white font-bold py-2.5 rounded-xl text-xs shadow-xs">
+            Print / Save PDF Invoice
+          </button>
+          <button onclick="continueToShopping()" class="px-4 py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-900 rounded-xl font-extrabold text-xs">
+            Continue to Shopping
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Discount Deals Page Modal -->
+  <div id="discount-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-2 sm:p-4">
+    <div onclick="closeDiscountPage()" class="absolute inset-0 bg-slate-950/60 backdrop-blur-[1px]"></div>
+    <div class="relative bg-slate-50 w-full max-w-5xl h-[92dvh] rounded-2xl shadow-2xl z-10 flex flex-col overflow-hidden border border-red-200">
+      <div class="px-4 sm:px-6 py-3.5 bg-gradient-to-r from-[#b91c1c] via-[#dc2626] to-[#ef4444] text-white flex justify-between items-center shrink-0">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="bg-[#ffe500] text-slate-950 text-[10px] font-extrabold px-2 py-0.5 rounded-full">UP TO 80% OFF</span>
+            <h3 class="text-base sm:text-lg font-extrabold truncate">Best Discount Deals</h3>
+          </div>
+          <p id="discount-count-label" class="text-[11px] text-red-100 mt-0.5">Loading deals...</p>
+        </div>
+        <button onclick="closeDiscountPage()" class="text-2xl font-bold text-white/90 hover:text-white leading-none px-1">&times;</button>
+      </div>
+
+      <div class="bg-white border-b border-slate-200 px-3 sm:px-5 py-2.5 flex gap-2 overflow-x-auto no-scrollbar shrink-0">
+        <button onclick="renderDiscountProducts(1)" data-disc-min="1" class="disc-chip px-3 py-1 rounded-full text-xs font-extrabold bg-[#dc2626] text-white whitespace-nowrap">All Deals</button>
+        <button onclick="renderDiscountProducts(20)" data-disc-min="20" class="disc-chip px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 whitespace-nowrap">20%+ OFF</button>
+        <button onclick="renderDiscountProducts(50)" data-disc-min="50" class="disc-chip px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 whitespace-nowrap">50%+ OFF</button>
+        <button onclick="renderDiscountProducts(70)" data-disc-min="70" class="disc-chip px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 whitespace-nowrap">70%+ OFF</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-3 sm:p-5">
+        <div id="discount-products-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Accessories Modal -->
+  <div id="mobile-accessories-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-2 sm:p-4">
+    <div onclick="closeMobileAccessoriesPage()" class="absolute inset-0 bg-slate-950/60 backdrop-blur-[1px]"></div>
+    <div class="relative bg-slate-50 w-full max-w-5xl h-[92dvh] rounded-2xl shadow-2xl z-10 flex flex-col overflow-hidden border border-blue-200">
+      <div class="px-4 sm:px-6 py-3.5 bg-gradient-to-r from-slate-950 via-[#1d4ed8] to-[#2874f0] text-white flex justify-between items-center shrink-0">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="bg-[#ffe500] text-slate-950 text-[10px] font-extrabold px-2 py-0.5 rounded-full">NEW LAUNCH</span>
+            <h3 class="text-base sm:text-lg font-extrabold truncate">Mobile Accessories</h3>
+          </div>
+          <p id="mobile-acc-count-label" class="text-[11px] text-blue-100 mt-0.5">Loading accessories...</p>
+        </div>
+        <button onclick="closeMobileAccessoriesPage()" class="text-2xl font-bold text-white/90 hover:text-white leading-none px-1">&times;</button>
+      </div>
+
+      <div class="bg-white border-b border-slate-200 px-3 sm:px-5 py-2.5 flex gap-2 overflow-x-auto no-scrollbar shrink-0">
+        <button onclick="renderMobileAccessories('all')" data-acc-filter="all" class="acc-chip px-3 py-1 rounded-full text-xs font-extrabold bg-[#2874f0] text-white whitespace-nowrap">All Accessories</button>
+        <button onclick="renderMobileAccessories('charger')" data-acc-filter="charger" class="acc-chip px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 whitespace-nowrap">Chargers &amp; Cables</button>
+        <button onclick="renderMobileAccessories('audio')" data-acc-filter="audio" class="acc-chip px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 whitespace-nowrap">Earbuds &amp; Audio</button>
+        <button onclick="renderMobileAccessories('case')" data-acc-filter="case" class="acc-chip px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 whitespace-nowrap">Cases &amp; Powerbanks</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-3 sm:p-5">
+        <div id="mobile-accessories-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3"></div>
       </div>
     </div>
   </div>
 
   <script>
-    const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (m) => ({
-      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-    }[m]));
+    const ADMIN_INVOICE_EMAIL = "ebuysupportindia@gmail.com";
+    const FALLBACK_IMG = "https://placehold.co/400x400/f1f5f9/475569?text=eBuy";
+    const CATEGORY_ICONS = {
+      All: "🛍️", Men: "👔", Women: "👗", Shoes: "👟",
+      Accessories: "👜", Watches: "⌚", Grocery: "🛒",
+      Mobile: "📱", "Mobile Accessories": "🔌"
+    };
 
-    const DRAFT_KEY = "ebuy_checkout_draft_v1";
-    const CART_KEY = "ebuy_cart_v1";
-    const DRAFT_FIELDS = ["cust-name", "cust-email", "cust-phone", "cust-address", "cust-city", "cust-pincode"];
-
-    const cfg = window.SUPABASE_CONFIG || window.EBUY_CONFIG || {};
-    const UPI_ID = cfg.UPI_ID || "8882489089-2@axl";
-    const UPI_NAME = cfg.UPI_NAME || cfg.STORE_NAME || "eBuy.in";
-
-    const sbUrl = cfg.URL || cfg.SUPABASE_URL || "https://hedhbrgajkbdbqwazzuc.supabase.co";
-    const sbKey = cfg.ANON_KEY || cfg.SUPABASE_ANON_KEY || "sb_publishable_16anTkJH__E7qoSqbBlCAQ_t_Jcm1C_";
-    const sb = (window.supabase && sbUrl && sbKey) ? window.supabase.createClient(sbUrl, sbKey) : null;
-
-    const EMAILJS_PUBLIC_KEY = cfg.EMAILJS_PUBLIC_KEY || "yPZ6yDTR6gr7vwkMz";
-    const EMAILJS_SERVICE_ID = cfg.EMAILJS_SERVICE_ID || "service_0dj7orj";
-    const EMAILJS_OTP_TEMPLATE_ID = cfg.EMAILJS_OTP_TEMPLATE_ID || "template_y8s0n3t";
-    const EMAILJS_INVOICE_TEMPLATE_ID = cfg.EMAILJS_TEMPLATE_ID || "template_1zjlrpo";
-    const OTP_TTL_MS = 15 * 60 * 1000;
-
-    if (window.emailjs && EMAILJS_PUBLIC_KEY) {
-      window.emailjs.init({ publicKey: EMAILJS_PUBLIC_KEY });
-    }
-
+    let db = null;
+    let currentUser = null;
+    let savedCustomer = JSON.parse(localStorage.getItem("ebuy_customer_profile") || "null");
     let allProducts = [];
     let selectedCategory = "All";
-    let cart = [];
-    let deferredPrompt = null;
+    let cart = JSON.parse(localStorage.getItem("ebuy_cart") || "[]");
+    let upiVerifiedPaid = false;
+    let verifiedUpiRef = "";
+    let deferredInstallPrompt = null;
+    let cachedOrdersList = [];
+    let pickedLatLng = null;
+    let currentExactLocation = "";
+    let pendingOtpState = null;
+    let otpCooldownTimer = null;
+
+    function goHome() {
+      const searchEl = document.getElementById("search-input");
+      if (searchEl) searchEl.value = "";
+      selectedCategory = "All";
+      const sortEl = document.getElementById("sort-select");
+      if (sortEl) sortEl.value = "newest";
+      renderCategories();
+      applyProductFilters();
+      ["auth-modal", "cart-modal", "checkout-modal", "orders-modal", "invoice-modal", "discount-modal", "mobile-accessories-modal"].forEach(id => {
+        document.getElementById(id)?.classList.add("hidden");
+      });
+      syncBodyScrollLock();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function openMinutesEssentials() {
+      goHome();
+      const sortEl = document.getElementById("sort-select");
+      if (sortEl) sortEl.value = "price-low";
+      applyProductFilters();
+      document.getElementById("products-grid")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function openStyleCategory() {
+      const styleCats = ["Fashion", "Men", "Women", "Shoes", "Watches"];
+      const matched = allProducts.find(p => styleCats.includes(p.category));
+      selectedCategory = matched ? matched.category : "All";
+      renderCategories();
+      applyProductFilters();
+      document.getElementById("products-grid")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function getProductDiscount(p) {
+      if (p.discount_percent && Number(p.discount_percent) > 0) return Number(p.discount_percent);
+      const mrp = Number(p.mrp || 0);
+      const price = Number(p.price || 0);
+      return mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
+    }
+
+    function openDiscountPage(minPercent = 1) {
+      renderDiscountProducts(minPercent);
+      document.getElementById("discount-modal").classList.remove("hidden");
+      resetModalScroll("discount-modal");
+      syncBodyScrollLock();
+    }
+
+    function closeDiscountPage() {
+      document.getElementById("discount-modal").classList.add("hidden");
+      syncBodyScrollLock();
+    }
+
+    function renderDiscountProducts(minPercent = 1) {
+      document.querySelectorAll(".disc-chip").forEach(btn => {
+        const active = Number(btn.getAttribute("data-disc-min")) === minPercent;
+        btn.className = active
+          ? "disc-chip px-3 py-1 rounded-full text-xs font-extrabold bg-[#dc2626] text-white whitespace-nowrap"
+          : "disc-chip px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 whitespace-nowrap";
+      });
+
+      const deals = allProducts
+        .map(p => ({ ...p, _disc: getProductDiscount(p) }))
+        .filter(p => p._disc >= minPercent)
+        .sort((a, b) => b._disc - a._disc);
+
+      document.getElementById("discount-count-label").textContent = `${deals.length} discounted items available`;
+
+      const grid = document.getElementById("discount-products-grid");
+      if (!deals.length) {
+        grid.innerHTML = `<div class="col-span-full text-center py-12 text-slate-500 text-sm font-semibold">Is range (${minPercent}%+ OFF) mein abhi koi product nahi hai.</div>`;
+        return;
+      }
+
+      grid.innerHTML = deals.map(p => {
+        const saveAmt = p.mrp > p.price ? Math.round(Number(p.mrp) - Number(p.price)) : 0;
+        return `
+          <div class="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between shadow-2xs">
+            <div>
+              <div class="relative aspect-square bg-slate-100">
+                <img src="${p.image_url || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${p.name}" class="w-full h-full object-cover" loading="lazy" />
+                <span class="absolute top-1.5 left-1.5 bg-[#dc2626] text-white text-[10px] font-extrabold px-2 py-0.5 rounded-md shadow-2xs">↓ ${p._disc}% OFF</span>
+              </div>
+              <div class="p-2.5">
+                <p class="text-[10px] font-bold text-[#2874f0] uppercase">${p.category || "Deal"}</p>
+                <h4 class="text-xs font-bold line-clamp-2 mt-0.5 text-slate-900">${p.name}</h4>
+                <p class="text-[10px] text-slate-400 mt-0.5">${p.size || "-"} • ${p.sku || "-"}</p>
+              </div>
+            </div>
+            <div class="px-2.5 pb-2.5">
+              <div class="flex items-baseline gap-1.5 mb-0.5">
+                <span class="text-sm font-extrabold text-slate-900">₹${Number(p.price).toLocaleString("en-IN")}</span>
+                ${p.mrp > p.price ? `<span class="text-[10px] text-slate-400 line-through">₹${Number(p.mrp).toLocaleString("en-IN")}</span>` : ""}
+              </div>
+              ${saveAmt > 0 ? `<p class="text-[10px] font-bold text-emerald-700 mb-1.5">You save ₹${saveAmt.toLocaleString("en-IN")}</p>` : `<div class="mb-1.5"></div>`}
+              <button onclick="addToCart('${p.id}'); closeDiscountPage();" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-bold py-1.5 rounded-lg">
+                Add to Cart
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function openMobileAccessoriesPage(subFilter = "all") {
+      renderMobileAccessories(subFilter);
+      document.getElementById("mobile-accessories-modal").classList.remove("hidden");
+      resetModalScroll("mobile-accessories-modal");
+      syncBodyScrollLock();
+    }
+
+    function closeMobileAccessoriesPage() {
+      document.getElementById("mobile-accessories-modal").classList.add("hidden");
+      syncBodyScrollLock();
+    }
+
+    function renderMobileAccessories(subFilter = "all") {
+      document.querySelectorAll(".acc-chip").forEach(btn => {
+        const active = btn.getAttribute("data-acc-filter") === subFilter;
+        btn.className = active
+          ? "acc-chip px-3 py-1 rounded-full text-xs font-extrabold bg-[#2874f0] text-white whitespace-nowrap"
+          : "acc-chip px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 whitespace-nowrap";
+      });
+
+      const keywords = {
+        charger: ["charger", "cable", "adapter", "usb", "type-c", "type c", "wire"],
+        audio: ["earbud", "buds", "airpod", "headphone", "earphone", "neckband", "audio", "tws"],
+        case: ["cover", "case", "back cover", "tempered", "glass", "powerbank", "power bank", "holder", "stand"]
+      };
+
+      let list = allProducts.filter(p => {
+        const cat = (p.category || "").toLowerCase();
+        return cat.includes("mobile accessories") || cat.includes("accessories") || cat === "mobile";
+      });
+
+      if (subFilter !== "all") {
+        const keys = keywords[subFilter] || [];
+        list = list.filter(p => {
+          const hay = `${p.name || ""} ${p.category || ""} ${p.sku || ""}`.toLowerCase();
+          return keys.some(k => hay.includes(k));
+        });
+      }
+
+      document.getElementById("mobile-acc-count-label").textContent = `${list.length} mobile accessories available`;
+
+      const grid = document.getElementById("mobile-accessories-grid");
+      if (!list.length) {
+        grid.innerHTML = `
+          <div class="col-span-full text-center py-12 space-y-2">
+            <p class="text-slate-600 text-sm font-bold">Is filter mein abhi koi Mobile Accessory nahi hai.</p>
+            <button onclick="closeMobileAccessoriesPage(); selectCategory('Mobile Accessories'); document.getElementById('products-grid')?.scrollIntoView({behavior:'smooth'});"
+              class="px-4 py-2 rounded-xl bg-[#2874f0] text-white text-xs font-bold">
+              View All Catalog Items
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = list.map(p => {
+        const disc = getProductDiscount(p);
+        return `
+          <div class="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between shadow-2xs">
+            <div>
+              <div class="relative aspect-square bg-slate-100">
+                <img src="${p.image_url || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${p.name}" class="w-full h-full object-cover" loading="lazy" />
+                ${disc > 0 ? `<span class="absolute top-1.5 left-1.5 bg-[#2874f0] text-white text-[10px] font-extrabold px-2 py-0.5 rounded-md">↓ ${disc}% OFF</span>` : ""}
+              </div>
+              <div class="p-2.5">
+                <p class="text-[10px] font-bold text-[#2874f0] uppercase">${p.category || "Mobile Accessories"}</p>
+                <h4 class="text-xs font-bold line-clamp-2 mt-0.5 text-slate-900">${p.name}</h4>
+                <p class="text-[10px] text-slate-400 mt-0.5">${p.size || "-"} • ${p.sku || "-"}</p>
+              </div>
+            </div>
+            <div class="px-2.5 pb-2.5">
+              <div class="flex items-baseline gap-1.5 mb-1.5">
+                <span class="text-sm font-extrabold text-slate-900">₹${Number(p.price).toLocaleString("en-IN")}</span>
+                ${p.mrp > p.price ? `<span class="text-[10px] text-slate-400 line-through">₹${Number(p.mrp).toLocaleString("en-IN")}</span>` : ""}
+              </div>
+              <button onclick="addToCart('${p.id}'); closeMobileAccessoriesPage();" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-bold py-1.5 rounded-lg">
+                Add to Cart
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function forceHideCheckoutMeta() {
+      ["google-map-canvas", "picked-coords-row", "merchant-upi-card"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.classList.add("hidden");
+          el.style.setProperty("display", "none", "important");
+        }
+      });
+    }
+
+    function syncBodyScrollLock() {
+      const anyOpen = ["auth-modal", "cart-modal", "checkout-modal", "orders-modal", "invoice-modal", "discount-modal", "mobile-accessories-modal"]
+        .some(id => !document.getElementById(id)?.classList.contains("hidden"));
+      document.body.classList.toggle("overflow-hidden", anyOpen);
+    }
+
+    function resetModalScroll(modalId) {
+      const modal = document.getElementById(modalId);
+      if (!modal) return;
+      const scroller = modal.querySelector(".overflow-y-auto");
+      if (scroller) scroller.scrollTop = 0;
+      requestAnimationFrame(() => {
+        if (scroller) scroller.scrollTop = 0;
+      });
+    }
+
+    function copyUpiId() {
+      const upiId = SUPABASE_CONFIG?.UPI_ID || "8882489089-2@axl";
+      navigator.clipboard?.writeText(upiId).catch(() => {});
+      alert("UPI ID copied: " + upiId);
+    }
 
     window.addEventListener("beforeinstallprompt", (e) => {
       e.preventDefault();
-      deferredPrompt = e;
+      deferredInstallPrompt = e;
       document.getElementById("install-app-btn")?.classList.remove("hidden");
     });
-    window.installPwaApp = async () => {
-      if (!deferredPrompt) return;
-      deferredPrompt.prompt();
-      await deferredPrompt.userChoice;
-      deferredPrompt = null;
+
+    window.addEventListener("appinstalled", () => {
+      deferredInstallPrompt = null;
       document.getElementById("install-app-btn")?.classList.add("hidden");
-    };
+    });
 
-    window.updateCarouselDots = () => {
+    async function installPwaApp() {
+      if (!deferredInstallPrompt) return alert("Use browser menu -> Install app / Add to Home Screen.");
+      deferredInstallPrompt.prompt();
+      const { outcome } = await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      if (outcome === "accepted") document.getElementById("install-app-btn")?.classList.add("hidden");
+    }
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch((err) => console.error("SW error:", err));
+      });
+    }
+
+    async function showOfferPush(title, body) {
+      if (!("Notification" in window) || Notification.permission !== "granted") return;
+      const reg = await navigator.serviceWorker.getRegistration();
+      const opts = { body, icon: "https://placehold.co/192x192/2563eb/ffffff?text=eBuy" };
+      if (reg?.showNotification) reg.showNotification(title, opts);
+      else new Notification(title, opts);
+    }
+
+    function showStatus(title, desc) {
+      const box = document.getElementById("status-box");
+      box.classList.remove("hidden");
+      document.getElementById("status-title").textContent = title;
+      document.getElementById("status-desc").textContent = desc;
+    }
+
+    function hideStatus() {
+      document.getElementById("status-box").classList.add("hidden");
+    }
+
+    function generateRandomOrderNumber() {
+      return `EBUY-${Math.floor(100000 + Math.random() * 900000)}`;
+    }
+
+    function syncAddressHeader() {
+      const el = document.getElementById("header-address-label");
+      if (!el) return;
+      el.textContent = savedCustomer?.address
+        ? `${savedCustomer.address}${savedCustomer.pincode ? " - " + savedCustomer.pincode : ""}`
+        : "Pick delivery location...";
+    }
+
+    function updateCarouselDots() {
       const el = document.getElementById("promo-carousel");
-      const dots = document.getElementById("carousel-dots")?.children;
-      if (!el || !dots || dots.length < 2) return;
-      const idx = el.scrollLeft > el.clientWidth * 0.45 ? 1 : 0;
-      dots[0].className = idx === 0 ? "w-8 h-1.5 rounded-full bg-slate-800 transition-all" : "w-1.5 h-1.5 rounded-full bg-slate-300 transition-all";
-      dots[1].className = idx === 1 ? "w-8 h-1.5 rounded-full bg-slate-800 transition-all" : "w-1.5 h-1.5 rounded-full bg-slate-300 transition-all";
-    };
+      const dots = document.querySelectorAll("#carousel-dots span");
+      if (!el || !dots.length) return;
+      const idx = el.scrollLeft > el.clientWidth * 0.35 ? 1 : 0;
+      dots.forEach((d, i) => {
+        d.className = i === idx
+          ? "w-8 h-1.5 rounded-full bg-slate-800 transition-all"
+          : "w-1.5 h-1.5 rounded-full bg-slate-300 transition-all";
+      });
+    }
 
-    function syncPaymentBox() {
-      const method = document.querySelector('input[name="payment-method"]:checked')?.value || "UPI";
-      document.getElementById("upi-payment-box")?.classList.toggle("hidden", method !== "UPI");
-      const total = cart.reduce((s, i) => s + i.qty * i.price, 0);
-      const disp = document.getElementById("upi-id-display");
-      if (disp) disp.textContent = UPI_ID;
-      const link = document.getElementById("upi-pay-link");
-      if (link) {
-        const params = new URLSearchParams({ pa: UPI_ID, pn: UPI_NAME, cu: "INR" });
-        if (total > 0) params.set("am", String(total));
-        link.href = `upi://pay?${params.toString()}`;
+    async function initStore() {
+      updateCartUI();
+      syncAddressHeader();
+      renderSpotlight();
+      forceHideCheckoutMeta();
+
+      const gstEl = document.getElementById("checkout-gstin-label");
+      if (gstEl && typeof SUPABASE_CONFIG !== "undefined" && SUPABASE_CONFIG.GSTIN) {
+        gstEl.textContent = SUPABASE_CONFIG.GSTIN;
+      }
+
+      const otpSess = JSON.parse(localStorage.getItem("ebuy_otp_session") || "null");
+      if (otpSess?.email && Date.now() < (otpSess.expiresAt || 0)) {
+        handleSessionUpdate({ email: otpSess.email, user_metadata: { full_name: savedCustomer?.name || "" } });
+      } else {
+        handleSessionUpdate(null);
+      }
+
+      if (typeof emailjs !== "undefined" && typeof SUPABASE_CONFIG !== "undefined" && SUPABASE_CONFIG.EMAILJS_PUBLIC_KEY) {
+        emailjs.init({ publicKey: SUPABASE_CONFIG.EMAILJS_PUBLIC_KEY });
+      }
+      if (typeof SUPABASE_CONFIG === "undefined" || !SUPABASE_CONFIG.URL || SUPABASE_CONFIG.URL.includes("YOUR_PROJECT_ID")) {
+        return showStatus("Supabase setup pending.", "Add URL & Anon Key in config.js");
+      }
+      db = window.supabase.createClient(SUPABASE_CONFIG.URL, SUPABASE_CONFIG.ANON_KEY, {
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+      });
+      loadProducts();
+    }
+
+    function handleSessionUpdate(user) {
+      currentUser = user;
+      if (user?.email) {
+        savedCustomer = { ...(savedCustomer || {}), email: user.email };
+        localStorage.setItem("ebuy_customer_profile", JSON.stringify(savedCustomer));
+      }
+
+      const bar = document.getElementById("user-bar");
+      const nameEl = document.getElementById("user-name-label");
+      const activeEmail = currentUser?.email || savedCustomer?.email || "";
+      const metaName = currentUser?.user_metadata?.full_name || currentUser?.user_metadata?.name || "";
+      const customerName =
+        (savedCustomer?.name && savedCustomer.name.trim()) ||
+        (metaName && metaName.trim()) ||
+        (activeEmail ? activeEmail.split("@")[0] : "");
+
+      if (currentUser?.email && customerName) {
+        bar.classList.remove("hidden");
+        if (nameEl) nameEl.textContent = customerName;
+      } else {
+        bar.classList.add("hidden");
       }
     }
 
-    window.copyUpiId = async () => {
-      const msg = document.getElementById("upi-copy-msg");
-      try {
-        await navigator.clipboard?.writeText(UPI_ID);
-        if (msg) msg.textContent = "UPI ID copied!";
-      } catch {
-        if (msg) msg.textContent = "Select & copy UPI ID.";
+    function openAuthModal() {
+      if (savedCustomer) {
+        if (savedCustomer.name) document.getElementById("auth-name").value = savedCustomer.name;
+        if (savedCustomer.phone) document.getElementById("auth-phone").value = savedCustomer.phone;
+        if (savedCustomer.email) document.getElementById("auth-email").value = savedCustomer.email;
       }
-      setTimeout(() => { if (msg) msg.textContent = ""; }, 2500);
-    };
-
-    function saveCustomerDraft() {
-      try {
-        const draft = {};
-        DRAFT_FIELDS.forEach((id) => {
-          const el = document.getElementById(id);
-          if (el) draft[id] = el.value;
-        });
-        draft.payment_method = document.querySelector('input[name="payment-method"]:checked')?.value || "UPI";
-        localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
-      } catch {}
+      document.getElementById("auth-modal").classList.remove("hidden");
+      resetModalScroll("auth-modal");
+      syncBodyScrollLock();
     }
-
-    function restoreCustomerDraft() {
-      try {
-        const draft = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
-        if (!draft) return;
-        DRAFT_FIELDS.forEach((id) => {
-          const el = document.getElementById(id);
-          if (el && typeof draft[id] === "string" && draft[id] !== "") el.value = draft[id];
-        });
-        if (draft.payment_method) {
-          const radio = document.querySelector(`input[name="payment-method"][value="${draft.payment_method}"]`);
-          if (radio) radio.checked = true;
-        }
-        if (draft["cust-address"]) document.getElementById("header-address-label").textContent = draft["cust-address"];
-      } catch {}
-      syncPaymentBox();
+    function closeAuthModal() {
+      document.getElementById("auth-modal").classList.add("hidden");
+      syncBodyScrollLock();
     }
-
-    function saveCart() { try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch {} }
-    function restoreCart() {
-      try {
-        const saved = JSON.parse(localStorage.getItem(CART_KEY) || "[]");
-        if (Array.isArray(saved)) cart = saved;
-      } catch {}
-    }
-
-    function restoreSessionUser() {
-      try {
-        const user = JSON.parse(localStorage.getItem("ebuy_otp_user") || "null");
-        const bar = document.getElementById("user-bar");
-        const btn = document.getElementById("auth-btn");
-        if (user?.email) {
-          const displayName = (user.name || user.email.split("@")[0] || "Account").trim();
-          const shortName = displayName.split(/\s+/)[0];
-          bar.classList.remove("hidden");
-          document.getElementById("user-name-label").textContent = `${displayName} (${user.email})`;
-          btn.textContent = shortName;
-          btn.title = `${displayName} (${user.email})`;
-          if (!document.getElementById("cust-name").value) document.getElementById("cust-name").value = user.name || "";
-          if (!document.getElementById("cust-email").value) document.getElementById("cust-email").value = user.email || "";
-          if (!document.getElementById("cust-phone").value) document.getElementById("cust-phone").value = user.phone || "";
-          saveCustomerDraft();
-        } else {
-          bar.classList.add("hidden");
-          btn.textContent = "Login";
-          btn.title = "Login";
-        }
-      } catch {}
-    }
-
-    window.openAuthModal = () => { document.getElementById("auth-msg").textContent = ""; document.getElementById("auth-modal").classList.remove("hidden"); };
-    window.closeAuthModal = () => document.getElementById("auth-modal").classList.add("hidden");
-    window.backToOtpStep1 = () => {
+    function backToOtpStep1() {
       document.getElementById("otp-step-2").classList.add("hidden");
       document.getElementById("otp-step-1").classList.remove("hidden");
-      document.getElementById("auth-msg").textContent = "";
-    };
+    }
 
-    window.sendEmailOtp = async () => {
-      const msg = document.getElementById("auth-msg");
-      const name = document.getElementById("auth-name").value.trim() || "Customer";
-      const phone = document.getElementById("auth-phone").value.trim();
+    function generateSixDigitOtp() {
+      const arr = new Uint32Array(1);
+      crypto.getRandomValues(arr);
+      return String(100000 + (arr[0] % 900000));
+    }
+
+    function startOtpCooldown(seconds = 60) {
+      const resendBtn = document.getElementById("resend-otp-btn");
+      if (!resendBtn) return;
+      clearInterval(otpCooldownTimer);
+      let left = seconds;
+      resendBtn.disabled = true;
+      resendBtn.textContent = `Resend in ${left}s`;
+
+      otpCooldownTimer = setInterval(() => {
+        left -= 1;
+        if (left <= 0) {
+          clearInterval(otpCooldownTimer);
+          resendBtn.disabled = false;
+          resendBtn.textContent = "Resend OTP";
+        } else {
+          resendBtn.textContent = `Resend in ${left}s`;
+        }
+      }, 1000);
+    }
+
+    async function sendEmailOtp() {
       const email = document.getElementById("auth-email").value.trim().toLowerCase();
-      if (!email) return (msg.textContent = "Email zaroori hai.");
-      if (!window.emailjs) return (msg.textContent = "EmailJS SDK load nahi hua.");
+      const name = document.getElementById("auth-name").value.trim();
+      const phone = document.getElementById("auth-phone").value.trim();
+      const sendBtn = document.getElementById("send-otp-btn");
+      const resendBtn = document.getElementById("resend-otp-btn");
 
-      const otp = String(Math.floor(100000 + Math.random() * 900000));
-      sessionStorage.setItem("ebuy_otp_code", otp);
-      sessionStorage.setItem("ebuy_otp_meta", JSON.stringify({ name, phone, email }));
-      sessionStorage.setItem("ebuy_otp_exp", String(Date.now() + OTP_TTL_MS));
-      msg.textContent = "Sending OTP...";
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return alert("Valid email address enter karein.");
+      }
+
+      const otpTemplateId = SUPABASE_CONFIG?.EMAILJS_OTP_TEMPLATE_ID || "template_y8s0n3t";
+      if (typeof emailjs === "undefined" || !SUPABASE_CONFIG?.EMAILJS_PUBLIC_KEY || !SUPABASE_CONFIG?.EMAILJS_SERVICE_ID) {
+        return alert("EmailJS config check karein.");
+      }
+
+      const otpCode = generateSixDigitOtp();
+      const state = {
+        email,
+        name,
+        phone,
+        otpCode,
+        attempts: 0,
+        expiresAt: Date.now() + 5 * 60 * 1000
+      };
+      pendingOtpState = state;
+      sessionStorage.setItem("ebuy_pending_otp", JSON.stringify(state));
+
+      if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = "Sending..."; }
+      if (resendBtn) { resendBtn.disabled = true; resendBtn.textContent = "Sending..."; }
 
       try {
-        await window.emailjs.send(
-          EMAILJS_SERVICE_ID,
-          EMAILJS_OTP_TEMPLATE_ID,
-          { to_email: email, email: email, customer_name: name, otp_code: otp, store_name: cfg.STORE_NAME || "eBuy.in" },
-          { publicKey: EMAILJS_PUBLIC_KEY }
-        );
+        await emailjs.send(SUPABASE_CONFIG.EMAILJS_SERVICE_ID, otpTemplateId, {
+          to_email: email,
+          customer_name: name || email.split("@")[0],
+          brand_name: SUPABASE_CONFIG.STORE_NAME || "eBuy.in",
+          otp_code: otpCode
+        });
+
         document.getElementById("otp-sent-email").textContent = email;
+        document.getElementById("auth-otp").value = "";
         document.getElementById("otp-step-1").classList.add("hidden");
         document.getElementById("otp-step-2").classList.remove("hidden");
-        msg.textContent = "";
+        startOtpCooldown(60);
       } catch (e) {
-        msg.textContent = "OTP failed: " + (e?.text || e?.message || e);
+        alert("OTP Mail Error: " + (e?.text || e?.message || "Failed to send"));
+        if (resendBtn) { resendBtn.disabled = false; resendBtn.textContent = "Resend OTP"; }
+      } finally {
+        if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = "Send Login OTP to Email"; }
       }
-    };
+    }
 
-    window.verifyEmailOtp = () => {
-      const msg = document.getElementById("auth-msg");
-      const code = document.getElementById("auth-otp").value.trim();
-      const savedCode = sessionStorage.getItem("ebuy_otp_code");
-      const exp = Number(sessionStorage.getItem("ebuy_otp_exp") || 0);
-      if (!savedCode || Date.now() > exp) return (msg.textContent = "OTP expired. Resend OTP dabayein.");
-      if (code !== savedCode) return (msg.textContent = "Invalid OTP.");
-      const meta = JSON.parse(sessionStorage.getItem("ebuy_otp_meta") || "{}");
-      localStorage.setItem("ebuy_otp_user", JSON.stringify(meta));
-      sessionStorage.removeItem("ebuy_otp_code");
-      restoreSessionUser();
-      closeAuthModal();
-    };
+    async function verifyEmailOtp() {
+      const email = document.getElementById("auth-email").value.trim().toLowerCase();
+      const token = document.getElementById("auth-otp").value.trim().replace(/\D/g, "");
+      const btn = document.getElementById("verify-otp-btn");
 
-    window.logoutUser = () => { localStorage.removeItem("ebuy_otp_user"); restoreSessionUser(); };
+      const stored = pendingOtpState || JSON.parse(sessionStorage.getItem("ebuy_pending_otp") || "null");
+      if (!stored || stored.email !== email) return alert("Pehle OTP send karein.");
 
-    async function sendOrderInvoices(order) {
-      if (!window.emailjs) return;
-      const adminEmail = cfg.STORE_EMAIL || cfg.ADMIN_EMAIL || "ebuysupportindia@gmail.com";
-      const base = {
-        order_id: order.order_number || order.id || "",
-        customer_name: order.customer_name || "",
-        customer_email: order.customer_email || "",
-        customer_phone: order.customer_phone || "",
-        address: order.address || "",
-        payment_method: order.payment_method || "UPI",
-        upi_id: UPI_ID,
-        total: order.total || 0,
-        gst_rate: cfg.GST_RATE || 18,
-        gstin: cfg.GSTIN || "",
-        store_name: cfg.STORE_NAME || "eBuy.in"
-      };
-      const jobs = [
-        window.emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_INVOICE_TEMPLATE_ID, { ...base, to_email: adminEmail, email: adminEmail, recipient_type: "ADMIN" }, { publicKey: EMAILJS_PUBLIC_KEY })
-      ];
-      if (order.customer_email) {
-        jobs.push(
-          window.emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_INVOICE_TEMPLATE_ID, { ...base, to_email: order.customer_email, email: order.customer_email, recipient_type: "CUSTOMER" }, { publicKey: EMAILJS_PUBLIC_KEY })
-        );
+      if (Date.now() > stored.expiresAt) {
+        sessionStorage.removeItem("ebuy_pending_otp");
+        pendingOtpState = null;
+        return alert("OTP expire ho gaya. Resend OTP karein.");
       }
-      await Promise.allSettled(jobs);
+
+      if (token.length !== 6) return alert("6-digit OTP enter karein.");
+
+      if (token !== stored.otpCode) {
+        stored.attempts = (stored.attempts || 0) + 1;
+        if (stored.attempts >= 5) {
+          sessionStorage.removeItem("ebuy_pending_otp");
+          pendingOtpState = null;
+          return alert("Too many wrong attempts. Naya OTP send karein.");
+        }
+        pendingOtpState = stored;
+        sessionStorage.setItem("ebuy_pending_otp", JSON.stringify(stored));
+        return alert(`Galat OTP. ${5 - stored.attempts} attempts bache hain.`);
+      }
+
+      if (btn) { btn.disabled = true; btn.textContent = "Verifying..."; }
+      try {
+        clearInterval(otpCooldownTimer);
+        sessionStorage.removeItem("ebuy_pending_otp");
+        pendingOtpState = null;
+
+        savedCustomer = {
+          ...(savedCustomer || {}),
+          name: stored.name || savedCustomer?.name || email.split("@")[0],
+          phone: stored.phone || savedCustomer?.phone || "",
+          email
+        };
+
+        const sessionObj = {
+          email,
+          verifiedAt: Date.now(),
+          expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000
+        };
+
+        localStorage.setItem("ebuy_customer_profile", JSON.stringify(savedCustomer));
+        localStorage.setItem("ebuy_otp_session", JSON.stringify(sessionObj));
+
+        handleSessionUpdate({ email, user_metadata: { full_name: savedCustomer.name } });
+        document.getElementById("auth-otp").value = "";
+        backToOtpStep1();
+        closeAuthModal();
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "Verify OTP & Login"; }
+      }
+    }
+
+    async function logoutUser() {
+      clearInterval(otpCooldownTimer);
+      currentUser = null;
+      savedCustomer = null;
+      pendingOtpState = null;
+      cachedOrdersList = [];
+      localStorage.removeItem("ebuy_customer_profile");
+      localStorage.removeItem("ebuy_otp_session");
+      sessionStorage.removeItem("ebuy_pending_otp");
+      const ordersBody = document.getElementById("orders-modal-body");
+      if (ordersBody) ordersBody.innerHTML = "";
+      handleSessionUpdate(null);
+      syncAddressHeader();
+    }
+
+    async function loadProducts() {
+      showStatus("Loading products...", "Fetching catalog...");
+      const { data, error } = await db.from("products").select("*").eq("in_stock", true).order("created_at", { ascending: false });
+      if (error) return showStatus("Error", error.message);
+      allProducts = data || [];
+      hideStatus();
+      renderCategories();
+      renderSpotlight();
+      applyProductFilters();
     }
 
     function renderCategories() {
-      const cats = ["All", ...new Set(allProducts.map((p) => (p.category || "General").trim()).filter(Boolean))];
-      document.getElementById("category-list").innerHTML = cats.map((c) => {
-        const active = c === selectedCategory;
-        return `<button type="button" onclick="selectCategory('${esc(c)}')" class="px-3 py-1.5 rounded-full text-xs font-bold shrink-0 ${active ? "bg-[#2874f0] text-white" : "bg-slate-100 text-slate-700"}">${esc(c)}</button>`;
+      const cats = ["All", ...new Set(allProducts.map(p => p.category || "General"))];
+      document.getElementById("category-list").innerHTML = cats.map(cat => {
+        const active = selectedCategory === cat;
+        return `
+          <button onclick="selectCategory('${cat.replace(/'/g, "\\'")}')"
+            class="flex flex-col items-center min-w-[68px] pb-1.5 border-b-2 ${active ? "border-[#2874f0] text-[#2874f0]" : "border-transparent text-slate-700"}">
+            <span class="w-11 h-11 rounded-2xl bg-slate-100 flex items-center justify-center text-xl">${CATEGORY_ICONS[cat] || "📦"}</span>
+            <span class="text-[11px] font-bold mt-1 whitespace-nowrap">${cat}</span>
+          </button>
+        `;
       }).join("");
     }
 
-    window.selectCategory = (cat) => { selectedCategory = cat; document.getElementById("active-section-title").textContent = cat === "All" ? "All Categories" : cat; renderCategories(); applyProductFilters(); };
-    window.goHome = () => { selectedCategory = "All"; document.getElementById("search-input").value = ""; document.getElementById("sort-select").value = "newest"; document.getElementById("active-section-title").textContent = "All Categories"; renderCategories(); applyProductFilters(); };
-    window.openMinutesEssentials = () => { document.getElementById("search-input").value = "minutes"; applyProductFilters(); };
-    window.openStyleCategory = () => { document.getElementById("search-input").value = "style"; applyProductFilters(); };
-    window.openDiscountPage = () => { document.getElementById("sort-select").value = "discount"; applyProductFilters(); };
-    window.openMobileAccessoriesPage = () => { document.getElementById("search-input").value = "accessories"; applyProductFilters(); };
-    window.triggerSampleOfferNotification = () => alert("Live deals active on eBuy.in!");
-
-    function renderProducts(list) {
-      const grid = document.getElementById("products-grid");
-      const spotlight = document.getElementById("spotlight-row");
-      document.getElementById("product-count-badge").textContent = `${list.length} items`;
-
-      spotlight.innerHTML = list.slice(0, 8).map((p) => {
-        const name = p.name ?? p.title ?? "Product";
-        const price = Number(p.price ?? 0);
-        return `<div class="min-w-[140px] bg-white text-slate-900 rounded-xl p-2.5 shrink-0 shadow-xs"><div class="h-20 rounded-lg bg-slate-100 overflow-hidden flex items-center justify-center mb-2">${p.image_url ? `<img src="${esc(p.image_url)}" alt="${esc(name)}" class="w-full h-full object-cover" />` : `<span class="text-2xl">🛍️</span>`}</div><div class="text-xs font-bold truncate">${esc(name)}</div><div class="text-xs font-extrabold text-[#2874f0] mt-0.5">₹${price.toLocaleString("en-IN")}</div></div>`;
-      }).join("");
-
-      grid.innerHTML = list.length ? list.map((p) => {
-        const name = p.name ?? p.title ?? "Product";
-        const price = Number(p.price ?? 0);
-        const mrp = Number(p.mrp ?? 0);
-        const off = mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
-        return `<div class="border border-slate-200 rounded-xl p-2.5 flex flex-col justify-between bg-white"><div><div class="aspect-square rounded-lg bg-slate-100 overflow-hidden flex items-center justify-center mb-2">${p.image_url ? `<img src="${esc(p.image_url)}" alt="${esc(name)}" class="w-full h-full object-cover" />` : `<span class="text-3xl">📦</span>`}</div><div class="text-xs font-bold line-clamp-2">${esc(name)}</div><div class="text-[11px] text-slate-500 mt-0.5">${esc(p.category || "General")}</div></div><div class="mt-2"><div class="flex items-center gap-1.5"><span class="text-sm font-extrabold">₹${price.toLocaleString("en-IN")}</span>${off > 0 ? `<span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">${off}% off</span>` : ""}</div><button type="button" onclick="addToCart('${esc(p.id)}')" class="mt-2 w-full bg-[#2874f0] text-white text-xs font-bold py-1.5 rounded-lg">Add to Cart</button></div></div>`;
-      }).join("") : `<p class="col-span-full text-sm text-slate-500">No products found.</p>`;
-    }
-
-    window.applyProductFilters = function () {
-      const q = (document.getElementById("search-input")?.value || "").trim().toLowerCase();
-      const sort = document.getElementById("sort-select")?.value || "newest";
-      let list = allProducts.filter((p) => (selectedCategory === "All" || (p.category || "General").trim() === selectedCategory) && `${p.name ?? ""} ${p.title ?? ""} ${p.sku ?? ""} ${p.category ?? ""}`.toLowerCase().includes(q));
-      if (sort === "price-low") list.sort((a, b) => Number(a.price ?? 0) - Number(b.price ?? 0));
-      if (sort === "price-high") list.sort((a, b) => Number(b.price ?? 0) - Number(a.price ?? 0));
-      if (sort === "discount") list.sort((a, b) => (Number(b.mrp ?? 0) - Number(b.price ?? 0)) - (Number(a.mrp ?? 0) - Number(a.price ?? 0)));
-      renderProducts(list);
-    };
-
-    window.addToCart = (id) => {
-      const p = allProducts.find((item) => String(item.id) === String(id));
-      if (!p) return;
-      const ex = cart.find((item) => String(item.id) === String(id));
-      if (ex) ex.qty += 1;
-      else cart.push({ id: p.id, name: p.name ?? p.title ?? "Product", price: Number(p.price ?? 0), qty: 1 });
-      saveCart();
-      renderCart();
-      toggleCart(true);
-    };
-    window.toggleCart = (open) => document.getElementById("cart-modal").classList.toggle("hidden", !open);
-
-    function renderCart() {
-      const count = cart.reduce((s, i) => s + i.qty, 0);
-      const total = cart.reduce((s, i) => s + i.qty * i.price, 0);
-      document.getElementById("cart-count").textContent = count;
-      document.getElementById("cart-total").textContent = "₹" + total.toLocaleString("en-IN");
-      document.getElementById("checkout-total").textContent = "₹" + total.toLocaleString("en-IN");
-      document.getElementById("cart-footer").classList.toggle("hidden", cart.length === 0);
-      document.getElementById("cart-items").innerHTML = cart.length
-        ? cart.map((i) => `<div class="border rounded-xl p-3 flex justify-between text-sm"><div><div class="font-bold">${esc(i.name)}</div><div class="text-xs text-slate-500">Qty: ${i.qty}</div></div><div class="font-extrabold">₹${(i.qty * i.price).toLocaleString("en-IN")}</div></div>`).join("")
-        : `<p class="text-sm text-slate-500">Your cart is empty.</p>`;
-      syncPaymentBox();
-    }
-
-    async function loadLiveProducts() {
-      const box = document.getElementById("status-box");
-      if (!sb) {
-        box.classList.remove("hidden");
-        document.getElementById("status-title").textContent = "Supabase client failed";
-        return;
-      }
-      box.classList.remove("hidden");
-      document.getElementById("status-title").textContent = "Loading products...";
-      const { data, error } = await sb.from("products").select("*").limit(100);
-      if (error) {
-        document.getElementById("status-title").textContent = "Failed to load products";
-        document.getElementById("status-desc").textContent = error.message;
-        return;
-      }
-      allProducts = (data || []).filter((p) => p.is_active !== false);
-      box.classList.add("hidden");
+    function selectCategory(cat) {
+      selectedCategory = cat;
       renderCategories();
       applyProductFilters();
     }
 
-    document.addEventListener("input", (e) => {
-      if (DRAFT_FIELDS.includes(e.target?.id)) saveCustomerDraft();
-      if (e.target?.id === "cust-address") document.getElementById("header-address-label").textContent = e.target.value.trim() || "Pick delivery location...";
-    });
+    function renderSpotlight() {
+      const fallback = [
+        { id: "", name: "Appliance Parts...", price: "Deals for you", discount_percent: 81, image_url: "https://placehold.co/300x300/f1f5f9/0f172a?text=Deals" },
+        { id: "", name: "Washing Machine", price: 18990, discount_percent: 47, image_url: "https://placehold.co/300x300/f1f5f9/0f172a?text=Washer" },
+        { id: "", name: "Physical Game", price: 3175, discount_percent: 30, image_url: "https://placehold.co/300x300/f1f5f9/0f172a?text=Game" }
+      ];
+      const source = allProducts.length
+        ? [...allProducts].sort((a, b) => getProductDiscount(b) - getProductDiscount(a)).slice(0, 6)
+        : fallback;
 
-    window.openCheckout = () => { document.getElementById("checkout-modal").classList.remove("hidden"); restoreCustomerDraft(); };
-    window.closeCheckout = () => { saveCustomerDraft(); document.getElementById("checkout-modal").classList.add("hidden"); };
-
-    window.openMyOrders = () => {
-      const list = JSON.parse(localStorage.getItem("ebuy_recent_orders_v1") || "[]");
-      const wrap = document.getElementById("my-orders-list");
-      wrap.innerHTML = list.length
-        ? list.map((o) => `<div class="border rounded-xl p-3 space-y-1"><div class="flex justify-between font-bold text-slate-900"><span>${esc(o.order_number)}</span><span>₹${Number(o.total || 0).toLocaleString("en-IN")}</span></div><div class="text-xs text-slate-500">${esc(o.payment_method)} • ${esc(o.status || "Pending")}</div></div>`).join("")
-        : `<p class="text-sm text-slate-500">Abhi koi recent order nahi mila.</p>`;
-      document.getElementById("orders-modal").classList.remove("hidden");
-    };
-    window.closeOrdersModal = () => document.getElementById("orders-modal").classList.add("hidden");
-
-    async function insertOrderSchemaSafe(basePayload) {
-      let payload = { ...basePayload };
-      let lastError = null;
-      for (let attempt = 0; attempt < 8; attempt++) {
-        const { error } = await sb.from("orders").insert([payload]);
-        if (!error) return { error: null };
-        lastError = error;
-        const match = /Could not find the '([^']+)' column/i.exec(error.message || "");
-        if (match && match[1] in payload) {
-          const next = { ...payload };
-          delete next[match[1]];
-          payload = next;
-          continue;
-        }
-        break;
-      }
-      return { error: lastError };
+      document.getElementById("spotlight-row").innerHTML = source.map(p => {
+        const disc = getProductDiscount(p);
+        const priceText = typeof p.price === "number" ? `₹${p.price.toLocaleString("en-IN")}` : p.price;
+        return `
+          <div ${p.id ? `onclick="addToCart('${p.id}')"` : ""} class="min-w-[122px] max-w-[122px] bg-white text-slate-900 rounded-xl p-1.5 cursor-pointer shrink-0 shadow-xs">
+            <div class="relative aspect-square rounded-lg overflow-hidden bg-slate-100">
+              <img src="${p.image_url || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${p.name}" class="w-full h-full object-cover" />
+              ${disc > 0 ? `<span class="absolute top-1.5 left-1.5 bg-[#2874f0] text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded">↓${disc}%</span>` : ""}
+            </div>
+            <p class="text-[11px] font-semibold text-slate-600 truncate mt-1.5 px-0.5">${p.name}</p>
+            <p class="text-xs font-extrabold text-slate-900 px-0.5 pb-0.5">${priceText}</p>
+          </div>
+        `;
+      }).join("");
     }
 
-    window.placeOrder = async (event) => {
-      event.preventDefault();
-      saveCustomerDraft();
-      if (!sb) return alert("Supabase not configured.");
-      const btn = document.getElementById("place-order-btn");
-      btn.disabled = true;
-      btn.textContent = "Placing...";
-      const total = cart.reduce((s, i) => s + i.qty * i.price, 0);
-      const orderNumber = "EB-" + Date.now().toString().slice(-6);
-      const paymentMethod = document.querySelector('input[name="payment-method"]:checked')?.value || "UPI";
+    function applyProductFilters() {
+      const q = (document.getElementById("search-input")?.value || "").trim().toLowerCase();
+      const sortVal = document.getElementById("sort-select")?.value || "newest";
+      let list = allProducts.filter(p => {
+        const catOk = selectedCategory === "All" || (p.category || "General") === selectedCategory;
+        const qOk = !q || (p.name || "").toLowerCase().includes(q) || (p.sku || "").toLowerCase().includes(q) || (p.category || "").toLowerCase().includes(q);
+        return catOk && qOk;
+      });
+      if (sortVal === "price-low") list.sort((a, b) => Number(a.price) - Number(b.price));
+      else if (sortVal === "price-high") list.sort((a, b) => Number(b.price) - Number(a.price));
+      else if (sortVal === "discount") list.sort((a, b) => getProductDiscount(b) - getProductDiscount(a));
 
-      const payload = {
-        order_number: orderNumber,
-        customer_name: document.getElementById("cust-name").value.trim(),
-        customer_email: document.getElementById("cust-email").value.trim(),
-        customer_phone: document.getElementById("cust-phone").value.trim(),
-        address: `${document.getElementById("cust-address").value.trim()}, ${document.getElementById("cust-city").value.trim()} - ${document.getElementById("cust-pincode").value.trim()}`,
-        payment_method: paymentMethod,
-        status: "Pending",
-        items: cart,
-        items_text: cart.map((i) => `${i.name} x${i.qty} (₹${i.price})`).join(", "),
-        total
-      };
+      document.getElementById("active-section-title").textContent = selectedCategory === "All" ? "All Categories" : selectedCategory;
+      document.getElementById("product-count-badge").textContent = `${list.length} items`;
+      document.getElementById("products-grid").innerHTML = list.map(p => {
+        const disc = getProductDiscount(p);
+        return `
+          <div class="border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between bg-white">
+            <div>
+              <div class="relative aspect-square bg-slate-100">
+                <img src="${p.image_url || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-full h-full object-cover" loading="lazy" />
+                ${disc > 0 ? `<span class="absolute top-1.5 left-1.5 bg-emerald-600 text-white text-[10px] font-extrabold px-2 py-0.5 rounded">${disc}% OFF</span>` : ""}
+              </div>
+              <div class="p-2.5">
+                <p class="text-[10px] font-bold text-[#2874f0] uppercase">${p.category || "General"}</p>
+                <h3 class="text-xs font-bold line-clamp-2 mt-0.5">${p.name}</h3>
+                <p class="text-[10px] text-slate-400 mt-0.5">${p.size || "-"} • ${p.sku || "-"}</p>
+              </div>
+            </div>
+            <div class="px-2.5 pb-2.5">
+              <div class="flex items-baseline gap-1.5 mb-1.5">
+                <span class="text-sm font-extrabold">₹${p.price}</span>
+                ${p.mrp ? `<span class="text-[10px] text-slate-400 line-through">₹${p.mrp}</span>` : ""}
+              </div>
+              <button onclick="addToCart('${p.id}')" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-bold py-1.5 rounded-lg">Add to Cart</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
 
-      const { error } = await insertOrderSchemaSafe(payload);
-      btn.disabled = false;
-      btn.textContent = "Place Order";
-      if (error) return alert("Order error: " + error.message);
+    function addToCart(id) {
+      const p = allProducts.find(x => x.id === id);
+      if (!p) return;
+      const found = cart.find(i => i.id === id);
+      if (found) found.qty += 1;
+      else cart.push({
+        id: p.id, name: p.name, price: Number(p.price), mrp: Number(p.mrp || p.price),
+        uan_code: p.uan_code || "", sku: p.sku || "", article: p.article || "",
+        size: p.size || "", image_url: p.image_url, qty: 1
+      });
+      saveCart();
+      toggleCart(true);
+    }
+
+    function changeQty(id, d) {
+      const item = cart.find(i => i.id === id);
+      if (!item) return;
+      item.qty += d;
+      if (item.qty <= 0) cart = cart.filter(i => i.id !== id);
+      saveCart();
+    }
+
+    function saveCart() {
+      localStorage.setItem("ebuy_cart", JSON.stringify(cart));
+      updateCartUI();
+    }
+
+    function updateCartUI() {
+      document.getElementById("cart-count").textContent = cart.reduce((s, i) => s + i.qty, 0);
+      const box = document.getElementById("cart-items");
+      const footer = document.getElementById("cart-footer");
+      if (!cart.length) {
+        box.innerHTML = `<p class="text-center text-slate-400 py-12 text-sm">Cart is empty.</p>`;
+        footer.classList.add("hidden");
+        return;
+      }
+      footer.classList.remove("hidden");
+      box.innerHTML = cart.map(i => `
+        <div class="flex items-center gap-3 border rounded-xl p-2.5">
+          <img src="${i.image_url || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-14 h-14 rounded-lg object-cover" />
+          <div class="flex-1 min-w-0">
+            <p class="font-bold text-sm truncate">${i.name}</p>
+            <p class="text-xs font-bold">₹${i.price} × ${i.qty}</p>
+          </div>
+          <div class="flex items-center gap-1">
+            <button onclick="changeQty('${i.id}',-1)" class="w-7 h-7 bg-slate-100 rounded-lg font-bold">-</button>
+            <span class="text-sm font-bold w-5 text-center">${i.qty}</span>
+            <button onclick="changeQty('${i.id}',1)" class="w-7 h-7 bg-slate-100 rounded-lg font-bold">+</button>
+          </div>
+        </div>
+      `).join("");
+      document.getElementById("cart-total").textContent = `₹${cart.reduce((s, i) => s + i.price * i.qty, 0)}`;
+    }
+
+    function toggleCart(open) {
+      document.getElementById("cart-modal").classList.toggle("hidden", !open);
+      syncBodyScrollLock();
+    }
+
+    function renderLeafletMap(_lat, _lng) {
+      forceHideCheckoutMeta();
+    }
+
+    function initLeafletMapPicker() {
+      const c = pickedLatLng || { lat: 28.6139, lng: 77.2090 };
+      setPickedLocation(c.lat, c.lng, false);
+    }
+
+    async function searchMapPlace() {
+      const q = document.getElementById("map-search-input").value.trim();
+      if (!q) return;
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`);
+      const rows = await res.json();
+      if (!rows?.length) return;
+      await setPickedLocation(parseFloat(rows[0].lat), parseFloat(rows[0].lon), true);
+      if (!document.getElementById("cust-address").value.trim()) {
+        document.getElementById("cust-address").value = rows[0].display_name;
+      }
+    }
+
+    async function reverseGeocodeCoords(lat, lng) {
+      try {
+        const res = await fetch(
+          `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}`,
+          { headers: { "Accept": "application/json" } }
+        );
+        if (res.ok) {
+          const d = await res.json();
+          const a = d?.address || {};
+          const city = a.city || a.town || a.village || a.county || a.state_district || "";
+          const pincode = String(a.postcode || "").replace(/\D/g, "").slice(0, 6);
+          const line = [
+            a.house_number,
+            a.road || a.neighbourhood || a.suburb,
+            city,
+            a.state
+          ].filter(Boolean).join(", ") || d?.display_name || "";
+          if (line || city || pincode) return { address: line, city, pincode };
+        }
+      } catch (_e) {}
 
       try {
-        const recent = JSON.parse(localStorage.getItem("ebuy_recent_orders_v1") || "[]");
-        recent.unshift({ order_number: orderNumber, total, payment_method: paymentMethod, status: "Pending" });
-        localStorage.setItem("ebuy_recent_orders_v1", JSON.stringify(recent.slice(0, 20)));
-      } catch {}
+        const res = await fetch(
+          `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`
+        );
+        if (res.ok) {
+          const d = await res.json();
+          const city = d.city || d.locality || d.principalSubdivision || "";
+          const pincode = String(d.postcode || "").replace(/\D/g, "").slice(0, 6);
+          const parts = [d.locality, d.city, d.principalSubdivision].filter(Boolean);
+          return { address: parts.join(", "), city, pincode };
+        }
+      } catch (_e) {}
 
-      await sendOrderInvoices({ ...payload, id: orderNumber });
-      cart = [];
-      saveCart();
-      renderCart();
-      closeCheckout();
-      alert(`Order ${orderNumber} placed! Invoice sent to customer & admin.`);
-    };
+      return null;
+    }
 
-    restoreCart();
-    restoreCustomerDraft();
-    restoreSessionUser();
-    renderCart();
-    loadLiveProducts();
+    async function fallbackLocationByIp() {
+      try {
+        const res = await fetch("https://ipapi.co/json/");
+        if (res.ok) {
+          const d = await res.json();
+          const city = d.city || d.region || "";
+          const pincode = String(d.postal || "").replace(/\D/g, "").slice(0, 6);
+          const address = [d.city, d.region, d.country_name].filter(Boolean).join(", ");
+          if (address || city || pincode) {
+            return {
+              lat: Number(d.latitude) || 28.6139,
+              lng: Number(d.longitude) || 77.2090,
+              address,
+              city,
+              pincode
+            };
+          }
+        }
+      } catch (_e) {}
+
+      try {
+        const res = await fetch("https://ipwho.is/");
+        if (res.ok) {
+          const d = await res.json();
+          if (d?.success) {
+            const city = d.city || d.region || "";
+            const pincode = String(d.postal || "").replace(/\D/g, "").slice(0, 6);
+            const address = [d.city, d.region, d.country].filter(Boolean).join(", ");
+            return {
+              lat: Number(d.latitude) || 28.6139,
+              lng: Number(d.longitude) || 77.2090,
+              address,
+              city,
+              pincode
+            };
+          }
+        }
+      } catch (_e) {}
+
+      return null;
+    }
+
+    function applyLocationFields({ address, city, pincode }) {
+      const addrEl = document.getElementById("cust-address");
+      const cityEl = document.getElementById("cust-city");
+      const pinEl = document.getElementById("cust-pincode");
+      if (address && addrEl) addrEl.value = address;
+      if (city && cityEl) cityEl.value = city;
+      if (pincode && pinEl) pinEl.value = pincode;
+      currentExactLocation = [address, city, pincode ? `- ${pincode}` : ""]
+        .filter(Boolean)
+        .join(", ")
+        .replace(", - ", " - ");
+    }
+
+    async function setPickedLocation(lat, lng, rev) {
+      pickedLatLng = { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) };
+      renderLeafletMap(pickedLatLng.lat, pickedLatLng.lng);
+
+      const coordsEl = document.getElementById("picked-coords-label");
+      if (coordsEl) coordsEl.textContent = `${pickedLatLng.lat}, ${pickedLatLng.lng}`;
+      const linkWrap = document.getElementById("picked-map-link-wrap");
+      if (linkWrap) {
+        linkWrap.innerHTML = `<a target="_blank" href="https://www.openstreetmap.org/?mlat=${pickedLatLng.lat}&mlon=${pickedLatLng.lng}#map=16/${pickedLatLng.lat}/${pickedLatLng.lng}" class="text-[#2874f0] font-bold underline">Map</a>`;
+      }
+      forceHideCheckoutMeta();
+
+      if (!rev) return;
+
+      const geo = await reverseGeocodeCoords(pickedLatLng.lat, pickedLatLng.lng);
+      if (geo) {
+        applyLocationFields(geo);
+      } else {
+        const addrEl = document.getElementById("cust-address");
+        currentExactLocation = addrEl?.value?.trim() || "";
+      }
+    }
+
+    async function useCurrentGpsOnMap() {
+      const btn = document.querySelector('button[onclick="useCurrentGpsOnMap()"]');
+      const prevText = btn ? btn.textContent : "";
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "Locating...";
+      }
+
+      const done = () => {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = prevText || "Use Current GPS";
+        }
+      };
+
+      const runIpFallback = async () => {
+        const ipLoc = await fallbackLocationByIp();
+        if (ipLoc) {
+          pickedLatLng = { lat: ipLoc.lat, lng: ipLoc.lng };
+          applyLocationFields(ipLoc);
+          return true;
+        }
+        document.getElementById("map-search-input")?.focus();
+        return false;
+      };
+
+      if (!navigator.geolocation) {
+        await runIpFallback();
+        done();
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          try {
+            await setPickedLocation(pos.coords.latitude, pos.coords.longitude, true);
+          } finally {
+            done();
+          }
+        },
+        async () => {
+          try {
+            await runIpFallback();
+          } finally {
+            done();
+          }
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+      );
+    }
+
+    function syncCheckoutSubmitGate() {
+      const method = document.getElementById("cust-payment").value;
+      const btn = document.getElementById("place-order-btn");
+      if (!btn) return;
+      btn.disabled = false;
+      btn.textContent = method === "UPI"
+        ? "Pay via UPI & Place Order"
+        : "Place Order (COD) & Send Invoice";
+    }
+
+    function openCheckout() {
+      toggleCart(false);
+      if (savedCustomer) {
+        ["name", "email", "phone", "address", "city", "pincode"].forEach(k => {
+          const el = document.getElementById("cust-" + k);
+          if (el && savedCustomer[k]) el.value = savedCustomer[k];
+        });
+      }
+      document.getElementById("cust-payment").value = "UPI";
+      document.getElementById("upi-ref-input").value = "";
+      upiVerifiedPaid = false;
+      verifiedUpiRef = "";
+      const b = document.getElementById("upi-status-badge");
+      if (b) { b.textContent = "Pending"; b.className = "px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-extrabold text-[10px] shrink-0"; }
+      const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
+      const upiId = SUPABASE_CONFIG.UPI_ID || "store@upi";
+      document.getElementById("upi-pay-amount").textContent = `₹${total.toLocaleString("en-IN")}`;
+      document.getElementById("store-upi-display").textContent = upiId;
+      document.getElementById("upi-intent-link").href = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(SUPABASE_CONFIG.UPI_NAME || "eBuy.in")}&am=${total}&cu=INR`;
+      toggleUpiBox();
+      forceHideCheckoutMeta();
+      document.getElementById("checkout-modal").classList.remove("hidden");
+      syncBodyScrollLock();
+      initLeafletMapPicker();
+      resetModalScroll("checkout-modal");
+    }
+
+    function closeCheckout() {
+      document.getElementById("checkout-modal").classList.add("hidden");
+      syncBodyScrollLock();
+    }
+
+    function toggleUpiBox() {
+      const isUpi = document.getElementById("cust-payment").value === "UPI";
+      document.getElementById("upi-box").classList.toggle("hidden", !isUpi);
+      syncCheckoutSubmitGate();
+    }
+
+    function onUpiRefInput() {
+      const current = document.getElementById("upi-ref-input").value.replace(/\D/g, "").slice(0, 12);
+      document.getElementById("upi-ref-input").value = current;
+      if (upiVerifiedPaid && current !== verifiedUpiRef) {
+        upiVerifiedPaid = false;
+        const b = document.getElementById("upi-status-badge");
+        if (b) { b.textContent = "Pending"; b.className = "px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-extrabold text-[10px] shrink-0"; }
+      }
+      syncCheckoutSubmitGate();
+    }
+
+    function checkUpiPaymentStatus() {
+      const utr = document.getElementById("upi-ref-input").value.replace(/\D/g, "");
+      if (!/^\d{12}$/.test(utr)) {
+        upiVerifiedPaid = false;
+        syncCheckoutSubmitGate();
+        return alert("Valid 12-digit UPI UTR enter karein.");
+      }
+      upiVerifiedPaid = true;
+      verifiedUpiRef = utr;
+      const b = document.getElementById("upi-status-badge");
+      b.textContent = "Paid (Verified)";
+      b.className = "px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-extrabold text-[10px] shrink-0";
+      syncCheckoutSubmitGate();
+    }
+
+    function computeInvoiceBreakdown(orderObj) {
+      const items = orderObj.items || [];
+      const mrpSubtotal = items.reduce((s, i) => s + Number(i.mrp || i.price || 0) * Number(i.qty || 1), 0);
+      const netAmount = Number(orderObj.total_amount || items.reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 1), 0));
+      const discountAmt = Math.max(0, mrpSubtotal - netAmount);
+      const gstRate = 18;
+      const taxableAmt = Math.round((netAmount / (1 + gstRate / 100)) * 100) / 100;
+      const totalGst = Math.max(0, Math.round((netAmount - taxableAmt) * 100) / 100);
+      const halfGst = Math.round((totalGst / 2) * 100) / 100;
+
+      return {
+        mrpSubtotal,
+        netAmount,
+        discountAmt,
+        gstRate,
+        gstHalf: 9,
+        taxableAmt,
+        cgstAmt: halfGst,
+        sgstAmt: Math.round((totalGst - halfGst) * 100) / 100,
+        totalGst,
+        offerName: discountAmt > 0 ? "eBuy Instant Deal" : "No Coupon Applied",
+        gstin: SUPABASE_CONFIG.GSTIN || "07AABCE1234F1Z5"
+      };
+    }
+
+    async function sendEmailInvoiceToCustomer(orderObj) {
+      const invoiceTemplateId = SUPABASE_CONFIG?.EMAILJS_TEMPLATE_ID || "template_1zjlrpo";
+      if (typeof emailjs === "undefined" || !SUPABASE_CONFIG?.EMAILJS_PUBLIC_KEY || !SUPABASE_CONFIG?.EMAILJS_SERVICE_ID || !invoiceTemplateId) {
+        return { sent: false, reason: "EmailJS config missing" };
+      }
+      const items = orderObj.items || [];
+      const b = computeInvoiceBreakdown(orderObj);
+      const itemsHtml = items.map(i => {
+        const imgSrc = i.image_url && /^https?:\/\//i.test(i.image_url) ? i.image_url : "https://placehold.co/120x120/e2e8f0/475569?text=eBuy";
+        const itemMrp = Number(i.mrp || i.price || 0);
+        const itemPrice = Number(i.price || 0);
+        const itemDisc = itemMrp > itemPrice ? Math.round(((itemMrp - itemPrice) / itemMrp) * 100) : 0;
+        return `<table width="100%" cellpadding="0" cellspacing="0" style="border-bottom:1px solid #e2e8f0;padding:8px 0;"><tr><td width="72" valign="middle" style="padding-right:10px;"><img src="${imgSrc}" alt="${i.name}" width="64" height="64" style="display:block;width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;" /></td><td valign="middle" style="font-size:12px;line-height:1.45;color:#0f172a;"><strong>${i.name}</strong>${itemDisc > 0 ? ` <span style="background:#dcfce7;color:#15803d;font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;">${itemDisc}% OFF</span>` : ""}<br/><span style="color:#64748b;">Size: ${i.size || "-"} • SKU: ${i.sku || "-"}</span><br/><span>Qty: ${i.qty} × ₹${itemPrice}${itemMrp > itemPrice ? ` <s style="color:#94a3b8;">₹${itemMrp}</s>` : ""} = <strong>₹${itemPrice * i.qty}</strong></span></td></tr></table>`;
+      }).join("");
+
+      const params = {
+        to_email: orderObj.customer_email,
+        reply_to: orderObj.customer_email,
+        customer_name: orderObj.customer_name,
+        customer_phone: orderObj.phone || "N/A",
+        customer_email: orderObj.customer_email,
+        brand_name: SUPABASE_CONFIG.STORE_NAME || "eBuy.in",
+        gstin_number: b.gstin,
+        order_number: orderObj.order_number,
+        offer_name: b.offerName,
+        subtotal_amount: `₹${b.mrpSubtotal.toLocaleString("en-IN")}`,
+        discount_amount: `₹${b.discountAmt.toLocaleString("en-IN")}`,
+        taxable_amount: `₹${b.taxableAmt.toLocaleString("en-IN")}`,
+        gst_rate_half: 9,
+        cgst_amount: `₹${b.cgstAmt.toLocaleString("en-IN")}`,
+        sgst_amount: `₹${b.sgstAmt.toLocaleString("en-IN")}`,
+        gst_total_amount: `₹${b.totalGst.toLocaleString("en-IN")}`,
+        delivery_charge: "FREE",
+        total_amount: `₹${b.netAmount.toLocaleString("en-IN")}`,
+        payment_method: orderObj.payment_method,
+        payment_status: orderObj.payment_status,
+        delivery_address: `${orderObj.address}, ${orderObj.city} - ${orderObj.pincode}`,
+        gps_coords: orderObj.gps_coords || "N/A",
+        items_html: itemsHtml
+      };
+      try {
+        await emailjs.send(SUPABASE_CONFIG.EMAILJS_SERVICE_ID, invoiceTemplateId, params);
+        return { sent: true };
+      } catch (e) {
+        console.warn("Invoice mail failed:", e);
+        return { sent: false, reason: e?.text || e?.message || "EmailJS error" };
+      }
+    }
+
+    function handleUpiPlaceOrder(e) {
+      e.preventDefault();
+      if (!document.getElementById("checkout-form").reportValidity() || !cart.length) return;
+      const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
+      window.location.href = `upi://pay?pa=${encodeURIComponent(SUPABASE_CONFIG.UPI_ID || "store@upi")}&pn=${encodeURIComponent(SUPABASE_CONFIG.UPI_NAME || "eBuy.in")}&am=${total}&cu=INR`;
+    }
+
+    function buildOrderPayload(method, payStatus, upiRef) {
+      const name = document.getElementById("cust-name").value.trim();
+      const email = document.getElementById("cust-email").value.trim();
+      const phone = document.getElementById("cust-phone").value.trim();
+      const address = document.getElementById("cust-address").value.trim();
+      const city = document.getElementById("cust-city").value.trim();
+      const pincode = document.getElementById("cust-pincode").value.trim();
+      savedCustomer = { name, email, phone, address, city, pincode };
+      localStorage.setItem("ebuy_customer_profile", JSON.stringify(savedCustomer));
+      handleSessionUpdate(currentUser);
+      syncAddressHeader();
+      const gps = pickedLatLng ? `${pickedLatLng.lat}, ${pickedLatLng.lng}` : null;
+      const exactLoc = currentExactLocation || `${address}, ${city} - ${pincode}`;
+      return {
+        order_number: generateRandomOrderNumber(),
+        customer_email: email,
+        customer_name: name,
+        phone,
+        address,
+        city,
+        pincode,
+        items: cart,
+        total_amount: cart.reduce((s, i) => s + i.price * i.qty, 0),
+        payment_method: method,
+        upi_ref: upiRef || null,
+        payment_status: payStatus,
+        order_status: "Placed",
+        current_location: exactLoc,
+        gps_coords: gps,
+        tracking_history: [{ status: "Placed", location: exactLoc, gps, time: new Date().toLocaleString() }]
+      };
+    }
+
+    async function placeOrder(e) {
+      e.preventDefault();
+      if (!cart.length) return alert("Cart empty hai.");
+      const method = document.getElementById("cust-payment").value;
+      const utr = document.getElementById("upi-ref-input").value.replace(/\D/g, "");
+      const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
+
+      const submitBtn = document.getElementById("place-order-btn");
+      if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Placing Order..."; }
+
+      try {
+        if (method === "UPI") {
+          const upiId = SUPABASE_CONFIG?.UPI_ID || "8882489089-2@axl";
+          const upiName = SUPABASE_CONFIG?.UPI_NAME || "eBuy.in";
+          window.location.href = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(upiName)}&am=${total}&cu=INR`;
+        }
+
+        const isUtrValid = /^\d{12}$/.test(utr);
+        const payStatus = method === "COD"
+          ? "COD Pending"
+          : (upiVerifiedPaid || isUtrValid ? "Paid" : "UPI Pending");
+
+        const payload = buildOrderPayload(method, payStatus, isUtrValid ? utr : null);
+        const { error } = await db.from("orders").insert([payload]);
+        if (error) return alert(error.message);
+        const mailRes = await sendEmailInvoiceToCustomer(payload);
+        cart = [];
+        saveCart();
+        upiVerifiedPaid = false;
+        verifiedUpiRef = "";
+        closeCheckout();
+        showEbuyInvoiceModal(
+          payload,
+          mailRes.sent
+            ? `Emailed to ${payload.customer_email} (Bcc: ${ADMIN_INVOICE_EMAIL})`
+            : `Mail notice: ${mailRes.reason || "Check EmailJS"}`
+        );
+      } finally {
+        syncCheckoutSubmitGate();
+      }
+    }
+
+    function showEbuyInvoiceModal(o, mailText) {
+      const isPaid = /paid|verified/i.test(o.payment_status || "");
+      const isRefundOrCancel = /cancel|refund/i.test(o.payment_status || "") || /cancel/i.test(o.order_status || "");
+      const statusBg = isRefundOrCancel ? "#fee2e2" : isPaid ? "#dcfce7" : "#fef3c7";
+      const statusFg = isRefundOrCancel ? "#b91c1c" : isPaid ? "#15803d" : "#b45309";
+      const b = computeInvoiceBreakdown(o);
+
+      document.getElementById("invoice-printable-area").innerHTML = `
+        <div style="background:linear-gradient(90deg,#2874f0 0%,#3b82f6 65%,#1e40af 100%);color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:flex-start;">
+          <div>
+            <div style="font-size:22px;font-weight:800;letter-spacing:-0.02em;line-height:1;">eBuy.in</div>
+            <div style="font-size:11px;color:#dbeafe;margin-top:4px;">${ADMIN_INVOICE_EMAIL}</div>
+            <div style="font-size:10px;color:#fde047;margin-top:2px;font-weight:700;">GSTIN: ${b.gstin}</div>
+          </div>
+          <div style="text-align:right;">
+            <span style="display:inline-block;background:#ffe500;color:#0f172a;font-weight:800;font-size:10px;padding:2px 8px;border-radius:999px;">${o.order_number}</span>
+            <div style="font-size:11px;color:#eff6ff;margin-top:4px;font-weight:700;">${o.payment_method}</div>
+          </div>
+        </div>
+        <div style="padding:12px 16px;background:#eff6ff;border-bottom:1px solid #dbeafe;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <div>
+            <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#2874f0;">Billed &amp; Shipped To</div>
+            <div style="font-weight:800;color:#0f172a;margin-top:2px;">${o.customer_name} • ${o.phone || "N/A"}</div>
+            <div style="color:#334155;margin-top:1px;">${o.customer_email}</div>
+            <div style="color:#475569;margin-top:2px;">${o.address}, ${o.city} - ${o.pincode}</div>
+            <div style="color:#64748b;font-size:10px;margin-top:2px;">${mailText}</div>
+          </div>
+          <div style="text-align:right;">
+            <span style="display:inline-block;background:${statusBg};color:${statusFg};font-weight:800;font-size:10px;padding:3px 9px;border-radius:999px;">${o.payment_status}</span>
+            <div style="font-size:10px;color:#475569;margin-top:4px;font-weight:700;">Order: ${o.order_status}</div>
+          </div>
+        </div>
+        <div style="padding:8px 16px;background:#fefce8;border-bottom:1px solid #fef08a;display:flex;justify-content:space-between;font-size:11px;font-weight:800;">
+          <span style="color:#854d0e;">🎉 ${b.offerName}</span>
+          <span style="color:#15803d;">Saved ₹${b.discountAmt.toLocaleString("en-IN")}</span>
+        </div>
+        <div style="padding:8px 16px;">
+          ${(o.items || []).map(i => `
+            <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px dashed #e2e8f0;padding:8px 0;">
+              <div>
+                <div style="font-weight:700;color:#0f172a;">${i.name} <span style="color:#2874f0;">× ${i.qty}</span></div>
+                <div style="font-size:10px;color:#64748b;">${i.size || "-"} • ${i.sku || "-"}</div>
+              </div>
+              <b style="color:#0f172a;">₹${i.price * i.qty}</b>
+            </div>
+          `).join("")}
+        </div>
+        <div style="padding:10px 16px;background:#f8fafc;border-top:1px solid #e2e8f0;font-size:11px;line-height:1.7;">
+          <div style="display:flex;justify-content:space-between;"><span>Subtotal (MRP)</span><b>₹${b.mrpSubtotal.toLocaleString("en-IN")}</b></div>
+          <div style="display:flex;justify-content:space-between;color:#15803d;"><span>Offer Discount</span><b>- ₹${b.discountAmt.toLocaleString("en-IN")}</b></div>
+          <div style="display:flex;justify-content:space-between;"><span>Taxable Value</span><b>₹${b.taxableAmt.toLocaleString("en-IN")}</b></div>
+          <div style="display:flex;justify-content:space-between;"><span>CGST (9%) + SGST (9%)</span><b>₹${b.totalGst.toLocaleString("en-IN")}</b></div>
+          <div style="display:flex;justify-content:space-between;color:#2874f0;"><span>Delivery</span><b>FREE</b></div>
+        </div>
+        <div style="background:#eff6ff;border-top:2px solid #2874f0;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-weight:800;color:#1e3a8a;font-size:13px;">Grand Total (Incl. 18% GST)</span>
+          <span style="font-weight:800;color:#2874f0;font-size:16px;">₹${b.netAmount.toLocaleString("en-IN")}</span>
+        </div>
+      `;
+      document.getElementById("invoice-modal").classList.remove("hidden");
+      resetModalScroll("invoice-modal");
+      syncBodyScrollLock();
+    }
+
+    function continueToShopping() {
+      document.getElementById("invoice-modal").classList.add("hidden");
+      closeOrdersModal();
+      syncBodyScrollLock();
+    }
+
+    function printInvoice() {
+      const w = window.open("", "_blank");
+      w.document.write(document.getElementById("invoice-printable-area").innerHTML + "<script>window.print();<\/script>");
+      w.document.close();
+    }
+
+    function renderOrderCards(orders) {
+      cachedOrdersList = orders || [];
+      const body = document.getElementById("orders-modal-body");
+      if (!cachedOrdersList.length) {
+        body.innerHTML = `<p class="text-sm text-slate-500">No orders found.</p>`;
+        return;
+      }
+      body.innerHTML = cachedOrdersList.map(o => {
+        const canCancel = o.order_status !== "Cancelled" && o.order_status !== "Delivered";
+        return `
+          <div class="border rounded-2xl p-4 bg-slate-50 space-y-2 text-xs">
+            <div class="flex justify-between items-center flex-wrap gap-1">
+              <b class="text-sm text-[#2874f0]">${o.order_number}</b>
+              <span class="px-2 py-0.5 rounded-full font-bold ${o.order_status === "Cancelled" ? "bg-red-100 text-red-700" : "bg-blue-100 text-blue-700"}">${o.order_status}</span>
+            </div>
+            <div>Payment: <b>${o.payment_status}</b> (${o.payment_method}) • Total: <b>₹${o.total_amount}</b></div>
+            <div class="flex gap-2 pt-1">
+              <button onclick="showEbuyInvoiceModal(cachedOrdersList.find(x=>x.order_number==='${o.order_number}'),'Copy')" class="flex-1 bg-[#2874f0] text-white font-bold py-2 rounded-xl">Invoice</button>
+              ${canCancel ? `<button onclick="cancelOrderByCustomer('${o.order_number}')" class="px-4 bg-red-600 text-white font-bold py-2 rounded-xl">Cancel Order</button>` : ""}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function cancelOrderByCustomer(orderNumber) {
+      const o = cachedOrdersList.find(x => x.order_number === orderNumber);
+      if (!o || !confirm(`Cancel ${orderNumber}?`)) return;
+      const reason = prompt("Reason:", "Cancelled by customer") || "Cancelled by customer";
+      const { error } = await db.from("orders").update({
+        order_status: "Cancelled",
+        payment_status: o.payment_status === "Paid" ? "Refund Pending" : "Cancelled",
+        current_location: `Cancelled (${reason})`
+      }).eq("order_number", orderNumber);
+      if (error) return alert(error.message);
+      await sendEmailInvoiceToCustomer({
+        ...o,
+        order_status: "Cancelled",
+        payment_status: o.payment_status === "Paid" ? "Refund Pending" : "Cancelled"
+      });
+      openMyOrders();
+    }
+
+    async function trackOrderFromModal() {
+      const num = document.getElementById("modal-track-input").value.trim().toUpperCase();
+      if (!num) return openMyOrders();
+      const { data } = await db.from("orders").select("*").eq("order_number", num);
+      renderOrderCards(data);
+    }
+
+    async function openMyOrders() {
+      const email = currentUser?.email || savedCustomer?.email;
+      const q = email
+        ? db.from("orders").select("*").eq("customer_email", email).order("created_at", { ascending: false })
+        : db.from("orders").select("*").order("created_at", { ascending: false }).limit(20);
+      const { data, error } = await q;
+      if (error) return alert(error.message);
+      renderOrderCards(data);
+      if (currentUser?.email && !savedCustomer?.name && data?.[0]?.customer_name) {
+        savedCustomer = { ...(savedCustomer || {}), name: data[0].customer_name };
+        localStorage.setItem("ebuy_customer_profile", JSON.stringify(savedCustomer));
+        handleSessionUpdate(currentUser);
+      }
+      document.getElementById("orders-modal").classList.remove("hidden");
+      resetModalScroll("orders-modal");
+      syncBodyScrollLock();
+    }
+
+    function closeOrdersModal() {
+      document.getElementById("orders-modal").classList.add("hidden");
+      syncBodyScrollLock();
+    }
+
+    async function triggerSampleOfferNotification() {
+      if (!("Notification" in window)) return;
+      if (Notification.permission !== "granted" && (await Notification.requestPermission()) !== "granted") return;
+      showOfferPush("eBuy.in Flash Deal", "Up to 80% off live!");
+    }
+
+    initStore();
   </script>
 </body>
 </html>
