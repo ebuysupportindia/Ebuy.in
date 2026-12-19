@@ -153,7 +153,7 @@
       <div class="px-4 sm:px-6 py-3.5 bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white flex justify-between items-center shrink-0">
         <div>
           <h3 class="text-base sm:text-lg font-extrabold">Secure Checkout</h3>
-          <p class="text-[11px] text-blue-100">eBuy.in • UPI &amp; COD</p>
+          <p class="text-[11px] text-blue-100">eBuy.in • UPI &amp; COD (Auto-saved)</p>
         </div>
         <button type="button" onclick="closeCheckout()" class="text-2xl font-bold text-white/80 hover:text-white leading-none px-1">&times;</button>
       </div>
@@ -215,9 +215,12 @@
           </div>
         </div>
 
-        <div class="px-4 sm:px-6 py-3 border-t bg-slate-50 flex justify-end gap-2 shrink-0">
-          <button type="button" onclick="closeCheckout()" class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold">Cancel</button>
-          <button id="place-order-btn" type="submit" class="px-5 py-2 rounded-xl bg-[#2874f0] text-white text-sm font-bold">Place Order</button>
+        <div class="px-4 sm:px-6 py-3 border-t bg-slate-50 flex justify-between items-center gap-2 shrink-0">
+          <button type="button" onclick="clearSavedCustomerDraft()" class="px-3 py-2 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50">Clear Saved</button>
+          <div class="flex gap-2">
+            <button type="button" onclick="closeCheckout()" class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold">Cancel</button>
+            <button id="place-order-btn" type="submit" class="px-5 py-2 rounded-xl bg-[#2874f0] text-white text-sm font-bold">Place Order</button>
+          </div>
         </div>
       </form>
     </div>
@@ -227,6 +230,14 @@
     const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (m) => ({
       "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
     }[m]));
+
+    const DRAFT_KEY = "ebuy_checkout_draft_v1";
+    const CART_KEY = "ebuy_cart_v1";
+    const DRAFT_FIELDS = [
+      "cust-name", "cust-email", "cust-phone",
+      "addr-house", "addr-street", "addr-landmark",
+      "cust-address", "cust-city", "cust-pincode"
+    ];
 
     const cfg = window.SUPABASE_CONFIG || window.EBUY_CONFIG || {};
     const sbUrl = cfg.URL || cfg.SUPABASE_URL || "https://hedhbrgajkbdbqwazzuc.supabase.co";
@@ -250,6 +261,66 @@
     let leafletMarker = null;
     let manualAddressEdited = false;
 
+    function saveCustomerDraft() {
+      try {
+        const draft = {};
+        DRAFT_FIELDS.forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) draft[id] = el.value;
+        });
+        const pm = document.querySelector('input[name="payment-method"]:checked')?.value;
+        if (pm) draft.payment_method = pm;
+        if (leafletMarker) {
+          const ll = leafletMarker.getLatLng();
+          draft.lat = ll.lat;
+          draft.lng = ll.lng;
+        }
+        localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+      } catch {}
+    }
+
+    function restoreCustomerDraft() {
+      try {
+        const draft = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
+        if (!draft) return;
+        DRAFT_FIELDS.forEach((id) => {
+          const el = document.getElementById(id);
+          if (el && typeof draft[id] === "string" && draft[id] !== "") {
+            el.value = draft[id];
+          }
+        });
+        if (draft.payment_method) {
+          const radio = document.querySelector(`input[name="payment-method"][value="${draft.payment_method}"]`);
+          if (radio) radio.checked = true;
+        }
+        if (draft["cust-address"]) {
+          manualAddressEdited = true;
+          document.getElementById("header-address-label").textContent = draft["cust-address"];
+        }
+      } catch {}
+    }
+
+    window.clearSavedCustomerDraft = () => {
+      localStorage.removeItem(DRAFT_KEY);
+      DRAFT_FIELDS.forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.value = id === "cust-city" ? "Delhi" : "";
+      });
+      manualAddressEdited = false;
+      document.getElementById("header-address-label").textContent = "Pick delivery location...";
+    };
+
+    function saveCart() {
+      try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch {}
+    }
+
+    function restoreCart() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(CART_KEY) || "[]");
+        if (Array.isArray(saved)) cart = saved;
+      } catch {}
+    }
+
     function setStatus(show, title = "", desc = "") {
       const box = document.getElementById("status-box");
       box.classList.toggle("hidden", !show);
@@ -269,6 +340,7 @@
           if (!document.getElementById("cust-name").value) document.getElementById("cust-name").value = user.name || "";
           if (!document.getElementById("cust-email").value) document.getElementById("cust-email").value = user.email || "";
           if (!document.getElementById("cust-phone").value) document.getElementById("cust-phone").value = user.phone || "";
+          saveCustomerDraft();
         } else {
           bar.classList.add("hidden");
           btn.textContent = "Login";
@@ -423,6 +495,7 @@
       const ex = cart.find((item) => String(item.id) === String(id));
       if (ex) ex.qty += 1;
       else cart.push({ id: p.id, name: p.name ?? p.title ?? "Product", price: Number(p.price ?? 0), qty: 1 });
+      saveCart();
       renderCart();
       toggleCart(true);
     };
@@ -460,9 +533,15 @@
       if (combined && (force || !manualAddressEdited || !target.value.trim())) target.value = combined;
       if (combined) document.getElementById("header-address-label").textContent = combined;
     }
+
     document.addEventListener("input", (e) => {
-      if (["addr-house", "addr-street", "addr-landmark"].includes(e.target?.id)) syncCombinedAddress(false);
-      else if (e.target?.id === "cust-address") manualAddressEdited = Boolean(e.target.value.trim());
+      const id = e.target?.id;
+      if (["addr-house", "addr-street", "addr-landmark"].includes(id)) syncCombinedAddress(false);
+      else if (id === "cust-address") manualAddressEdited = Boolean(e.target.value.trim());
+      if (DRAFT_FIELDS.includes(id)) saveCustomerDraft();
+    });
+    document.addEventListener("change", (e) => {
+      if (e.target?.name === "payment-method") saveCustomerDraft();
     });
 
     function initCheckoutMap(lat = 28.6469, lng = 77.2952) {
@@ -472,16 +551,33 @@
         leafletMap = L.map(el).setView([lat, lng], 14);
         L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "&copy; OpenStreetMap" }).addTo(leafletMap);
         leafletMarker = L.marker([lat, lng], { draggable: true }).addTo(leafletMap);
-        leafletMap.on("click", (ev) => leafletMarker.setLatLng(ev.latlng));
+        leafletMap.on("click", (ev) => { leafletMarker.setLatLng(ev.latlng); saveCustomerDraft(); });
+        leafletMarker.on("dragend", saveCustomerDraft);
       } else {
         leafletMap.setView([lat, lng], 15);
         leafletMarker.setLatLng([lat, lng]);
       }
       setTimeout(() => leafletMap.invalidateSize(), 120);
     }
-    window.useCurrentGpsOnMap = () => navigator.geolocation?.getCurrentPosition((p) => initCheckoutMap(p.coords.latitude, p.coords.longitude), () => alert("Location permission denied."));
-    window.openCheckout = () => { document.getElementById("checkout-modal").classList.remove("hidden"); syncCombinedAddress(false); initCheckoutMap(); };
-    window.closeCheckout = () => document.getElementById("checkout-modal").classList.add("hidden");
+
+    window.useCurrentGpsOnMap = () => navigator.geolocation?.getCurrentPosition((p) => {
+      initCheckoutMap(p.coords.latitude, p.coords.longitude);
+      saveCustomerDraft();
+    }, () => alert("Location permission denied."));
+
+    window.openCheckout = () => {
+      document.getElementById("checkout-modal").classList.remove("hidden");
+      restoreCustomerDraft();
+      syncCombinedAddress(false);
+      let lat = 28.6469, lng = 77.2952;
+      try {
+        const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
+        if (typeof d?.lat === "number" && typeof d?.lng === "number") { lat = d.lat; lng = d.lng; }
+      } catch {}
+      initCheckoutMap(lat, lng);
+    };
+
+    window.closeCheckout = () => { saveCustomerDraft(); document.getElementById("checkout-modal").classList.add("hidden"); };
 
     async function insertOrderSchemaSafe(basePayload) {
       let payload = { ...basePayload };
@@ -505,6 +601,7 @@
     window.placeOrder = async (event) => {
       event.preventDefault();
       syncCombinedAddress(false);
+      saveCustomerDraft();
       if (!sb) return alert("Supabase not configured.");
       const btn = document.getElementById("place-order-btn");
       btn.disabled = true;
@@ -537,12 +634,16 @@
 
       await sendOrderInvoices({ ...payload, id: orderNumber });
       cart = [];
+      saveCart();
       renderCart();
       closeCheckout();
       alert("Order placed! Invoice sent to customer & admin.");
     };
 
+    restoreCart();
+    restoreCustomerDraft();
     restoreSessionUser();
+    renderCart();
     loadLiveProducts();
   </script>
 </body>
