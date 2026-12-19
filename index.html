@@ -61,12 +61,12 @@
           <button id="install-app-btn" onclick="installPwaApp()" class="hidden px-2 py-0.5 text-[10px] font-bold bg-[#2874f0] text-white rounded-full">
             Install
           </button>
-          <button id="auth-btn" onclick="openAuthModal()" class="max-w-[92px] truncate px-2.5 py-0.5 text-[10px] font-bold bg-white text-[#2874f0] border border-blue-200 rounded-full">
+          <button id="auth-btn" onclick="openAuthModal()" class="px-2 py-0.5 text-[10px] font-bold bg-white text-[#2874f0] border border-blue-200 rounded-full">
             Login
           </button>
-          <button id="header-logout-btn" onclick="logoutUser()" class="hidden px-2 py-0.5 text-[10px] font-bold bg-white/90 hover:bg-rose-50 text-rose-600 border border-rose-200 rounded-full shrink-0">
-            Logout
-          </button>
+          <a href="admin.html" class="px-2 py-0.5 text-[10px] font-extrabold bg-slate-900 text-white rounded-full">
+            Admin
+          </a>
         </div>
       </div>
 
@@ -80,6 +80,18 @@
   </header>
 
   <main class="max-w-6xl mx-auto px-3 pt-3 space-y-4">
+
+    <!-- Profile Bar -->
+    <div id="user-bar" class="hidden bg-white border border-slate-200 text-slate-900 px-3.5 py-2 rounded-2xl text-xs flex items-center justify-between gap-2 shadow-xs">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="w-6 h-6 rounded-full bg-[#2874f0] text-white flex items-center justify-center text-xs shrink-0">👤</span>
+        <span class="font-extrabold bg-blue-50 text-[#2874f0] border border-blue-200 text-[10px] px-2 py-0.5 rounded-full shrink-0">PROFILE</span>
+        <strong id="user-name-label" class="truncate text-sm text-slate-900"></strong>
+      </div>
+      <button onclick="logoutUser()" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-600 border border-slate-200 font-bold shrink-0 transition-colors">
+        Logout
+      </button>
+    </div>
 
     <section class="bg-white rounded-2xl p-2.5 border border-slate-200">
       <div id="category-list" class="flex gap-3 overflow-x-auto no-scrollbar pb-0.5"></div>
@@ -125,7 +137,7 @@
     <section class="bg-gradient-to-b from-[#d62235] via-[#e12e43] to-[#f43f5e] rounded-2xl p-3.5 text-white shadow-sm">
       <div class="flex items-center justify-between mb-3">
         <h2 class="text-base font-extrabold tracking-tight">Still looking for these?</h2>
-        <button onclick="triggerSampleOfferNotification()" class="text-[11px] font-bold bg-white/20 hover:bg-white/30 px-2.5 py-1 rounded-lg">
+        <button id="notify-me-btn" onclick="triggerSampleOfferNotification()" class="text-[11px] font-bold bg-white/20 hover:bg-white/30 px-2.5 py-1 rounded-lg">
           Notify Me
         </button>
       </div>
@@ -503,6 +515,15 @@
     let pendingOtpState = null;
     let otpCooldownTimer = null;
 
+    function getProductStock(p) {
+      if (!p) return 0;
+      if (p.stock_qty !== undefined && p.stock_qty !== null) {
+        const n = parseInt(String(p.stock_qty).trim(), 10);
+        return Number.isFinite(n) && n > 0 ? n : 0;
+      }
+      return p.in_stock === false ? 0 : 1;
+    }
+
     function goHome() {
       const searchEl = document.getElementById("search-input");
       if (searchEl) searchEl.value = "";
@@ -577,6 +598,8 @@
 
       grid.innerHTML = deals.map(p => {
         const saveAmt = p.mrp > p.price ? Math.round(Number(p.mrp) - Number(p.price)) : 0;
+        const stock = getProductStock(p);
+        const oos = stock <= 0;
         return `
           <div class="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between shadow-2xs">
             <div>
@@ -587,7 +610,7 @@
               <div class="p-2.5">
                 <p class="text-[10px] font-bold text-[#2874f0] uppercase">${p.category || "Deal"}</p>
                 <h4 class="text-xs font-bold line-clamp-2 mt-0.5 text-slate-900">${p.name}</h4>
-                <p class="text-[10px] text-slate-400 mt-0.5">${p.size || "-"} • ${p.sku || "-"}</p>
+                <p class="text-[10px] text-slate-400 mt-0.5">${p.size || "-"} • ${p.sku || "-"} • ${oos ? "Out of Stock" : `Qty: ${stock}`}</p>
               </div>
             </div>
             <div class="px-2.5 pb-2.5">
@@ -596,8 +619,9 @@
                 ${p.mrp > p.price ? `<span class="text-[10px] text-slate-400 line-through">₹${Number(p.mrp).toLocaleString("en-IN")}</span>` : ""}
               </div>
               ${saveAmt > 0 ? `<p class="text-[10px] font-bold text-emerald-700 mb-1.5">You save ₹${saveAmt.toLocaleString("en-IN")}</p>` : `<div class="mb-1.5"></div>`}
-              <button onclick="addToCart('${p.id}'); closeDiscountPage();" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-bold py-1.5 rounded-lg">
-                Add to Cart
+              <button ${oos ? "disabled" : `onclick="addToCart('${p.id}'); closeDiscountPage();"`}
+                class="w-full ${oos ? "bg-slate-300 text-slate-600 cursor-not-allowed" : "bg-[#2874f0] hover:bg-blue-700 text-white"} text-xs font-bold py-1.5 rounded-lg">
+                ${oos ? "Out of Stock" : "Add to Cart"}
               </button>
             </div>
           </div>
@@ -662,6 +686,8 @@
 
       grid.innerHTML = list.map(p => {
         const disc = getProductDiscount(p);
+        const stock = getProductStock(p);
+        const oos = stock <= 0;
         return `
           <div class="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between shadow-2xs">
             <div>
@@ -672,7 +698,7 @@
               <div class="p-2.5">
                 <p class="text-[10px] font-bold text-[#2874f0] uppercase">${p.category || "Mobile Accessories"}</p>
                 <h4 class="text-xs font-bold line-clamp-2 mt-0.5 text-slate-900">${p.name}</h4>
-                <p class="text-[10px] text-slate-400 mt-0.5">${p.size || "-"} • ${p.sku || "-"}</p>
+                <p class="text-[10px] text-slate-400 mt-0.5">${p.size || "-"} • ${p.sku || "-"} • ${oos ? "Out of Stock" : `Qty: ${stock}`}</p>
               </div>
             </div>
             <div class="px-2.5 pb-2.5">
@@ -680,8 +706,9 @@
                 <span class="text-sm font-extrabold text-slate-900">₹${Number(p.price).toLocaleString("en-IN")}</span>
                 ${p.mrp > p.price ? `<span class="text-[10px] text-slate-400 line-through">₹${Number(p.mrp).toLocaleString("en-IN")}</span>` : ""}
               </div>
-              <button onclick="addToCart('${p.id}'); closeMobileAccessoriesPage();" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-bold py-1.5 rounded-lg">
-                Add to Cart
+              <button ${oos ? "disabled" : `onclick="addToCart('${p.id}'); closeMobileAccessoriesPage();"`}
+                class="w-full ${oos ? "bg-slate-300 text-slate-600 cursor-not-allowed" : "bg-[#2874f0] hover:bg-blue-700 text-white"} text-xs font-bold py-1.5 rounded-lg">
+                ${oos ? "Out of Stock" : "Add to Cart"}
               </button>
             </div>
           </div>
@@ -752,6 +779,19 @@
       const opts = { body, icon: "https://placehold.co/192x192/2563eb/ffffff?text=eBuy" };
       if (reg?.showNotification) reg.showNotification(title, opts);
       else new Notification(title, opts);
+    }
+
+    function showInAppDealToast(title, body) {
+      if (document.getElementById("ebuy-deal-toast")) return;
+      const toast = document.createElement("div");
+      toast.id = "ebuy-deal-toast";
+      toast.style.cssText =
+        "position:fixed;bottom:76px;left:12px;right:12px;z-index:60;background:#0f172a;color:#fff;padding:12px 14px;border-radius:16px;display:flex;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 10px 25px rgba(0,0,0,.25);font-size:12px;";
+      toast.innerHTML =
+        `<div><b>${title}</b> — ${body}</div>` +
+        `<button type="button" style="background:#ffe500;color:#0f172a;font-weight:800;padding:6px 10px;border-radius:10px;border:0;">OK</button>`;
+      toast.querySelector("button").onclick = () => toast.remove();
+      document.body.appendChild(toast);
     }
 
     function showStatus(title, desc) {
@@ -826,8 +866,8 @@
         localStorage.setItem("ebuy_customer_profile", JSON.stringify(savedCustomer));
       }
 
-      const authBtn = document.getElementById("auth-btn");
-      const logoutBtn = document.getElementById("header-logout-btn");
+      const bar = document.getElementById("user-bar");
+      const nameEl = document.getElementById("user-name-label");
       const activeEmail = currentUser?.email || savedCustomer?.email || "";
       const metaName = currentUser?.user_metadata?.full_name || currentUser?.user_metadata?.name || "";
       const customerName =
@@ -836,17 +876,10 @@
         (activeEmail ? activeEmail.split("@")[0] : "");
 
       if (currentUser?.email && customerName) {
-        if (authBtn) {
-          authBtn.textContent = customerName.split(/\s+/)[0];
-          authBtn.title = `${customerName} (${activeEmail})`;
-        }
-        logoutBtn?.classList.remove("hidden");
+        bar.classList.remove("hidden");
+        if (nameEl) nameEl.textContent = customerName;
       } else {
-        if (authBtn) {
-          authBtn.textContent = "Login";
-          authBtn.title = "Login";
-        }
-        logoutBtn?.classList.add("hidden");
+        bar.classList.add("hidden");
       }
     }
 
@@ -1023,7 +1056,7 @@
 
     async function loadProducts() {
       showStatus("Loading products...", "Fetching catalog...");
-      const { data, error } = await db.from("products").select("*").eq("in_stock", true).order("created_at", { ascending: false });
+      const { data, error } = await db.from("products").select("*").order("created_at", { ascending: false });
       if (error) return showStatus("Error", error.message);
       allProducts = data || [];
       hideStatus();
@@ -1065,14 +1098,15 @@
       document.getElementById("spotlight-row").innerHTML = source.map(p => {
         const disc = getProductDiscount(p);
         const priceText = typeof p.price === "number" ? `₹${p.price.toLocaleString("en-IN")}` : p.price;
+        const canAdd = Boolean(p.id) && getProductStock(p) > 0;
         return `
-          <div ${p.id ? `onclick="addToCart('${p.id}')"` : ""} class="min-w-[122px] max-w-[122px] bg-white text-slate-900 rounded-xl p-1.5 cursor-pointer shrink-0 shadow-xs">
+          <div ${canAdd ? `onclick="addToCart('${p.id}')"` : ""} class="min-w-[122px] max-w-[122px] bg-white text-slate-900 rounded-xl p-1.5 cursor-pointer shrink-0 shadow-xs">
             <div class="relative aspect-square rounded-lg overflow-hidden bg-slate-100">
               <img src="${p.image_url || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${p.name}" class="w-full h-full object-cover" />
               ${disc > 0 ? `<span class="absolute top-1.5 left-1.5 bg-[#2874f0] text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded">↓${disc}%</span>` : ""}
             </div>
             <p class="text-[11px] font-semibold text-slate-600 truncate mt-1.5 px-0.5">${p.name}</p>
-            <p class="text-xs font-extrabold text-slate-900 px-0.5 pb-0.5">${priceText}</p>
+            <p class="text-xs font-extrabold text-slate-900 px-0.5 pb-0.5">${p.id && !canAdd ? "Out of Stock" : priceText}</p>
           </div>
         `;
       }).join("");
@@ -1094,6 +1128,8 @@
       document.getElementById("product-count-badge").textContent = `${list.length} items`;
       document.getElementById("products-grid").innerHTML = list.map(p => {
         const disc = getProductDiscount(p);
+        const stock = getProductStock(p);
+        const oos = stock <= 0;
         return `
           <div class="border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between bg-white">
             <div>
@@ -1104,7 +1140,7 @@
               <div class="p-2.5">
                 <p class="text-[10px] font-bold text-[#2874f0] uppercase">${p.category || "General"}</p>
                 <h3 class="text-xs font-bold line-clamp-2 mt-0.5">${p.name}</h3>
-                <p class="text-[10px] text-slate-400 mt-0.5">${p.size || "-"} • ${p.sku || "-"}</p>
+                <p class="text-[10px] text-slate-400 mt-0.5">${p.size || "-"} • ${p.sku || "-"} • ${oos ? "Out of Stock" : `Qty: ${stock}`}</p>
               </div>
             </div>
             <div class="px-2.5 pb-2.5">
@@ -1112,7 +1148,10 @@
                 <span class="text-sm font-extrabold">₹${p.price}</span>
                 ${p.mrp ? `<span class="text-[10px] text-slate-400 line-through">₹${p.mrp}</span>` : ""}
               </div>
-              <button onclick="addToCart('${p.id}')" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-bold py-1.5 rounded-lg">Add to Cart</button>
+              <button ${oos ? "disabled" : `onclick="addToCart('${p.id}')"`}
+                class="w-full ${oos ? "bg-slate-300 text-slate-600 cursor-not-allowed" : "bg-[#2874f0] hover:bg-blue-700 text-white"} text-xs font-bold py-1.5 rounded-lg">
+                ${oos ? "Out of Stock" : "Add to Cart"}
+              </button>
             </div>
           </div>
         `;
@@ -1120,10 +1159,16 @@
     }
 
     function addToCart(id) {
-      const p = allProducts.find(x => x.id === id);
+      const p = allProducts.find(x => String(x.id) === String(id));
       if (!p) return;
-      const found = cart.find(i => i.id === id);
-      if (found) found.qty += 1;
+      const maxStock = getProductStock(p);
+      if (maxStock <= 0) return alert("Ye product Out of Stock hai.");
+
+      const found = cart.find(i => String(i.id) === String(id));
+      const nextQty = (found?.qty || 0) + 1;
+      if (nextQty > maxStock) return alert(`Sirf ${maxStock} unit available hain.`);
+
+      if (found) found.qty = nextQty;
       else cart.push({
         id: p.id, name: p.name, price: Number(p.price), mrp: Number(p.mrp || p.price),
         uan_code: p.uan_code || "", sku: p.sku || "", article: p.article || "",
@@ -1134,10 +1179,14 @@
     }
 
     function changeQty(id, d) {
-      const item = cart.find(i => i.id === id);
+      const item = cart.find(i => String(i.id) === String(id));
       if (!item) return;
-      item.qty += d;
-      if (item.qty <= 0) cart = cart.filter(i => i.id !== id);
+      const prod = allProducts.find(x => String(x.id) === String(id));
+      const maxStock = prod ? getProductStock(prod) : Infinity;
+      const nextQty = item.qty + d;
+      if (d > 0 && nextQty > maxStock) return alert(`Sirf ${maxStock} unit available hain.`);
+      item.qty = nextQty;
+      if (item.qty <= 0) cart = cart.filter(i => String(i.id) !== String(id));
       saveCart();
     }
 
@@ -1576,14 +1625,45 @@
           : (upiVerifiedPaid || isUtrValid ? "Paid" : "UPI Pending");
 
         const payload = buildOrderPayload(method, payStatus, isUtrValid ? utr : null);
-        const { error } = await db.from("orders").insert([payload]);
-        if (error) return alert(error.message);
+
+        // Try atomic stock decrement RPC first; fallback to direct insert if RPC signature differs
+        let orderError = null;
+        const rpcItems = cart.map(i => ({ product_id: String(i.id), qty: Number(i.qty || 1) }));
+        const { error: rpcErr } = await db.rpc("place_order_atomic", {
+          p_customer_name: payload.customer_name,
+          p_customer_email: payload.customer_email,
+          p_payment_method: payload.payment_method,
+          p_address: {
+            phone: payload.phone,
+            address: payload.address,
+            city: payload.city,
+            pincode: payload.pincode,
+            gps_coords: payload.gps_coords,
+            order_number: payload.order_number,
+            payment_status: payload.payment_status,
+            order_status: payload.order_status
+          },
+          p_items: rpcItems
+        });
+
+        if (rpcErr) {
+          if (String(rpcErr.message || "").includes("INSUFFICIENT_STOCK")) {
+            await loadProducts();
+            return alert("Order ke dauran stock kam ho gaya. Catalog refresh kar diya gaya hai.");
+          }
+          const { error: insErr } = await db.from("orders").insert([payload]);
+          orderError = insErr;
+        }
+
+        if (orderError) return alert(orderError.message);
+
         const mailRes = await sendEmailInvoiceToCustomer(payload);
         cart = [];
         saveCart();
         upiVerifiedPaid = false;
         verifiedUpiRef = "";
         closeCheckout();
+        await loadProducts();
         showEbuyInvoiceModal(
           payload,
           mailRes.sent
@@ -1706,6 +1786,12 @@
         current_location: `Cancelled (${reason})`
       }).eq("order_number", orderNumber);
       if (error) return alert(error.message);
+
+      if (o.id && o.stock_deducted) {
+        const { error: rpcErr } = await db.rpc("restore_order_stock", { p_order_id: o.id });
+        if (!rpcErr) await loadProducts();
+      }
+
       await sendEmailInvoiceToCustomer({
         ...o,
         order_status: "Cancelled",
@@ -1745,9 +1831,63 @@
     }
 
     async function triggerSampleOfferNotification() {
-      if (!("Notification" in window)) return;
-      if (Notification.permission !== "granted" && (await Notification.requestPermission()) !== "granted") return;
-      showOfferPush("eBuy.in Flash Deal", "Up to 80% off live!");
+      const heavyDeals = allProducts
+        .map(p => ({ ...p, _disc: getProductDiscount(p) }))
+        .filter(p => p._disc >= 40)
+        .sort((a, b) => b._disc - a._disc);
+
+      const topDeal = heavyDeals[0];
+      const title = "eBuy.in Heavy Discount Alert";
+      const body = topDeal
+        ? `Up to ${topDeal._disc}% OFF on ${topDeal.name} (${heavyDeals.length} heavy deals live)`
+        : "Up to 80% off live!";
+
+      try {
+        localStorage.setItem("ebuy_heavy_deal_optin", JSON.stringify({
+          email: currentUser?.email || savedCustomer?.email || "",
+          ts: Date.now()
+        }));
+      } catch (_e) {}
+
+      if (db) {
+        try {
+          await db.from("discount_alerts").insert([{
+            customer_email: currentUser?.email || savedCustomer?.email || null,
+            customer_phone: savedCustomer?.phone || null,
+            min_discount: 40,
+            product_snapshot: heavyDeals.slice(0, 10).map(d => ({
+              id: d.id, name: d.name, price: d.price, mrp: d.mrp, discount_percent: d._disc
+            }))
+          }]);
+        } catch (_e) {}
+      }
+
+      if (
+        typeof emailjs !== "undefined" &&
+        SUPABASE_CONFIG?.EMAILJS_PUBLIC_KEY &&
+        SUPABASE_CONFIG?.EMAILJS_SERVICE_ID &&
+        SUPABASE_CONFIG?.EMAILJS_DEAL_TEMPLATE_ID &&
+        (currentUser?.email || savedCustomer?.email)
+      ) {
+        try {
+          await emailjs.send(SUPABASE_CONFIG.EMAILJS_SERVICE_ID, SUPABASE_CONFIG.EMAILJS_DEAL_TEMPLATE_ID, {
+            to_email: currentUser?.email || savedCustomer?.email,
+            customer_name: savedCustomer?.name || "Customer",
+            brand_name: SUPABASE_CONFIG.STORE_NAME || "eBuy.in",
+            offer_title: title,
+            offer_body: body
+          });
+        } catch (_e) {}
+      }
+
+      showInAppDealToast(title, body);
+
+      if ("Notification" in window) {
+        if (Notification.permission !== "granted") {
+          await Notification.requestPermission().catch(() => {});
+        }
+        await showOfferPush(title, body);
+      }
     }
 
     initStore();
