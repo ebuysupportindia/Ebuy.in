@@ -56,8 +56,8 @@
       <div class="flex items-center gap-2 shrink-0">
         <span class="text-xl font-extrabold tracking-tight text-white">eBuy.in</span>
         <span class="px-2.5 py-0.5 rounded-full bg-[#ffe500] text-slate-950 text-[10px] font-extrabold shrink-0">ADMIN</span>
-        <span id="session-timer-badge" class="px-2.5 py-0.5 rounded-full bg-white/15 border border-white/25 text-amber-200 text-[10px] font-extrabold shrink-0" title="Auto-lock timer">
-          10:00
+        <span id="session-timer-badge" class="px-2.5 py-0.5 rounded-full bg-white/15 border border-white/25 text-amber-200 text-[10px] font-extrabold shrink-0" title="24-hour session auto-logout timer">
+          24:00:00
         </span>
       </div>
       <div class="flex items-center gap-2 shrink-0">
@@ -167,15 +167,14 @@
 
   <script>
     const FALLBACK_IMG = "https://placehold.co/400x400/f1f5f9/475569?text=eBuy";
-    const INACTIVITY_TIMEOUT_MS = 10 * 60 * 1000;
+    const SESSION_DURATION_MS = 24 * 60 * 60 * 1000;
     const DEFAULT_ADMIN_PIN = "1234";
-    const SESSION_KEY = "ebuy_admin_unlocked_at";
+    const SESSION_EXPIRES_KEY = "ebuy_admin_session_expires_at";
 
     let db = null;
     let adminProducts = [];
     let adminOrders = [];
-    let inactivityInterval = null;
-    let lastActivityAt = Date.now();
+    let sessionInterval = null;
     let isUnlocked = false;
 
     function getAdminPin() {
@@ -186,60 +185,47 @@
 
     function formatCountdown(ms) {
       const totalSec = Math.max(0, Math.floor(ms / 1000));
-      const m = String(Math.floor(totalSec / 60)).padStart(2, "0");
+      const h = String(Math.floor(totalSec / 3600)).padStart(2, "0");
+      const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
       const s = String(totalSec % 60).padStart(2, "0");
-      return `${m}:${s}`;
+      return `${h}:${m}:${s}`;
     }
 
-    function resetInactivityTimer() {
-      if (!isUnlocked) return;
-      lastActivityAt = Date.now();
-      sessionStorage.setItem(SESSION_KEY, String(lastActivityAt));
+    function getSessionExpiresAt() {
+      const raw = Number(localStorage.getItem(SESSION_EXPIRES_KEY) || 0);
+      return Number.isFinite(raw) ? raw : 0;
     }
 
     function startSessionWatch() {
       stopSessionWatch();
-      lastActivityAt = Date.now();
-      sessionStorage.setItem(SESSION_KEY, String(lastActivityAt));
-
       const badge = document.getElementById("session-timer-badge");
-      if (badge) badge.textContent = formatCountdown(INACTIVITY_TIMEOUT_MS);
 
-      inactivityInterval = setInterval(() => {
-        if (!isUnlocked) return;
-        const stored = Number(sessionStorage.getItem(SESSION_KEY) || lastActivityAt);
-        const remaining = INACTIVITY_TIMEOUT_MS - (Date.now() - stored);
+      const tick = () => {
+        const expiresAt = getSessionExpiresAt();
+        const remaining = expiresAt - Date.now();
+
+        if (!expiresAt || remaining <= 0) {
+          lockAdminPanel("24 hours poore ho gaye. Session auto-logout ho gaya.");
+          return;
+        }
 
         if (badge) {
           badge.textContent = formatCountdown(remaining);
-          badge.className = remaining <= 60000
+          badge.className = remaining <= 60 * 60 * 1000
             ? "px-2.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-extrabold shrink-0"
             : "px-2.5 py-0.5 rounded-full bg-white/15 border border-white/25 text-amber-200 text-[10px] font-extrabold shrink-0";
         }
+      };
 
-        if (remaining <= 0) {
-          lockAdminPanel("Inactivity ke kaaran session auto-lock ho gaya.");
-        }
-      }, 1000);
+      tick();
+      sessionInterval = setInterval(tick, 1000);
     }
 
     function stopSessionWatch() {
-      if (inactivityInterval) {
-        clearInterval(inactivityInterval);
-        inactivityInterval = null;
+      if (sessionInterval) {
+        clearInterval(sessionInterval);
+        sessionInterval = null;
       }
-    }
-
-    function bindActivityEvents() {
-      ["mousemove", "mousedown", "keydown", "scroll", "touchstart", "click"].forEach((evt) => {
-        window.addEventListener(evt, resetInactivityTimer, { passive: true });
-      });
-      const clearOnLeave = () => {
-        stopSessionWatch();
-        sessionStorage.removeItem(SESSION_KEY);
-      };
-      window.addEventListener("pagehide", clearOnLeave);
-      window.addEventListener("beforeunload", clearOnLeave);
     }
 
     function unlockAdminPanel(e) {
@@ -257,6 +243,7 @@
 
       errEl.classList.add("hidden");
       input.value = "";
+      localStorage.setItem(SESSION_EXPIRES_KEY, String(Date.now() + SESSION_DURATION_MS));
       isUnlocked = true;
       document.getElementById("admin-lock-screen").classList.add("hidden");
       startSessionWatch();
@@ -267,7 +254,13 @@
     function lockAdminPanel(reasonMsg = "Continue karne ke liye Admin PIN enter karein.") {
       isUnlocked = false;
       stopSessionWatch();
-      sessionStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem(SESSION_EXPIRES_KEY);
+      sessionStorage.removeItem("ebuy_admin_unlocked_at");
+      const badge = document.getElementById("session-timer-badge");
+      if (badge) {
+        badge.textContent = "24:00:00";
+        badge.className = "px-2.5 py-0.5 rounded-full bg-white/15 border border-white/25 text-amber-200 text-[10px] font-extrabold shrink-0";
+      }
       document.getElementById("lock-reason-msg").textContent = reasonMsg;
       document.getElementById("admin-pin-error").classList.add("hidden");
       document.getElementById("admin-pin-input").value = "";
@@ -276,7 +269,7 @@
 
     function exitAdminToStore(e) {
       if (e) e.preventDefault();
-      lockAdminPanel("Store se wapas aane par panel lock ho gaya.");
+      stopSessionWatch();
       window.location.replace("index.html");
     }
 
@@ -288,8 +281,17 @@
       db = window.supabase.createClient(SUPABASE_CONFIG.URL, SUPABASE_CONFIG.ANON_KEY, {
         auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
       });
-      bindActivityEvents();
-      lockAdminPanel("Admin panel open karne ke liye PIN enter karein.");
+
+      const expiresAt = getSessionExpiresAt();
+      if (expiresAt > Date.now()) {
+        isUnlocked = true;
+        document.getElementById("admin-lock-screen").classList.add("hidden");
+        startSessionWatch();
+        loadAdminProducts();
+        loadAdminOrders();
+      } else {
+        lockAdminPanel(expiresAt ? "24 hours poore ho gaye. Dobara PIN enter karein." : "Admin panel open karne ke liye PIN enter karein.");
+      }
     }
 
     function switchAdminTab(tab) {
