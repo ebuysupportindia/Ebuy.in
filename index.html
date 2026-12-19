@@ -488,23 +488,33 @@
       const total = cart.reduce((s, i) => s + i.qty * i.price, 0);
       const coords = leafletMarker?.getLatLng();
       const gpsNote = coords ? ` [GPS: ${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}]` : "";
+      const itemsSummary = cart.map((i) => `${i.name} x${i.qty} (₹${i.price})`).join(", ");
+
       const payload = {
         customer_name: document.getElementById("cust-name").value.trim(),
         customer_email: document.getElementById("cust-email").value.trim(),
         customer_phone: document.getElementById("cust-phone").value.trim(),
         address: `${document.getElementById("cust-address").value.trim()}, ${document.getElementById("cust-city").value.trim()} - ${document.getElementById("cust-pincode").value.trim()}${gpsNote}`,
         payment_method: document.querySelector('input[name="payment-method"]:checked')?.value || "UPI",
-        total
+        status: "Pending",
+        items: cart,
+        items_text: itemsSummary,
+        total,
+        lat: coords ? coords.lat : null,
+        lng: coords ? coords.lng : null
       };
-      const { data, error } = await sb.from("orders").insert([payload]).select().maybeSingle();
+
+      const { error } = await sb.from("orders").insert([payload]);
       btn.disabled = false;
       btn.textContent = "Place Order";
       if (error) return alert("Order error: " + error.message);
-      await sendOrderInvoices({ ...payload, id: data?.id || "" });
+
+      const orderId = "EB-" + Date.now().toString().slice(-6);
+      await sendOrderInvoices({ ...payload, id: orderId });
       cart = [];
       renderCart();
       closeCheckout();
-      alert("Order placed! Invoice sent.");
+      alert("Order placed! Invoice sent to customer & admin.");
     };
 
     restoreSessionUser();
