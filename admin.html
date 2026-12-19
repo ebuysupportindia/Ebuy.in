@@ -314,6 +314,30 @@
         .replace(/"/g, "&quot;");
     }
 
+    function copyOrderField(btn, value, defaultLabel) {
+      const text = String(value || "").trim();
+      if (!text) return;
+      const done = () => {
+        if (!btn) return;
+        const prev = btn.textContent;
+        btn.textContent = "Copied!";
+        setTimeout(() => { btn.textContent = defaultLabel || prev; }, 1200);
+      };
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          ta.remove();
+          done();
+        });
+      } else {
+        done();
+      }
+    }
+
     function downloadSampleCsv() {
       const csv = [
         "name,category,uan_code,sku,article,size,mrp,price,image_url",
@@ -624,6 +648,7 @@
 
       const cards = filtered.length ? filtered.map((o) => {
         const items = Array.isArray(o.items) ? o.items : [];
+        const addressText = cleanAddressText(o);
         const itemsHtml = items.length
           ? `<div class="mt-2 pt-2 border-t border-slate-200 space-y-1">
               ${items.map(i => `<div class="flex justify-between text-[11px] text-slate-700"><span>${escapeHtml(i.name || "Item")} × ${Number(i.qty || 1)}</span><b>₹${Number((i.price || 0) * (i.qty || 1)).toLocaleString("en-IN")}</b></div>`).join("")}
@@ -645,11 +670,14 @@
             </div>
 
             <div class="font-semibold text-slate-900">${escapeHtml(o.customer_name)} • <span class="text-slate-600">${escapeHtml(o.phone || "")}</span> • <span class="text-slate-600">${escapeHtml(o.customer_email || "")}</span></div>
-            <div class="text-slate-600">${escapeHtml(cleanAddressText(o))}</div>
+            <div class="text-slate-600">${escapeHtml(addressText)}</div>
 
             <div class="flex items-center justify-between flex-wrap gap-2 pt-1 text-[11px]">
               <span>Payment: <b>${escapeHtml(o.payment_method)}</b> (${escapeHtml(o.payment_status)}) • Total: <b class="text-slate-900">₹${Number(o.total_amount || 0).toLocaleString("en-IN")}</b></span>
-              <button type="button" onclick="navigator.clipboard?.writeText('${escapeHtml(o.phone || "")}')" class="text-[#2874f0] font-bold hover:underline">Copy Phone</button>
+              <div class="flex items-center gap-3">
+                <button type="button" onclick="copyOrderField(this, '${escapeHtml(o.phone || "")}', 'Copy Phone')" class="text-[#2874f0] font-bold hover:underline">Copy Phone</button>
+                <button type="button" onclick="copyOrderField(this, '${escapeHtml(addressText)}', 'Copy Address')" class="text-[#2874f0] font-bold hover:underline">Copy Address</button>
+              </div>
             </div>
             ${itemsHtml}
           </div>
