@@ -428,6 +428,38 @@
       return Number.isFinite(num) ? num : 0;
     }
 
+    function cleanCellText(val) {
+      return String(val ?? "").replace(/\s+/g, " ").trim();
+    }
+
+    function cleanEanCode(val) {
+      if (val === null || val === undefined) return "";
+      const s = String(val).trim();
+      if (!s) return "";
+      if (/^\d+(\.0+)?$/.test(s)) return s.replace(/\.0+$/, "");
+      const num = Number(s);
+      if (Number.isFinite(num) && s.includes("e")) return num.toFixed(0);
+      return s.replace(/\.0+$/, "");
+    }
+
+    function parseSignedStockQty(val) {
+      if (val === null || val === undefined) return 0;
+      const cleaned = String(val).replace(/[^\d.-]/g, "").trim();
+      const num = Number(cleaned);
+      return Number.isFinite(num) ? Math.trunc(num) : 0;
+    }
+
+    function isShiftedRetekSheet(headers) {
+      const set = new Set(headers);
+      return (
+        set.has("retekdept") &&
+        set.has("retekclass") &&
+        set.has("variant") &&
+        set.has("mrp") &&
+        (set.has("sohqty") || set.has("sohwithoutblockedstk"))
+      );
+    }
+
     function extractRowsSmart(wb) {
       for (const sheetName of wb.SheetNames || []) {
         const sheet = wb.Sheets[sheetName];
@@ -436,12 +468,19 @@
 
         let headerIdx = 0;
         let bestScore = -1;
-        const scanLimit = Math.min(matrix.length, 15);
+        const scanLimit = Math.min(matrix.length, 20);
         for (let i = 0; i < scanLimit; i++) {
           const normRow = matrix[i].map(normalizeHeaderKey);
-          const hasName = normRow.some(h => ["name", "productname", "itemname", "item", "description", "desc", "title", "article"].includes(h));
-          const hasPrice = normRow.some(h => ["price", "sellingprice", "rate", "mrp", "amount", "netprice", "netrate", "sp", "offerprice"].includes(h));
-          const score = (hasName ? 2 : 0) + (hasPrice ? 2 : 0);
+          const hasRetek = normRow.includes("retekdept") && normRow.includes("retekclass");
+          const hasName = normRow.some(h => [
+            "name", "productname", "itemname", "item", "description", "desc",
+            "title", "product", "articlename", "retekclass"
+          ].includes(h));
+          const hasPrice = normRow.some(h => [
+            "price", "sellingprice", "rate", "mrp", "amount", "netprice",
+            "netrate", "sp", "offerprice"
+          ].includes(h));
+          const score = (hasRetek ? 5 : 0) + (hasName ? 2 : 0) + (hasPrice ? 2 : 0);
           if (score > bestScore) {
             bestScore = score;
             headerIdx = i;
@@ -449,19 +488,63 @@
         }
 
         const headers = matrix[headerIdx].map(normalizeHeaderKey);
+        const shiftedRetek = isShiftedRetekSheet(headers);
         const dataRows = matrix.slice(headerIdx + 1);
         const parsed = [];
+        let skippedZeroOrInvalid = 0;
 
         for (const row of dataRows) {
-          if (!row || row.every(v => String(v || "").trim() === "")) continue;
+          if (!row || row.every(v => cleanCellText(v) === "")) continue;
           const map = {};
           headers.forEach((h, idx) => {
             if (h) map[h] = row[idx];
           });
 
-          const name = String(pickFirstValue(map, [
+          if (shiftedRetek) {
+            const plantVal = cleanCellText(map["plant"]);
+            if (!/^\d+$/.test(plantVal)) {
+              skippedZeroOrInvalid++;
+              continue;
+            }
+
+            const brand = cleanCellText(map["retekdept"]) || "Van Heusen";
+            const itemType = cleanCellText(map["retekclass"]) || "Apparel";
+            const styleSku = cleanCellText(map["variant"]);
+            const sizeVal = cleanCellText(map["sleeve"]);
+            const sleeveVal = cleanCellText(map["stylecode"]);
+            const eanVal = cleanEanCode(map["ean"]);
+            const mrp = parseMoneyNumber(map["mrp"]);
+            const stockRaw = map["sohqty"] !== "" && map["sohqty"] !== undefined
+              ? map["sohqty"]
+              : map["sohwithoutblockedstk"];
+            const stockQty = parseSignedStockQty(stockRaw);
+
+            if (!styleSku || mrp <= 0 || stockQty <= 0) {
+              skippedZeroOrInvalid++;
+              continue;
+            }
+
+            const nameParts = [brand, itemType, sizeVal ? `(${sizeVal})` : "", styleSku].filter(Boolean);
+            parsed.push({
+              name: nameParts.join(" ").trim(),
+              category: itemType,
+              uan_code: eanVal,
+              sku: styleSku,
+              article: sleeveVal ? `${styleSku} / ${sleeveVal}` : styleSku,
+              size: sizeVal,
+              mrp,
+              price: mrp,
+              discount_percent: 0,
+              stock_qty: stockQty,
+              image_url: "",
+              in_stock: stockQty > 0
+            });
+            continue;
+          }
+
+          const name = cleanCellText(pickFirstValue(map, [
             "name", "productname", "itemname", "description", "desc", "item", "title", "product", "articlename"
-          ])).trim();
+          ]));
 
           const mrpRaw = parseMoneyNumber(pickFirstValue(map, ["mrp", "maxretailprice", "listprice"]));
           const priceRaw = parseMoneyNumber(pickFirstValue(map, [
@@ -470,7 +553,10 @@
           const price = priceRaw > 0 ? priceRaw : mrpRaw;
           const mrp = mrpRaw > 0 ? mrpRaw : price;
 
-          if (!name || price <= 0) continue;
+          if (!name || price <= 0) {
+            skippedZeroOrInvalid++;
+            continue;
+          }
 
           const stockRaw = pickFirstValue(map, [
             "stockqty", "stock", "quantity", "qty", "availqty", "availableqty", "available"
@@ -480,23 +566,23 @@
 
           parsed.push({
             name,
-            category: String(pickFirstValue(map, ["category", "cat", "department", "group"]) || "General").trim(),
-            uan_code: String(pickFirstValue(map, ["uancode", "uan", "ean", "barcode"]) || "").trim(),
-            sku: String(pickFirstValue(map, ["sku", "skucode", "itemcode"]) || "").trim(),
-            article: String(pickFirstValue(map, ["article", "articleno", "stylecode", "model"]) || "").trim(),
-            size: String(pickFirstValue(map, ["size", "sz"]) || "").trim(),
+            category: cleanCellText(pickFirstValue(map, ["category", "cat", "department", "group"]) || "General"),
+            uan_code: cleanEanCode(pickFirstValue(map, ["uancode", "uan", "ean", "barcode"])),
+            sku: cleanCellText(pickFirstValue(map, ["sku", "skucode", "itemcode"])),
+            article: cleanCellText(pickFirstValue(map, ["article", "articleno", "stylecode", "model"])),
+            size: cleanCellText(pickFirstValue(map, ["size", "sz"])),
             mrp,
             price,
             discount_percent,
             stock_qty,
-            image_url: String(pickFirstValue(map, ["imageurl", "image", "img", "photo"]) || "").trim(),
+            image_url: cleanCellText(pickFirstValue(map, ["imageurl", "image", "img", "photo"])),
             in_stock: stock_qty > 0
           });
         }
 
-        if (parsed.length) return { rows: parsed, sheetName };
+        if (parsed.length) return { rows: parsed, sheetName, skippedZeroOrInvalid, shiftedRetek };
       }
-      return { rows: [], sheetName: "" };
+      return { rows: [], sheetName: "", skippedZeroOrInvalid: 0, shiftedRetek: false };
     }
 
     async function addSingleProduct(e) {
@@ -556,7 +642,7 @@
       try {
         const buf = await file.arrayBuffer();
         const wb = XLSX.read(buf, { type: "array" });
-        const { rows: products, sheetName } = extractRowsSmart(wb);
+        const { rows: products, sheetName, skippedZeroOrInvalid, shiftedRetek } = extractRowsSmart(wb);
 
         if (!products.length) {
           const firstHeaders = wb.SheetNames?.length
@@ -577,7 +663,9 @@
           inserted += batch.length;
         }
 
-        statusEl.textContent = `Success! ${inserted} products "${sheetName}" se live catalog mein add ho gaye.`;
+        const modeNote = shiftedRetek ? " (Retek shifted format auto-fixed)" : "";
+        const skipNote = skippedZeroOrInvalid > 0 ? ` • ${skippedZeroOrInvalid} invalid/0-stock rows skipped` : "";
+        statusEl.textContent = `Success! ${inserted} products "${sheetName}" se live catalog mein add ho gaye${modeNote}${skipNote}.`;
         fileInput.value = "";
         await loadAdminProducts();
       } catch (err) {
