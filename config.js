@@ -1,6 +1,6 @@
 const SUPABASE_CONFIG = {
   URL: "https://hedhbrgajkbdbqwazzuc.supabase.co",
-  ANON_KEY: "sb_publishable_16anTkJH__E7qoSqbBlCAQ_t_Jcm1C_",
+  ANON_KEY: "sb_publishable_16anTkjH__E7qoSqbB1CAQ_t_Jcm1C_",
   STORE_NAME: "eBuy.in",
   STORE_EMAIL: "ebuysupportindia@gmail.com",
   STORE_ADDRESS: "eBuy.in Fulfillment Center, Delhi, India",
@@ -13,5 +13,6 @@ const SUPABASE_CONFIG = {
   EMAILJS_PUBLIC_KEY: "yPZ6yDTR6gr7vwkMz",
   EMAILJS_SERVICE_ID: "service_0dj7orj",
   EMAILJS_TEMPLATE_ID: "template_1zjlrpo",
-  EMAILJS_OTP_TEMPLATE_ID: "template_y8s0n3t"
+  EMAILJS_OTP_TEMPLATE_ID: "template_y8s0n3t",
+  ARTICLE_IMAGE_SEARCH_ENDPOINT: ""
 };
