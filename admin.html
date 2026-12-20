@@ -95,7 +95,7 @@
               <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">SMART AUTO-DETECT</span>
             </div>
             <p class="text-[11px] text-slate-600 mt-0.5">
-              Columns: <b>name, category, uan_code, sku, article, size, mrp, price, stock_qty, image_url</b> (Auto category photo fallback enabled)
+              Columns: <b>name, category, uan_code, sku, article, size, mrp, price, stock_qty, image_url</b> (Article search + auto photo fallback)
             </p>
           </div>
           <button type="button" onclick="downloadSampleCsv()" class="px-3 py-1.5 rounded-xl bg-white border border-blue-300 text-[#1d4ed8] text-xs font-extrabold hover:bg-blue-50">
@@ -213,6 +213,20 @@
       "accessory combo": makeSvgDataUrl("Accessories", "#f0fdf4", "#15803d")
     };
 
+    const ARTICLE_IMG_CACHE_KEY = "ebuy_article_img_cache_v1";
+    let articleImageCache = {};
+    try {
+      articleImageCache = JSON.parse(localStorage.getItem(ARTICLE_IMG_CACHE_KEY) || "{}");
+    } catch (_e) {
+      articleImageCache = {};
+    }
+
+    function saveArticleImageCache() {
+      try {
+        localStorage.setItem(ARTICLE_IMG_CACHE_KEY, JSON.stringify(articleImageCache));
+      } catch (_e) {}
+    }
+
     function getDefaultProductImage(category = "") {
       const key = cleanCellText(category).toLowerCase();
       if (CATEGORY_DEFAULT_IMAGES[key]) return CATEGORY_DEFAULT_IMAGES[key];
@@ -220,6 +234,66 @@
         if (key.includes(k)) return url;
       }
       return FALLBACK_IMG;
+    }
+
+    function extractArticleKey(article = "", sku = "") {
+      const raw = cleanCellText(article || sku).split("/")[0].trim().toUpperCase();
+      return raw.replace(/[^A-Z0-9]/g, "").slice(0, 18);
+    }
+
+    async function resolveArticleImagesForBatch(rows, statusEl) {
+      const endpoint = (typeof SUPABASE_CONFIG !== "undefined" && SUPABASE_CONFIG.ARTICLE_IMAGE_SEARCH_ENDPOINT)
+        ? String(SUPABASE_CONFIG.ARTICLE_IMAGE_SEARCH_ENDPOINT).trim()
+        : "";
+
+      const uniqueKeys = [];
+      const seen = new Set();
+      for (const r of rows) {
+        const key = extractArticleKey(r.article, r.sku);
+        if (key && !seen.has(key)) {
+          seen.add(key);
+          uniqueKeys.push({ key, query: `Van Heusen ${key} ${r.category || ""}`.trim() });
+        }
+      }
+
+      if (endpoint && uniqueKeys.length) {
+        const pending = uniqueKeys.filter(u => !articleImageCache[u.key]);
+        const concurrency = 4;
+        let idx = 0;
+
+        async function worker() {
+          while (idx < pending.length) {
+            const cur = pending[idx++];
+            try {
+              const sep = endpoint.includes("?") ? "&" : "?";
+              const res = await fetch(`${endpoint}${sep}q=${encodeURIComponent(cur.query)}&article=${encodeURIComponent(cur.key)}`);
+              if (res.ok) {
+                const payload = await res.json();
+                const foundUrl = String(payload?.image_url || payload?.url || "").trim();
+                if (/^https?:\/\//i.test(foundUrl)) {
+                  articleImageCache[cur.key] = foundUrl;
+                }
+              }
+            } catch (_e) {}
+            if (statusEl && idx % 10 === 0) {
+              statusEl.textContent = `Article photo lookup: ${Math.min(idx, pending.length)} / ${pending.length}...`;
+            }
+          }
+        }
+
+        await Promise.all(Array.from({ length: Math.min(concurrency, pending.length) }, worker));
+        saveArticleImageCache();
+      }
+
+      return rows.map((r) => {
+        if (r.image_url && /^https?:\/\//i.test(r.image_url)) return r;
+        const key = extractArticleKey(r.article, r.sku);
+        const cached = key ? articleImageCache[key] : "";
+        return {
+          ...r,
+          image_url: cached || getDefaultProductImage(r.category)
+        };
+      });
     }
 
     const ADMIN_INVOICE_EMAIL = "ebuysupportindia@gmail.com";
@@ -712,9 +786,10 @@
       try {
         const buf = await file.arrayBuffer();
         const wb = XLSX.read(buf, { type: "array" });
-        const { rows: products, sheetName, skippedZeroOrInvalid, shiftedRetek } = extractRowsSmart(wb);
+        const extracted = extractRowsSmart(wb);
+        const { sheetName, skippedZeroOrInvalid, shiftedRetek } = extracted;
 
-        if (!products.length) {
+        if (!extracted.rows.length) {
           const firstHeaders = wb.SheetNames?.length
             ? XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 })[0] || []
             : [];
@@ -722,6 +797,9 @@
             `Valid rows nahi mile. Detected columns: ${firstHeaders.filter(Boolean).join(", ") || "none"}.`
           );
         }
+
+        statusEl.textContent = "Articles ke hisaab se images resolve ho rahi hain...";
+        const products = await resolveArticleImagesForBatch(extracted.rows, statusEl);
 
         const chunkSize = 100;
         let inserted = 0;
