@@ -95,7 +95,7 @@
               <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">SMART AUTO-DETECT</span>
             </div>
             <p class="text-[11px] text-slate-600 mt-0.5">
-              Columns: <b>name, category, uan_code, sku, article, size, mrp, price, stock_qty, image_url</b> (Auto category photo fallback enabled)
+              Columns: <b>name, category, uan_code, sku, article, size, mrp, price, stock_qty, image_url</b>
             </p>
           </div>
           <button type="button" onclick="downloadSampleCsv()" class="px-3 py-1.5 rounded-xl bg-white border border-blue-300 text-[#1d4ed8] text-xs font-extrabold hover:bg-blue-50">
@@ -130,14 +130,7 @@
           <input id="p-stock" type="number" min="0" step="1" value="0" required placeholder="Available Stock Qty (0 = Out of Stock) *" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
           <input id="p-mrp" type="number" step="0.01" required placeholder="MRP (₹) *" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
           <input id="p-price" type="number" step="0.01" required placeholder="Selling Price (₹) *" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
-          <input id="p-image" type="text" placeholder="Image URL (https://... or auto-filled from photo)" class="sm:col-span-2 w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
-          <div class="sm:col-span-2 flex items-center gap-3 bg-slate-50 border border-slate-200 rounded-xl p-2.5">
-            <img id="p-image-preview" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Crect width='96' height='96' fill='%23e2e8f0'/%3E%3Ctext x='50%25' y='52%25' dominant-baseline='middle' text-anchor='middle' fill='%23475569' font-family='Arial' font-size='12' font-weight='bold'%3EPHOTO%3C/text%3E%3C/svg%3E" class="w-12 h-12 rounded-lg object-cover border border-slate-300 bg-white shrink-0" />
-            <div class="flex-1 min-w-0">
-              <div class="text-[11px] font-bold text-slate-700">Phone / PC se Photo Upload (Optional)</div>
-              <input id="p-image-file" type="file" accept="image/*" onchange="handleSingleImageFile(this)" class="w-full text-[11px] mt-1" />
-            </div>
-          </div>
+          <input id="p-image" type="url" placeholder="Image URL (https://...)" class="sm:col-span-2 w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
           <button type="submit" id="add-product-btn" class="sm:col-span-2 w-full bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] hover:opacity-95 text-white font-extrabold py-3 rounded-xl text-sm shadow-xs">
             + Add Product
           </button>
@@ -190,49 +183,236 @@
 
   </main>
 
+  <!-- EDIT PRODUCT / IMAGE / STYLE CODE MODAL -->
+  <div id="edit-product-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-3 sm:p-4">
+    <div onclick="closeEditProductModal()" class="absolute inset-0 bg-slate-950/65 backdrop-blur-[1px]"></div>
+    <div class="relative bg-white w-full max-w-xl max-h-[92dvh] rounded-3xl shadow-2xl z-10 flex flex-col overflow-hidden border border-blue-100">
+      <div class="px-5 py-3.5 bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="text-base font-extrabold">Edit Product, Image &amp; Style Code</h3>
+          <p class="text-[11px] text-blue-100">Update catalog details, image URL, Tailwind classes, or inline CSS</p>
+        </div>
+        <button onclick="closeEditProductModal()" class="text-2xl leading-none text-white/80 hover:text-white">&times;</button>
+      </div>
+
+      <form id="edit-product-form" onsubmit="saveEditedProduct(event)" class="p-5 overflow-y-auto space-y-3 text-xs">
+        <input type="hidden" id="ep-id" />
+
+        <div class="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200">
+          <div id="ep-preview-card" class="w-16 h-16 rounded-xl bg-white border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center">
+            <img id="ep-preview-img" src="" onerror="this.onerror=null;this.src='https://placehold.co/400x400/f1f5f9/475569?text=eBuy';" class="w-full h-full object-cover" />
+          </div>
+          <div class="min-w-0 flex-1">
+            <div id="ep-preview-name" class="font-extrabold text-sm text-slate-900 truncate">Product Preview</div>
+            <div class="text-[10px] text-slate-500 mt-0.5">Live Image &amp; Style Code Preview</div>
+            <span id="ep-preview-badge" class="inline-block mt-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-extrabold text-[10px]">CUSTOM</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Product Name *</label>
+            <input id="ep-name" type="text" required oninput="syncEditProductPreview()" class="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" />
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Category *</label>
+            <input id="ep-category" type="text" required class="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">UAN Code</label>
+            <input id="ep-uan" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" />
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">SKU</label>
+            <input id="ep-sku" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" />
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Article No</label>
+            <input id="ep-article" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Size</label>
+            <input id="ep-size" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" />
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Stock Qty</label>
+            <input id="ep-stock" type="number" min="0" step="1" required class="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" />
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">MRP (₹)</label>
+            <input id="ep-mrp" type="number" step="0.01" required class="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" />
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Price (₹)</label>
+            <input id="ep-price" type="number" step="0.01" required class="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" />
+          </div>
+        </div>
+
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Image URL</label>
+          <input id="ep-image" type="url" oninput="syncEditProductPreview()" placeholder="https://..." class="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Style Classes (Tailwind)</label>
+            <input id="ep-style-class" type="text" oninput="syncEditProductPreview()" placeholder="ring-2 ring-amber-400 bg-amber-50/40" class="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono text-[11px] outline-none focus:border-[#2874f0]" />
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Badge / Code Tag</label>
+            <input id="ep-badge" type="text" oninput="syncEditProductPreview()" placeholder="VIP, HOT, CODE-2026" class="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" />
+          </div>
+        </div>
+
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Custom Inline CSS / Code</label>
+          <textarea id="ep-style-css" rows="3" oninput="syncEditProductPreview()" placeholder="border-color:#f59e0b; box-shadow:0 0 0 2px rgba(245,158,11,.2);"
+            class="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono text-[11px] outline-none focus:border-[#2874f0]"></textarea>
+        </div>
+
+        <div class="flex gap-2 pt-2">
+          <button type="submit" id="save-edit-product-btn" class="flex-1 bg-[#2874f0] hover:bg-blue-700 text-white font-extrabold py-2.5 rounded-xl">
+            Save Changes
+          </button>
+          <button type="button" onclick="closeEditProductModal()" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-xl">
+            Cancel
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script>
-    function makeSvgDataUrl(label, bg = "#eff6ff", fg = "#1d4ed8") {
-      const safeLabel = String(label || "eBuy").slice(0, 14).replace(/[<>&"]/g, "");
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400"><rect width="400" height="400" fill="${bg}"/><circle cx="200" cy="155" r="56" fill="#ffffff" opacity="0.85"/><text x="200" y="166" text-anchor="middle" font-family="Arial,sans-serif" font-size="38" font-weight="900" fill="${fg}">eBuy</text><text x="200" y="255" text-anchor="middle" font-family="Arial,sans-serif" font-size="28" font-weight="800" fill="#0f172a">${safeLabel}</text><text x="200" y="294" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#475569">Van Heusen / Store</text></svg>`;
-      return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
-    }
-
-    const FALLBACK_IMG = makeSvgDataUrl("eBuy.in", "#f1f5f9", "#2874f0");
-    const CATEGORY_DEFAULT_IMAGES = {
-      shirt: makeSvgDataUrl("Shirt", "#eff6ff", "#1d4ed8"),
-      "t shirt": makeSvgDataUrl("T-Shirt", "#eff6ff", "#1d4ed8"),
-      trouser: makeSvgDataUrl("Trouser", "#f1f5f9", "#0f172a"),
-      suit: makeSvgDataUrl("Suit", "#eef2ff", "#3730a3"),
-      blazer: makeSvgDataUrl("Blazer", "#f8fafc", "#1e293b"),
-      jeans: makeSvgDataUrl("Jeans", "#dbeafe", "#1e40af"),
-      sweater: makeSvgDataUrl("Sweater", "#fef9c3", "#854d0e"),
-      sweatshirt: makeSvgDataUrl("SweatShirt", "#fef9c3", "#854d0e"),
-      jacket: makeSvgDataUrl("Jacket", "#e2e8f0", "#0f172a"),
-      tie: makeSvgDataUrl("Tie", "#fef2f2", "#991b1b"),
-      belt: makeSvgDataUrl("Belt", "#f5f5f4", "#292524"),
-      "accessory combo": makeSvgDataUrl("Accessories", "#f0fdf4", "#15803d")
-    };
-
-    function getDefaultProductImage(category = "") {
-      const key = cleanCellText(category).toLowerCase();
-      if (CATEGORY_DEFAULT_IMAGES[key]) return CATEGORY_DEFAULT_IMAGES[key];
-      for (const [k, url] of Object.entries(CATEGORY_DEFAULT_IMAGES)) {
-        if (key.includes(k)) return url;
-      }
-      return FALLBACK_IMG;
-    }
-
+    const FALLBACK_IMG = "https://placehold.co/400x400/f1f5f9/475569?text=eBuy";
     const ADMIN_INVOICE_EMAIL = "ebuysupportindia@gmail.com";
     const INACTIVITY_TIMEOUT_MS = 24 * 60 * 60 * 1000;
     const DEFAULT_ADMIN_PIN = "1234";
     const SESSION_KEY = "ebuy_admin_unlocked_at";
+    const STYLE_OVERRIDES_KEY = "ebuy_admin_product_styles";
 
     let db = null;
     let adminProducts = [];
     let adminOrders = [];
+    let productStyleOverrides = JSON.parse(localStorage.getItem(STYLE_OVERRIDES_KEY) || "{}");
     let inactivityInterval = null;
     let lastActivityAt = Date.now();
     let isUnlocked = false;
+
+    function getProductStyle(p) {
+      const local = productStyleOverrides[String(p.id)] || {};
+      return {
+        styleClass: p.style_class || local.styleClass || "",
+        styleCss: p.style_css || local.styleCss || "",
+        badge: p.code_tag || local.badge || ""
+      };
+    }
+
+    function openEditProductModal(id) {
+      if (!isUnlocked) return lockAdminPanel();
+      const p = adminProducts.find((item) => String(item.id) === String(id));
+      if (!p) return showAdminToast("Product not found", true);
+      const st = getProductStyle(p);
+
+      document.getElementById("ep-id").value = p.id;
+      document.getElementById("ep-name").value = p.name || "";
+      document.getElementById("ep-category").value = p.category || "General";
+      document.getElementById("ep-uan").value = p.uan_code || "";
+      document.getElementById("ep-sku").value = p.sku || "";
+      document.getElementById("ep-article").value = p.article || "";
+      document.getElementById("ep-size").value = p.size || "";
+      document.getElementById("ep-stock").value = String(parseStockQty(p.stock_qty));
+      document.getElementById("ep-mrp").value = Number(p.mrp || p.price || 0);
+      document.getElementById("ep-price").value = Number(p.price || 0);
+      document.getElementById("ep-image").value = p.image_url || "";
+      document.getElementById("ep-style-class").value = st.styleClass;
+      document.getElementById("ep-badge").value = st.badge;
+      document.getElementById("ep-style-css").value = st.styleCss;
+
+      syncEditProductPreview();
+      document.getElementById("edit-product-modal").classList.remove("hidden");
+    }
+
+    function closeEditProductModal() {
+      document.getElementById("edit-product-modal").classList.add("hidden");
+    }
+
+    function syncEditProductPreview() {
+      const name = document.getElementById("ep-name").value.trim() || "Product Preview";
+      const imgUrl = document.getElementById("ep-image").value.trim() || FALLBACK_IMG;
+      const styleClass = document.getElementById("ep-style-class").value.trim();
+      const styleCss = document.getElementById("ep-style-css").value.trim();
+      const badge = document.getElementById("ep-badge").value.trim() || "CUSTOM";
+
+      document.getElementById("ep-preview-name").textContent = name;
+      document.getElementById("ep-preview-img").src = imgUrl;
+      document.getElementById("ep-preview-badge").textContent = badge;
+
+      const card = document.getElementById("ep-preview-card");
+      card.className = `w-16 h-16 rounded-xl bg-white border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center ${styleClass}`;
+      card.setAttribute("style", styleCss);
+    }
+
+    async function saveEditedProduct(e) {
+      e.preventDefault();
+      if (!isUnlocked) return lockAdminPanel();
+
+      const btn = document.getElementById("save-edit-product-btn");
+      btn.disabled = true;
+      btn.textContent = "Saving...";
+
+      const id = document.getElementById("ep-id").value;
+      const mrp = Number(document.getElementById("ep-mrp").value || 0);
+      const price = Number(document.getElementById("ep-price").value || 0);
+      const stock_qty = parseStockQty(document.getElementById("ep-stock").value);
+      const discount_percent = mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
+
+      const payload = {
+        name: document.getElementById("ep-name").value.trim(),
+        category: document.getElementById("ep-category").value.trim() || "General",
+        uan_code: document.getElementById("ep-uan").value.trim(),
+        sku: document.getElementById("ep-sku").value.trim(),
+        article: document.getElementById("ep-article").value.trim(),
+        size: document.getElementById("ep-size").value.trim(),
+        mrp,
+        price,
+        discount_percent,
+        stock_qty,
+        image_url: document.getElementById("ep-image").value.trim(),
+        in_stock: stock_qty > 0
+      };
+
+      const styleObj = {
+        styleClass: document.getElementById("ep-style-class").value.trim(),
+        badge: document.getElementById("ep-badge").value.trim(),
+        styleCss: document.getElementById("ep-style-css").value.trim()
+      };
+
+      try {
+        const { error } = await db.from("products").update(payload).eq("id", id);
+        if (error) throw error;
+
+        productStyleOverrides[String(id)] = styleObj;
+        localStorage.setItem(STYLE_OVERRIDES_KEY, JSON.stringify(productStyleOverrides));
+
+        const target = adminProducts.find((item) => String(item.id) === String(id));
+        if (target) Object.assign(target, payload);
+
+        renderAdminProducts();
+        closeEditProductModal();
+        showAdminToast("Product & style updated!");
+      } catch (err) {
+        alert("Update failed: " + (err?.message || err));
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Save Changes";
+      }
+    }
 
     function showAdminToast(msg, isError = false) {
       let t = document.getElementById("ebuy-admin-toast");
@@ -369,6 +549,7 @@
       isUnlocked = false;
       stopSessionWatch();
       sessionStorage.removeItem(SESSION_KEY);
+      closeEditProductModal();
       document.getElementById("lock-reason-msg").textContent = reasonMsg;
       document.getElementById("admin-pin-error").classList.add("hidden");
       document.getElementById("admin-pin-input").value = "";
@@ -465,38 +646,6 @@
       return Number.isFinite(num) ? num : 0;
     }
 
-    function cleanCellText(val) {
-      return String(val ?? "").replace(/\s+/g, " ").trim();
-    }
-
-    function cleanEanCode(val) {
-      if (val === null || val === undefined) return "";
-      const s = String(val).trim();
-      if (!s) return "";
-      if (/^\d+(\.0+)?$/.test(s)) return s.replace(/\.0+$/, "");
-      const num = Number(s);
-      if (Number.isFinite(num) && s.includes("e")) return num.toFixed(0);
-      return s.replace(/\.0+$/, "");
-    }
-
-    function parseSignedStockQty(val) {
-      if (val === null || val === undefined) return 0;
-      const cleaned = String(val).replace(/[^\d.-]/g, "").trim();
-      const num = Number(cleaned);
-      return Number.isFinite(num) ? Math.trunc(num) : 0;
-    }
-
-    function isShiftedRetekSheet(headers) {
-      const set = new Set(headers);
-      return (
-        set.has("retekdept") &&
-        set.has("retekclass") &&
-        set.has("variant") &&
-        set.has("mrp") &&
-        (set.has("sohqty") || set.has("sohwithoutblockedstk"))
-      );
-    }
-
     function extractRowsSmart(wb) {
       for (const sheetName of wb.SheetNames || []) {
         const sheet = wb.Sheets[sheetName];
@@ -505,19 +654,12 @@
 
         let headerIdx = 0;
         let bestScore = -1;
-        const scanLimit = Math.min(matrix.length, 20);
+        const scanLimit = Math.min(matrix.length, 15);
         for (let i = 0; i < scanLimit; i++) {
           const normRow = matrix[i].map(normalizeHeaderKey);
-          const hasRetek = normRow.includes("retekdept") && normRow.includes("retekclass");
-          const hasName = normRow.some(h => [
-            "name", "productname", "itemname", "item", "description", "desc",
-            "title", "product", "articlename", "retekclass"
-          ].includes(h));
-          const hasPrice = normRow.some(h => [
-            "price", "sellingprice", "rate", "mrp", "amount", "netprice",
-            "netrate", "sp", "offerprice"
-          ].includes(h));
-          const score = (hasRetek ? 5 : 0) + (hasName ? 2 : 0) + (hasPrice ? 2 : 0);
+          const hasName = normRow.some(h => ["name", "productname", "itemname", "item", "description", "desc", "title", "article"].includes(h));
+          const hasPrice = normRow.some(h => ["price", "sellingprice", "rate", "mrp", "amount", "netprice", "netrate", "sp", "offerprice"].includes(h));
+          const score = (hasName ? 2 : 0) + (hasPrice ? 2 : 0);
           if (score > bestScore) {
             bestScore = score;
             headerIdx = i;
@@ -525,63 +667,19 @@
         }
 
         const headers = matrix[headerIdx].map(normalizeHeaderKey);
-        const shiftedRetek = isShiftedRetekSheet(headers);
         const dataRows = matrix.slice(headerIdx + 1);
         const parsed = [];
-        let skippedZeroOrInvalid = 0;
 
         for (const row of dataRows) {
-          if (!row || row.every(v => cleanCellText(v) === "")) continue;
+          if (!row || row.every(v => String(v || "").trim() === "")) continue;
           const map = {};
           headers.forEach((h, idx) => {
             if (h) map[h] = row[idx];
           });
 
-          if (shiftedRetek) {
-            const plantVal = cleanCellText(map["plant"]);
-            if (!/^\d+$/.test(plantVal)) {
-              skippedZeroOrInvalid++;
-              continue;
-            }
-
-            const brand = cleanCellText(map["retekdept"]) || "Van Heusen";
-            const itemType = cleanCellText(map["retekclass"]) || "Apparel";
-            const styleSku = cleanCellText(map["variant"]);
-            const sizeVal = cleanCellText(map["sleeve"]);
-            const sleeveVal = cleanCellText(map["stylecode"]);
-            const eanVal = cleanEanCode(map["ean"]);
-            const mrp = parseMoneyNumber(map["mrp"]);
-            const stockRaw = map["sohqty"] !== "" && map["sohqty"] !== undefined
-              ? map["sohqty"]
-              : map["sohwithoutblockedstk"];
-            const stockQty = parseSignedStockQty(stockRaw);
-
-            if (!styleSku || mrp <= 0 || stockQty <= 0) {
-              skippedZeroOrInvalid++;
-              continue;
-            }
-
-            const nameParts = [brand, itemType, sizeVal ? `(${sizeVal})` : "", styleSku].filter(Boolean);
-            parsed.push({
-              name: nameParts.join(" ").trim(),
-              category: itemType,
-              uan_code: eanVal,
-              sku: styleSku,
-              article: sleeveVal ? `${styleSku} / ${sleeveVal}` : styleSku,
-              size: sizeVal,
-              mrp,
-              price: mrp,
-              discount_percent: 0,
-              stock_qty: stockQty,
-              image_url: getDefaultProductImage(itemType),
-              in_stock: stockQty > 0
-            });
-            continue;
-          }
-
-          const name = cleanCellText(pickFirstValue(map, [
+          const name = String(pickFirstValue(map, [
             "name", "productname", "itemname", "description", "desc", "item", "title", "product", "articlename"
-          ]));
+          ])).trim();
 
           const mrpRaw = parseMoneyNumber(pickFirstValue(map, ["mrp", "maxretailprice", "listprice"]));
           const priceRaw = parseMoneyNumber(pickFirstValue(map, [
@@ -590,66 +688,33 @@
           const price = priceRaw > 0 ? priceRaw : mrpRaw;
           const mrp = mrpRaw > 0 ? mrpRaw : price;
 
-          if (!name || price <= 0) {
-            skippedZeroOrInvalid++;
-            continue;
-          }
+          if (!name || price <= 0) continue;
 
           const stockRaw = pickFirstValue(map, [
             "stockqty", "stock", "quantity", "qty", "availqty", "availableqty", "available"
           ]);
           const stock_qty = stockRaw === "" ? 0 : parseStockQty(stockRaw);
           const discount_percent = mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
-          const categoryVal = cleanCellText(pickFirstValue(map, ["category", "cat", "department", "group"]) || "General");
-          const rawImg = cleanCellText(pickFirstValue(map, ["imageurl", "image", "img", "photo"]));
 
           parsed.push({
             name,
-            category: categoryVal,
-            uan_code: cleanEanCode(pickFirstValue(map, ["uancode", "uan", "ean", "barcode"])),
-            sku: cleanCellText(pickFirstValue(map, ["sku", "skucode", "itemcode"])),
-            article: cleanCellText(pickFirstValue(map, ["article", "articleno", "stylecode", "model"])),
-            size: cleanCellText(pickFirstValue(map, ["size", "sz"])),
+            category: String(pickFirstValue(map, ["category", "cat", "department", "group"]) || "General").trim(),
+            uan_code: String(pickFirstValue(map, ["uancode", "uan", "ean", "barcode"]) || "").trim(),
+            sku: String(pickFirstValue(map, ["sku", "skucode", "itemcode"]) || "").trim(),
+            article: String(pickFirstValue(map, ["article", "articleno", "stylecode", "model"]) || "").trim(),
+            size: String(pickFirstValue(map, ["size", "sz"]) || "").trim(),
             mrp,
             price,
             discount_percent,
             stock_qty,
-            image_url: rawImg || getDefaultProductImage(categoryVal),
+            image_url: String(pickFirstValue(map, ["imageurl", "image", "img", "photo"]) || "").trim(),
             in_stock: stock_qty > 0
           });
         }
 
-        if (parsed.length) return { rows: parsed, sheetName, skippedZeroOrInvalid, shiftedRetek };
+        if (parsed.length) return { rows: parsed, sheetName };
       }
-      return { rows: [], sheetName: "", skippedZeroOrInvalid: 0, shiftedRetek: false };
-    }
-
-    async function handleSingleImageFile(input) {
-      const file = input?.files?.[0];
-      if (!file) return;
-      const urlInput = document.getElementById("p-image");
-      const preview = document.getElementById("p-image-preview");
-
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (preview && typeof reader.result === "string") preview.src = reader.result;
-      };
-      reader.readAsDataURL(file);
-
-      if (db?.storage) {
-        const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
-        const path = `products/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-        const { error } = await db.storage.from("product-images").upload(path, file, { upsert: false });
-        if (!error) {
-          const { data } = db.storage.from("product-images").getPublicUrl(path);
-          if (data?.publicUrl && urlInput) {
-            urlInput.value = data.publicUrl;
-            showAdminToast("Photo uploaded to Storage!");
-            return;
-          }
-        }
-      }
-      showAdminToast("Storage bucket not found; auto category image will be used if URL is empty.");
+      return { rows: [], sheetName: "" };
     }
 
     async function addSingleProduct(e) {
@@ -660,12 +725,10 @@
       const price = Number(document.getElementById("p-price").value || 0);
       const stock_qty = parseStockQty(document.getElementById("p-stock").value);
       const discount_percent = mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
-      const categoryVal = document.getElementById("p-category").value.trim() || "General";
-      const imgVal = document.getElementById("p-image").value.trim();
 
       const payload = {
         name: document.getElementById("p-name").value.trim(),
-        category: categoryVal,
+        category: document.getElementById("p-category").value.trim() || "General",
         uan_code: document.getElementById("p-uan").value.trim(),
         sku: document.getElementById("p-sku").value.trim(),
         article: document.getElementById("p-article").value.trim(),
@@ -674,7 +737,7 @@
         price,
         discount_percent,
         stock_qty,
-        image_url: imgVal || getDefaultProductImage(categoryVal),
+        image_url: document.getElementById("p-image").value.trim(),
         in_stock: stock_qty > 0
       };
 
@@ -685,7 +748,6 @@
         if (error) throw error;
         document.getElementById("add-product-form").reset();
         document.getElementById("p-stock").value = "0";
-        document.getElementById("p-image-preview").src = FALLBACK_IMG;
         await loadAdminProducts();
         alert("Product added!");
       } catch (err) {
@@ -712,7 +774,7 @@
       try {
         const buf = await file.arrayBuffer();
         const wb = XLSX.read(buf, { type: "array" });
-        const { rows: products, sheetName, skippedZeroOrInvalid, shiftedRetek } = extractRowsSmart(wb);
+        const { rows: products, sheetName } = extractRowsSmart(wb);
 
         if (!products.length) {
           const firstHeaders = wb.SheetNames?.length
@@ -733,9 +795,7 @@
           inserted += batch.length;
         }
 
-        const modeNote = shiftedRetek ? " (Retek shifted format auto-fixed)" : "";
-        const skipNote = skippedZeroOrInvalid > 0 ? ` • ${skippedZeroOrInvalid} invalid/0-stock rows skipped` : "";
-        statusEl.textContent = `Success! ${inserted} products "${sheetName}" se live catalog mein add ho gaye${modeNote}${skipNote}.`;
+        statusEl.textContent = `Success! ${inserted} products "${sheetName}" se live catalog mein add ho gaye.`;
         fileInput.value = "";
         await loadAdminProducts();
       } catch (err) {
@@ -791,11 +851,11 @@
       document.getElementById("admin-products-list").innerHTML = list.map((p) => {
         const stockQty = parseStockQty(p.stock_qty);
         const safeId = escapeHtml(p.id);
-        const imgSrc = p.image_url || getDefaultProductImage(p.category);
+        const st = getProductStyle(p);
         return `
-        <div class="border border-slate-200 rounded-2xl p-3 flex flex-col justify-between gap-2 bg-slate-50/80">
+        <div class="border border-slate-200 rounded-2xl p-3 flex flex-col justify-between gap-2 bg-slate-50/80 ${escapeHtml(st.styleClass)}" style="${escapeHtml(st.styleCss)}">
           <div class="flex gap-3">
-            <img src="${escapeHtml(imgSrc)}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-16 h-16 rounded-xl object-cover bg-white shrink-0 border border-slate-200" />
+            <img src="${escapeHtml(p.image_url) || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-16 h-16 rounded-xl object-cover bg-white shrink-0 border border-slate-200" />
             <div class="min-w-0 flex-1">
               <div class="flex items-center justify-between gap-1 flex-wrap">
                 <span class="text-[10px] font-extrabold text-[#2874f0] uppercase">${escapeHtml(p.category || "General")}</span>
@@ -803,7 +863,10 @@
               </div>
               <div class="text-xs font-extrabold truncate text-slate-900 mt-0.5">${escapeHtml(p.name)}</div>
               <div class="text-[10px] text-slate-500">${escapeHtml(p.size || "-")} • ${escapeHtml(p.sku || "-")}</div>
-              <div class="text-xs font-bold mt-0.5 text-slate-900">₹${Number(p.price || 0).toLocaleString("en-IN")} ${p.mrp > p.price ? `<span class="text-slate-400 line-through text-[10px]">₹${Number(p.mrp).toLocaleString("en-IN")}</span>` : ""}</div>
+              <div class="flex items-center gap-1.5 flex-wrap mt-0.5">
+                <span class="text-xs font-bold text-slate-900">₹${Number(p.price || 0).toLocaleString("en-IN")} ${p.mrp > p.price ? `<span class="text-slate-400 line-through text-[10px]">₹${Number(p.mrp).toLocaleString("en-IN")}</span>` : ""}</span>
+                ${st.badge ? `<span class="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[9px] font-extrabold">${escapeHtml(st.badge)}</span>` : ""}
+              </div>
             </div>
           </div>
 
@@ -812,6 +875,9 @@
             <input id="stock-input-${safeId}" type="number" min="0" step="1" value="${stockQty}"
               class="w-full px-2 py-1.5 border border-slate-300 rounded-xl text-xs font-extrabold text-center bg-white outline-none focus:border-[#2874f0]" />
             <button type="button" onclick="stepStockInput('${safeId}', 1)" class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-extrabold hover:bg-slate-100">+</button>
+            <button type="button" onclick="openEditProductModal('${safeId}')" class="px-2.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold shrink-0">
+              Edit
+            </button>
             <button type="button" onclick="saveProductStock('${safeId}')" class="px-3 py-1.5 rounded-xl bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-extrabold shrink-0">
               Save
             </button>
@@ -830,6 +896,8 @@
       if (!confirm("Delete this product?")) return;
       const { error } = await db.from("products").delete().eq("id", id);
       if (error) return alert(error.message);
+      delete productStyleOverrides[String(id)];
+      localStorage.setItem(STYLE_OVERRIDES_KEY, JSON.stringify(productStyleOverrides));
       loadAdminProducts();
     }
 
@@ -887,7 +955,7 @@
       const items = Array.isArray(o.items) ? o.items : [];
 
       const itemsHtml = items.map((i) => {
-        const imgSrc = i.image_url && /^(https?:\/\/|data:image\/)/i.test(i.image_url) ? i.image_url : FALLBACK_IMG;
+        const imgSrc = i.image_url && /^https?:\/\//i.test(i.image_url) ? i.image_url : FALLBACK_IMG;
         const itemMrp = Number(i.mrp || i.price || 0);
         const itemPrice = Number(i.price || 0);
         const qty = Number(i.qty || 1);
