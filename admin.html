@@ -1117,6 +1117,34 @@
       copyText(addr, "Address Copied");
     }
 
+    function resolveItemImageUrl(item) {
+      const direct = item?.image_url || item?.image || item?.img || item?.photo || item?.thumbnail || "";
+      if (typeof direct === "string" && direct.trim()) {
+        const s = direct.trim();
+        if (/^(https?:\/\/|data:image\/|blob:)/i.test(s)) return s;
+      }
+      const sku = String(item?.sku || "").trim().toLowerCase();
+      const name = String(item?.name || "").trim().toLowerCase();
+      if (adminProducts.length) {
+        const matched = adminProducts.find((p) => {
+          const pSku = String(p.sku || "").trim().toLowerCase();
+          const pName = String(p.name || "").trim().toLowerCase();
+          if (sku && pSku && pSku === sku && p.image_url) return true;
+          if (name && pName && (pName === name || name.includes(pName) || pName.includes(name)) && p.image_url) return true;
+          return false;
+        });
+        if (matched?.image_url) return String(matched.image_url).trim();
+      }
+      return FALLBACK_IMG;
+    }
+
+    function normalizePaymentMode(o) {
+      const raw = String(o?.payment_method || o?.payment_mode || "").trim();
+      if (/upi/i.test(raw)) return "UPI";
+      if (/cod|cash/i.test(raw)) return "COD";
+      return raw || "COD";
+    }
+
     function computeInvoiceBreakdown(o) {
       const items = Array.isArray(o.items) ? o.items : [];
       const mrpSubtotal = items.reduce((s, i) => s + Number(i.mrp || i.price || 0) * Number(i.qty || 1), 0);
@@ -1151,10 +1179,10 @@
       const b = computeInvoiceBreakdown(o);
       const items = Array.isArray(o.items) ? o.items : [];
       const cleanAddr = cleanAddressText(o);
-      const paymentLabel = (o.payment_method || "COD").trim();
+      const paymentMode = normalizePaymentMode(o);
 
       const itemsHtml = items.map((i) => {
-        const imgSrc = i.image_url && /^https?:\/\//i.test(i.image_url) ? i.image_url : FALLBACK_IMG;
+        const imgSrc = resolveItemImageUrl(i);
         const itemMrp = Number(i.mrp || i.price || 0);
         const itemPrice = Number(i.price || 0);
         const qty = Number(i.qty || 1);
@@ -1162,7 +1190,7 @@
         return `
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-bottom:1px solid #e2e8f0;padding:12px 0;">
             <div style="display:flex;align-items:flex-start;gap:10px;min-width:0;">
-              <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(i.name || "Item")}" width="54" height="54" style="display:block;width:54px;height:54px;object-fit:cover;border-radius:10px;border:1px solid #e2e8f0;flex-shrink:0;" />
+              <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(i.name || "Item")}" width="54" height="54" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" style="display:block;width:54px;height:54px;object-fit:cover;border-radius:10px;border:1px solid #e2e8f0;flex-shrink:0;" />
               <div style="min-width:0;">
                 <div style="font-weight:800;color:#0f172a;font-size:13px;">${escapeHtml(i.name || "Item")} &times; ${qty}</div>
                 <div style="font-size:11px;color:#64748b;margin-top:3px;">${escapeHtml(i.size || "-")} &bull; ${escapeHtml(i.sku || "-")}${itemDisc > 0 ? ` &bull; <span style="color:#15803d;font-weight:800;">${itemDisc}% OFF</span>` : ""}</div>
@@ -1185,7 +1213,7 @@
           </div>
           <div style="text-align:right;">
             <span style="display:inline-block;background:#ffe500;color:#0f172a;font-weight:800;font-size:10px;padding:3px 9px;border-radius:999px;">${escapeHtml(o.order_number)}</span>
-            <div style="font-size:13px;color:#ffffff;margin-top:8px;font-weight:800;letter-spacing:0.03em;">${escapeHtml(paymentLabel)}</div>
+            <div style="font-size:13px;color:#ffffff;margin-top:8px;font-weight:800;letter-spacing:0.03em;">${escapeHtml(paymentMode)}</div>
           </div>
         </div>
 
@@ -1196,7 +1224,7 @@
           <div style="color:#334155;margin-top:2px;">${escapeHtml(cleanAddr)}</div>
           <div style="margin-top:10px;">
             <span style="display:inline-block;background:${statusBg};color:${statusFg};font-weight:800;font-size:11px;padding:3px 10px;border-radius:999px;">${escapeHtml(o.payment_status || "")}</span>
-            <div style="font-size:12px;color:#0f172a;margin-top:8px;font-weight:700;">Order: ${escapeHtml(o.order_status || "")}</div>
+            <div style="font-size:12px;color:#0f172a;margin-top:8px;font-weight:700;">Payment Mode: <span style="color:#2874f0;font-weight:800;">${escapeHtml(paymentMode)}</span> &bull; Order: ${escapeHtml(o.order_status || "")}</div>
             ${cancelReason ? `<div style="font-size:11px;color:#b91c1c;margin-top:4px;font-weight:700;">Cancel Reason: ${escapeHtml(cancelReason)}</div>` : ""}
           </div>
         </div>
@@ -1212,9 +1240,9 @@
           <div style="display:flex;justify-content:space-between;"><span style="color:#475569;">Subtotal (MRP)</span><b>&#8377;${b.mrpSubtotal.toLocaleString("en-IN")}</b></div>
           <div style="display:flex;justify-content:space-between;color:#15803d;"><span>Offer Discount</span><b>- &#8377;${b.discountAmt.toLocaleString("en-IN")}</b></div>
           <div style="display:flex;justify-content:space-between;"><span style="color:#475569;">Taxable Value</span><b>&#8377;${b.taxableAmt.toLocaleString("en-IN")}</b></div>
-          <div style="display:flex;justify-content:space-between;"><span style="color:#475569;">CGST (9%)</span><b>&#8377;${b.cgstAmt.toLocaleString("en-IN")}</b></div>
-          <div style="display:flex;justify-content:space-between;"><span style="color:#475569;">SGST (9%)</span><b>&#8377;${b.sgstAmt.toLocaleString("en-IN")}</b></div>
-          <div style="display:flex;justify-content:space-between;"><span style="color:#0f172a;">Delivery Charge</span><b style="color:#2874f0;">FREE</b></div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:#475569;">CGST (9%)</span><b style="color:#2874f0;">&#8377;${b.cgstAmt.toLocaleString("en-IN")}</b></div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:#475569;">SGST (9%)</span><b style="color:#2874f0;">&#8377;${b.sgstAmt.toLocaleString("en-IN")}</b></div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:#475569;">Shipment Charge</span><b style="color:#2874f0;">FREE</b></div>
         </div>
 
         <div style="background:#eff6ff;border-top:2px solid #2874f0;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;">
@@ -1330,6 +1358,7 @@
       cardsBox.innerHTML = filtered.length ? filtered.map((o) => {
         const items = Array.isArray(o.items) ? o.items : [];
         const cancelReason = extractCancelReason(o);
+        const paymentMode = normalizePaymentMode(o);
         const itemsHtml = items.length
           ? `<div class="mt-2 pt-2 border-t border-slate-200 space-y-1">
               ${items.map(i => `<div class="flex justify-between text-[11px] text-slate-700"><span>${escapeHtml(i.name || "Item")} × ${Number(i.qty || 1)}</span><b>₹${Number((i.price || 0) * (i.qty || 1)).toLocaleString("en-IN")}</b></div>`).join("")}
@@ -1360,7 +1389,7 @@
             ` : ""}
 
             <div class="flex items-center justify-between flex-wrap gap-2 pt-1 text-[11px]">
-              <span>Payment: <b>${escapeHtml(o.payment_method)}</b> (${escapeHtml(o.payment_status)}) • Total: <b class="text-slate-900">₹${Number(o.total_amount || 0).toLocaleString("en-IN")}</b></span>
+              <span>Payment: <b>${escapeHtml(paymentMode)}</b> (${escapeHtml(o.payment_status)}) • Total: <b class="text-slate-900">₹${Number(o.total_amount || 0).toLocaleString("en-IN")}</b></span>
               <div class="flex items-center gap-3 shrink-0">
                 <button type="button" onclick="copyText('${escapeHtml(o.phone || "")}', 'Phone Copied')" class="text-[#2874f0] font-bold hover:underline">Copy Phone</button>
                 <button type="button" onclick="copyOrderAddress('${escapeHtml(o.order_number)}')" class="text-emerald-700 font-bold hover:underline">Copy Address</button>
