@@ -604,15 +604,23 @@
     function getOrderReview(order) {
       const key = String(order?.order_number || "");
       const local = orderReviewsMap[key] || {};
-      const rating = Number(local.rating ?? order?.rating ?? 0) || 0;
-      const comment = String(local.comment ?? order?.review_comment ?? "");
-      return { rating, comment };
+      const meta = parseOrderMetadata(order?.metadata);
+      const rating = Number(local.rating ?? order?.rating ?? meta?.rating ?? 0) || 0;
+      const comment = String(local.comment ?? order?.review_comment ?? meta?.review_comment ?? "");
+      const submitted = Boolean(
+        local.submitted ??
+        order?.review_submitted ??
+        meta?.review_submitted ??
+        (rating > 0 && comment.trim().length > 0)
+      );
+      return { rating, comment, submitted };
     }
 
-    function saveLocalOrderReview(orderNumber, rating, comment) {
+    function saveLocalOrderReview(orderNumber, rating, comment, submitted = false) {
       orderReviewsMap[String(orderNumber)] = {
         rating: Number(rating) || 0,
         comment: String(comment || ""),
+        submitted: Boolean(submitted),
         updated_at: new Date().toISOString()
       };
       localStorage.setItem(REVIEWS_STORAGE_KEY, JSON.stringify(orderReviewsMap));
@@ -621,42 +629,87 @@
     function setOrderRatingDraft(orderNumber, starValue) {
       const o = cachedOrdersList.find(x => x.order_number === orderNumber);
       const current = getOrderReview(o || { order_number: orderNumber });
+      if (current.submitted) return;
       const commentInput = document.getElementById(`review-comment-${orderNumber}`);
       const commentVal = commentInput ? commentInput.value : current.comment;
-      saveLocalOrderReview(orderNumber, starValue, commentVal);
+      saveLocalOrderReview(orderNumber, starValue, commentVal, false);
       if (o) {
         o.rating = starValue;
         o.review_comment = commentVal;
       }
       renderOrderCards(cachedOrdersList);
-      if (db) {
-        db.from("orders")
-          .update({ rating: starValue, review_comment: commentVal })
-          .eq("order_number", orderNumber)
-          .then(() => {});
-      }
     }
 
     async function saveOrderReview(orderNumber) {
       const o = cachedOrdersList.find(x => x.order_number === orderNumber);
       const current = getOrderReview(o || { order_number: orderNumber });
+      if (current.submitted) return;
+
       const commentInput = document.getElementById(`review-comment-${orderNumber}`);
       const commentVal = (commentInput ? commentInput.value : current.comment || "").trim();
       const ratingVal = current.rating || 0;
 
-      saveLocalOrderReview(orderNumber, ratingVal, commentVal);
+      if (!ratingVal && !commentVal) {
+        return showEbuyToast("Rating ya comment select/likhein.", "error");
+      }
+
+      saveLocalOrderReview(orderNumber, ratingVal, commentVal, true);
       if (o) {
         o.rating = ratingVal;
         o.review_comment = commentVal;
+        o.review_submitted = true;
       }
 
       if (db) {
         try {
-          await db.from("orders")
-            .update({ rating: ratingVal || null, review_comment: commentVal || null })
-            .eq("order_number", orderNumber);
+          const filterCol = o?.id ? "id" : "order_number";
+          const filterVal = o?.id ? o.id : orderNumber;
+          const nextMeta = {
+            ...parseOrderMetadata(o?.metadata),
+            rating: ratingVal || null,
+            review_comment: commentVal || null,
+            review_submitted: true,
+            review_submitted_at: new Date().toISOString()
+          };
+          const nextHistory = [
+            ...(Array.isArray(o?.tracking_history) ? o.tracking_history : []),
+            {
+              status: "Review Submitted",
+              rating: ratingVal || null,
+              comment: commentVal || "",
+              time: new Date().toLocaleString()
+            }
+          ];
+
+          let { error } = await db.from("orders")
+            .update({
+              rating: ratingVal || null,
+              review_comment: commentVal || null,
+              review_submitted: true,
+              metadata: nextMeta,
+              tracking_history: nextHistory
+            })
+            .eq(filterCol, filterVal);
+
+          if (error && /review_submitted|metadata|column/i.test(error.message || "")) {
+            const retry = await db.from("orders")
+              .update({
+                rating: ratingVal || null,
+                review_comment: commentVal || null,
+                tracking_history: nextHistory
+              })
+              .eq(filterCol, filterVal);
+            error = retry.error;
+          }
+          if (error) {
+            await db.from("orders")
+              .update({ rating: ratingVal || null, review_comment: commentVal || null })
+              .eq(filterCol, filterVal);
+          }
         } catch (_e) {}
       }
+
+      renderOrderCards(cachedOrdersList);
       showEbuyToast("Rating & comment submitted!", "success", 1);
     }
 
@@ -2013,8 +2066,8 @@
         const cancelReason = o.order_status === "Cancelled" ? getOrderCancelReason(o) : "";
         const review = getOrderReview(o);
         const starsHtml = [1, 2, 3, 4, 5].map(n => `
-          <button type="button" onclick="setOrderRatingDraft('${o.order_number}', ${n})"
-            class="text-lg leading-none ${n <= review.rating ? "text-amber-400" : "text-slate-300"} hover:text-amber-400">★</button>
+          <button type="button" ${review.submitted ? "disabled" : `onclick="setOrderRatingDraft('${o.order_number}', ${n})"`}
+            class="text-lg leading-none ${n <= review.rating ? "text-amber-400" : "text-slate-300"} ${review.submitted ? "cursor-default" : "hover:text-amber-400"}">★</button>
         `).join("");
 
         return `
@@ -2039,13 +2092,16 @@
                   <span class="text-[11px] font-extrabold text-slate-800">Rating &amp; Comment</span>
                   <div class="flex items-center gap-0.5">${starsHtml}</div>
                 </div>
-                <textarea id="review-comment-${o.order_number}" rows="2" placeholder="Write your comment (optional)..."
-                  class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs outline-none focus:border-[#2874f0]">${review.comment.replace(/</g, "&lt;")}</textarea>
+                <textarea id="review-comment-${o.order_number}" rows="2" ${review.submitted ? "disabled" : ""} placeholder="Write your comment (optional)..."
+                  class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs outline-none focus:border-[#2874f0] disabled:bg-slate-100 disabled:text-slate-600">${review.comment.replace(/</g, "&lt;")}</textarea>
                 <div class="flex justify-end">
-                  <button type="button" onclick="saveOrderReview('${o.order_number}')"
-                    class="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold">
-                    Submit
-                  </button>
+                  ${review.submitted
+                    ? `<span class="px-3.5 py-1.5 rounded-lg bg-emerald-100 text-emerald-800 text-[11px] font-extrabold">Submitted ✓</span>`
+                    : `<button type="button" onclick="saveOrderReview('${o.order_number}')"
+                        class="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold">
+                        Submit
+                      </button>`
+                  }
                 </div>
               </div>
             ` : ""}
