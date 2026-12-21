@@ -672,17 +672,23 @@
       return sizes[index % sizes.length];
     }
 
-    function getItemStyleCode(item, index = 0) {
-      const raw = String(item?.style_code || item?.styleCode || item?.sku || "").trim();
+    function getItemUanCode(item, index = 0) {
+      const raw = String(item?.uan_code || item?.uanCode || item?.uan || "").trim();
       if (raw) return raw;
-      const seed = String(item?.id || item?.name || `item-${index}`).replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 6) || "STY";
-      return `STY-${seed}-${index + 1}`;
+      const seed = String(item?.id || item?.name || `uan-${index}`)
+        .replace(/[^a-zA-Z0-9]/g, "")
+        .toUpperCase()
+        .slice(0, 8) || "UAN";
+      return `${seed}${index + 1}`;
     }
 
     function getItemArticleCode(item, index = 0) {
-      const raw = String(item?.article || item?.article_code || item?.articleCode || item?.uan_code || "").trim();
-      if (raw && raw !== getItemStyleCode(item, index)) return raw;
-      const seed = String(item?.id || item?.name || `art-${index}`).replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 6) || "ART";
+      const raw = String(item?.article || item?.article_code || item?.articleCode || item?.sku || "").trim();
+      if (raw) return raw;
+      const seed = String(item?.id || item?.name || `art-${index}`)
+        .replace(/[^a-zA-Z0-9]/g, "")
+        .toUpperCase()
+        .slice(0, 8) || "ART";
       return `ART-${seed}-${index + 1}`;
     }
 
@@ -1917,6 +1923,7 @@
       const taxableAmt = Math.round((netAmount / (1 + gstRate / 100)) * 100) / 100;
       const totalGst = Math.max(0, Math.round((netAmount - taxableAmt) * 100) / 100);
       const halfGst = Math.round((totalGst / 2) * 100) / 100;
+      const hasOffer = discountAmt > 0;
 
       return {
         mrpSubtotal,
@@ -1928,7 +1935,9 @@
         cgstAmt: halfGst,
         sgstAmt: Math.round((totalGst - halfGst) * 100) / 100,
         totalGst,
-        offerName: discountAmt > 0 ? "eBuy Instant Deal" : "No Coupon Applied",
+        hasOffer,
+        offerName: hasOffer ? "Offer Applied: eBuy Instant Deal" : "No Coupon Applied",
+        savedLabel: hasOffer ? `You Saved &#8377;${discountAmt.toLocaleString("en-IN")}` : "Saved &#8377;0",
         gstin: SUPABASE_CONFIG.GSTIN || "07AABCE1234F1Z5"
       };
     }
@@ -1947,9 +1956,9 @@
         const itemPrice = Number(i.price || 0);
         const itemDisc = itemMrp > itemPrice ? Math.round(((itemMrp - itemPrice) / itemMrp) * 100) : 0;
         const sizeLabel = getItemSize(i, idx);
-        const styleCode = getItemStyleCode(i, idx);
         const articleCode = getItemArticleCode(i, idx);
-        return `<table width="100%" cellpadding="0" cellspacing="0" style="border-bottom:1px solid #e2e8f0;padding:8px 0;"><tr><td width="72" valign="middle" style="padding-right:10px;"><img src="${imgSrc}" alt="${i.name}" width="64" height="64" style="display:block;width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;" /></td><td valign="middle" style="font-size:12px;line-height:1.45;color:#0f172a;"><strong>${i.name}</strong>${itemDisc > 0 ? ` <span style="background:#dcfce7;color:#15803d;font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;">${itemDisc}% OFF</span>` : ""}<br/><span style="color:#64748b;">Size: ${sizeLabel} &bull; Style: ${styleCode} &bull; Article: ${articleCode}</span><br/><span>Qty: ${i.qty} &times; &#8377;${itemPrice}${itemMrp > itemPrice ? ` <s style="color:#94a3b8;">&#8377;${itemMrp}</s>` : ""} = <strong>&#8377;${itemPrice * i.qty}</strong></span></td></tr></table>`;
+        const uanCode = getItemUanCode(i, idx);
+        return `<table width="100%" cellpadding="0" cellspacing="0" style="border-bottom:1px solid #e2e8f0;padding:8px 0;"><tr><td width="72" valign="middle" style="padding-right:10px;"><img src="${imgSrc}" alt="${i.name}" width="64" height="64" style="display:block;width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;" /></td><td valign="middle" style="font-size:12px;line-height:1.45;color:#0f172a;"><strong>${i.name}</strong>${itemDisc > 0 ? ` <span style="background:#dcfce7;color:#15803d;font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;">${itemDisc}% OFF</span>` : ""}<br/><span style="color:#64748b;">Article: ${articleCode} &bull; Size: ${sizeLabel} &bull; UAN: ${uanCode}</span><br/><span>Qty: ${i.qty} &times; &#8377;${itemPrice}${itemMrp > itemPrice ? ` <s style="color:#94a3b8;">&#8377;${itemMrp}</s>` : ""} = <strong>&#8377;${itemPrice * i.qty}</strong></span></td></tr></table>`;
       }).join("");
 
       const params = {
@@ -2221,21 +2230,21 @@
         </div>
         <div style="padding:8px 16px;background:#fefce8;border-bottom:1px solid #fef08a;display:flex;justify-content:space-between;font-size:11px;font-weight:800;">
           <span style="color:#854d0e;">${b.offerName}</span>
-          <span style="color:#15803d;">Saved &#8377;${b.discountAmt.toLocaleString("en-IN")}</span>
+          <span style="color:#15803d;">${b.savedLabel}</span>
         </div>
         <div style="padding:8px 16px;">
           ${(o.items || []).map((i, idx) => {
             const imgSrc = resolveInvoiceItemImage(i);
             const sizeLabel = getItemSize(i, idx);
-            const styleCode = getItemStyleCode(i, idx);
             const articleCode = getItemArticleCode(i, idx);
+            const uanCode = getItemUanCode(i, idx);
             return `
             <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px dashed #e2e8f0;padding:8px 0;">
               <div style="display:flex;align-items:center;gap:10px;min-width:0;">
                 <img src="${imgSrc}" alt="${i.name || "Product"}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" style="width:44px;height:44px;border-radius:8px;object-fit:cover;border:1px solid #e2e8f0;background:#fff;flex-shrink:0;" />
                 <div style="min-width:0;">
                   <div style="font-weight:700;color:#0f172a;">${i.name} <span style="color:#2874f0;">&times; ${i.qty}</span></div>
-                  <div style="font-size:10px;color:#64748b;">Size: ${sizeLabel} &bull; Style: ${styleCode} &bull; Article: ${articleCode}</div>
+                  <div style="font-size:10px;color:#64748b;">Article: ${articleCode} &bull; Size: ${sizeLabel} &bull; UAN: ${uanCode}</div>
                 </div>
               </div>
               <b style="color:#0f172a;white-space:nowrap;">&#8377;${i.price * i.qty}</b>
