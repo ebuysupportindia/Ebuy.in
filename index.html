@@ -411,9 +411,9 @@
         <span class="px-2.5 py-0.5 rounded-full bg-blue-100 text-[#1d4ed8] text-[10px] font-extrabold uppercase">UPI Payment Status</span>
         <span id="upi-confirm-timer" class="text-xs font-extrabold text-rose-600">03:00</span>
       </div>
-      <h3 class="text-base font-extrabold text-slate-900">Kya UPI payment successful ho gaya?</h3>
+      <h3 class="text-base font-extrabold text-slate-900">Has your UPI payment been completed?</h3>
       <p class="text-xs text-slate-600 leading-relaxed">
-        Order <strong id="upi-confirm-order-no" class="text-[#2874f0]"></strong> (<strong id="upi-confirm-amount"></strong>). Payment successful hote hi order confirm hoga; payment nahi hua to order auto-cancel ho jayega.
+        Order <strong id="upi-confirm-order-no" class="text-[#2874f0]"></strong> (<strong id="upi-confirm-amount"></strong>). Your order will be confirmed once payment succeeds; if unpaid, it will be auto-cancelled.
       </p>
       <div class="grid grid-cols-2 gap-2 pt-1">
         <button type="button" onclick="confirmPendingUpiOrder()" class="bg-[#2874f0] hover:bg-blue-700 text-white font-extrabold py-2.5 rounded-xl text-xs">
@@ -1724,7 +1724,7 @@
         confirmed,
         mailRes.sent
           ? `Emailed to ${confirmed.customer_email} (Bcc: ${ADMIN_INVOICE_EMAIL})`
-          : `Mail notice: ${mailRes.reason || "Check EmailJS"}`
+          : ""
       );
       showEbuyToast("Order Successfully", "success", 1);
     }
@@ -1752,7 +1752,7 @@
       }
 
       pendingUpiOrder = null;
-      showEbuyToast("Payment nahi hua — Order Cancel", "error", 1);
+      showEbuyToast("Payment not completed — Order Cancelled", "error", 1);
     }
 
     function buildOrderPayload(method, payStatus, upiRef) {
@@ -1841,7 +1841,7 @@
           payload,
           mailRes.sent
             ? `Emailed to ${payload.customer_email} (Bcc: ${ADMIN_INVOICE_EMAIL})`
-            : `Mail notice: ${mailRes.reason || "Check EmailJS"}`
+            : ""
         );
         showEbuyToast("Order Successfully", "success", 1);
       } finally {
@@ -1855,6 +1855,9 @@
       const statusBg = isRefundOrCancel ? "#fee2e2" : isPaid ? "#dcfce7" : "#fef3c7";
       const statusFg = isRefundOrCancel ? "#b91c1c" : isPaid ? "#15803d" : "#b45309";
       const b = computeInvoiceBreakdown(o);
+      const mailHtml = mailText
+        ? `<div style="color:#64748b;font-size:10px;margin-top:2px;">${mailText}</div>`
+        : "";
 
       document.getElementById("invoice-printable-area").innerHTML = `
         <div style="background:linear-gradient(90deg,#2874f0 0%,#3b82f6 65%,#1e40af 100%);color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:flex-start;">
@@ -1874,7 +1877,7 @@
             <div style="font-weight:800;color:#0f172a;margin-top:2px;">${o.customer_name} • ${o.phone || "N/A"}</div>
             <div style="color:#334155;margin-top:1px;">${o.customer_email}</div>
             <div style="color:#475569;margin-top:2px;">${o.address}, ${o.city} - ${o.pincode}</div>
-            <div style="color:#64748b;font-size:10px;margin-top:2px;">${mailText}</div>
+            ${mailHtml}
           </div>
           <div style="text-align:right;">
             <span style="display:inline-block;background:${statusBg};color:${statusFg};font-weight:800;font-size:10px;padding:3px 9px;border-radius:999px;">${o.payment_status}</span>
