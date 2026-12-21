@@ -190,6 +190,41 @@
 
   </main>
 
+  <!-- CANCEL REASON MODAL (eBuy.in branded) -->
+  <div id="cancel-reason-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+    <div onclick="resolveCancelReasonModal(null)" class="absolute inset-0 bg-slate-950/65 backdrop-blur-[1px]"></div>
+    <div class="relative bg-white w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl z-10 border border-blue-100">
+      <div class="px-5 py-3.5 bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="font-extrabold text-sm">eBuy.in</span>
+          <span class="px-2 py-0.5 rounded-full bg-[#ffe500] text-slate-950 text-[9px] font-extrabold">CANCEL REASON</span>
+        </div>
+        <button type="button" onclick="resolveCancelReasonModal(null)" class="text-xl leading-none text-white/80 hover:text-white">&times;</button>
+      </div>
+      <div class="p-5 space-y-3 text-xs">
+        <div id="cancel-reason-order-label" class="font-extrabold text-slate-900 text-sm"></div>
+        <label class="block font-bold text-slate-700">Admin cancel reason enter karein:</label>
+        <textarea id="cancel-reason-input" rows="3" placeholder="e.g. Out of stock / Customer requested cancellation"
+          class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-xs outline-none focus:border-[#2874f0]"></textarea>
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" onclick="setQuickCancelReason('Out of stock')" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-[10px] font-bold text-slate-700">Out of stock</button>
+          <button type="button" onclick="setQuickCancelReason('Customer requested cancellation')" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-[10px] font-bold text-slate-700">Customer requested</button>
+          <button type="button" onclick="setQuickCancelReason('Delivery area not serviceable')" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-[10px] font-bold text-slate-700">Area issue</button>
+        </div>
+        <div class="flex gap-2 pt-1">
+          <button type="button" onclick="resolveCancelReasonModal(document.getElementById('cancel-reason-input').value)"
+            class="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-extrabold py-2.5 rounded-xl">
+            Save Reason
+          </button>
+          <button type="button" onclick="resolveCancelReasonModal(null)"
+            class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-xl">
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- EDIT PRODUCT MODAL -->
   <div id="edit-product-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-3 sm:p-4">
     <div onclick="closeEditProductModal()" class="absolute inset-0 bg-slate-950/65 backdrop-blur-[1px]"></div>
@@ -309,14 +344,26 @@
     const DEFAULT_ADMIN_PIN = "1234";
     const SESSION_KEY = "ebuy_admin_unlocked_at";
     const STYLE_OVERRIDES_KEY = "ebuy_admin_product_styles";
+    const CANCEL_META_KEY = "ebuy_admin_cancel_meta";
 
     let db = null;
     let adminProducts = [];
     let adminOrders = [];
     let productStyleOverrides = JSON.parse(localStorage.getItem(STYLE_OVERRIDES_KEY) || "{}");
+    let cancelMetaMap = JSON.parse(localStorage.getItem(CANCEL_META_KEY) || "{}");
     let inactivityInterval = null;
     let lastActivityAt = Date.now();
     let isUnlocked = false;
+    let cancelReasonResolver = null;
+
+    function parseMetadataObject(o) {
+      if (!o?.metadata) return {};
+      if (typeof o.metadata === "object") return o.metadata;
+      if (typeof o.metadata === "string") {
+        try { return JSON.parse(o.metadata); } catch (_e) { return {}; }
+      }
+      return {};
+    }
 
     function compressImageToDataUrl(file, maxSize = 900, quality = 0.82) {
       return new Promise((resolve, reject) => {
@@ -642,6 +689,7 @@
       isUnlocked = false;
       stopSessionWatch();
       sessionStorage.removeItem(SESSION_KEY);
+      resolveCancelReasonModal(null);
       closeEditProductModal();
       switchAdminTab("orders");
       document.getElementById("lock-reason-msg").textContent = reasonMsg;
@@ -1094,7 +1142,8 @@
     }
 
     function getOrderCancelReason(o) {
-      const meta = o?.metadata && typeof o.metadata === "object" ? o.metadata : {};
+      const meta = parseMetadataObject(o);
+      const local = cancelMetaMap[String(o?.order_number || "")] || {};
       const raw =
         o?.cancel_reason ??
         o?.cancellation_reason ??
@@ -1106,11 +1155,59 @@
         o?.customer_reason ??
         meta?.cancel_reason ??
         meta?.cancellation_reason ??
+        meta?.customer_reason ??
         meta?.reason ??
         o?.notes ??
         o?.note ??
+        local?.reason ??
         "";
       return String(raw || "").trim();
+    }
+
+    function getOrderCancelledBy(o) {
+      const meta = parseMetadataObject(o);
+      const local = cancelMetaMap[String(o?.order_number || "")] || {};
+      const raw = String(
+        o?.cancelled_by ??
+        o?.canceled_by ??
+        meta?.cancelled_by ??
+        meta?.canceled_by ??
+        meta?.actor ??
+        local?.by ??
+        ""
+      ).trim().toLowerCase();
+      if (raw.includes("admin")) return "admin";
+      if (raw.includes("customer") || raw.includes("user")) return "customer";
+      const reason = getOrderCancelReason(o).toLowerCase();
+      if (reason.includes("by admin") || reason.startsWith("admin:")) return "admin";
+      return "customer";
+    }
+
+    function saveCancelMeta(orderNumber, reason, by = "admin") {
+      cancelMetaMap[String(orderNumber)] = { reason, by };
+      localStorage.setItem(CANCEL_META_KEY, JSON.stringify(cancelMetaMap));
+    }
+
+    function openCancelReasonModal(orderNumber, initialReason = "") {
+      return new Promise((resolve) => {
+        cancelReasonResolver = resolve;
+        document.getElementById("cancel-reason-order-label").textContent = `Order: ${orderNumber}`;
+        const input = document.getElementById("cancel-reason-input");
+        input.value = initialReason || "";
+        document.getElementById("cancel-reason-modal").classList.remove("hidden");
+        setTimeout(() => input.focus(), 40);
+      });
+    }
+
+    function setQuickCancelReason(text) {
+      document.getElementById("cancel-reason-input").value = text;
+    }
+
+    function resolveCancelReasonModal(val) {
+      document.getElementById("cancel-reason-modal").classList.add("hidden");
+      const resolver = cancelReasonResolver;
+      cancelReasonResolver = null;
+      if (typeof resolver === "function") resolver(val);
     }
 
     function copyOrderAddress(orderNumber) {
@@ -1352,9 +1449,11 @@
           : "";
 
         const cancelReason = getOrderCancelReason(o);
+        const cancelledBy = getOrderCancelledBy(o);
+        const reasonLabel = cancelledBy === "admin" ? "Admin Reason" : "Customer Reason";
         const cancelReasonHtml = o.order_status === "Cancelled"
           ? `<div class="px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold flex items-center justify-between gap-2 flex-wrap">
-               <span>Customer Reason: ${escapeHtml(cancelReason || "Not provided")}</span>
+               <span>${reasonLabel}: ${escapeHtml(cancelReason || "Not provided")}</span>
                <button type="button" onclick="editCancelReason('${escapeHtml(o.order_number)}')" class="text-[10px] font-extrabold underline text-rose-800 hover:text-rose-950">Edit Reason</button>
              </div>`
           : "";
@@ -1391,8 +1490,8 @@
       }).join("") : `<p class="text-xs text-slate-500 py-4 text-center">Matching orders nahi mile.</p>`;
     }
 
-    async function persistCancelReason(orderNumber, reason) {
-      const patch = { cancel_reason: reason, cancellation_reason: reason, notes: reason };
+    async function persistCancelReason(orderNumber, reason, by = "admin") {
+      saveCancelMeta(orderNumber, reason, by);
       let { error } = await db.from("orders").update({ cancel_reason: reason }).eq("order_number", orderNumber);
       if (error && /column|cancel_reason/i.test(error.message || "")) {
         const r2 = await db.from("orders").update({ cancellation_reason: reason }).eq("order_number", orderNumber);
@@ -1410,15 +1509,20 @@
       const orderObj = adminOrders.find((o) => String(o.order_number) === String(orderNumber));
       if (!orderObj) return;
       const current = getOrderCancelReason(orderObj);
-      const entered = window.prompt("Customer cancel reason enter karein:", current);
+      const entered = await openCancelReasonModal(orderNumber, current);
       if (entered === null) return;
-      const reason = entered.trim() || "Cancelled by Customer";
+      const reason = entered.trim() || "Cancelled by Admin";
       const prev = current;
+      const prevMeta = cancelMetaMap[String(orderNumber)];
       orderObj.cancel_reason = reason;
+      saveCancelMeta(orderNumber, reason, "admin");
       renderAdminOrders();
-      const err = await persistCancelReason(orderNumber, reason);
+      const err = await persistCancelReason(orderNumber, reason, "admin");
       if (err) {
         orderObj.cancel_reason = prev;
+        if (prevMeta) cancelMetaMap[String(orderNumber)] = prevMeta;
+        else delete cancelMetaMap[String(orderNumber)];
+        localStorage.setItem(CANCEL_META_KEY, JSON.stringify(cancelMetaMap));
         renderAdminOrders();
         showAdminToast("Reason save failed: " + (err.message || "Error"), true);
       } else {
@@ -1432,10 +1536,11 @@
       const prevStatus = orderObj ? orderObj.order_status : "Placed";
       const prevPayStatus = orderObj ? orderObj.payment_status : "";
       const prevCancelReason = orderObj ? getOrderCancelReason(orderObj) : "";
+      const prevMeta = cancelMetaMap[String(orderNumber)];
 
       let cancelReason = prevCancelReason;
       if (status === "Cancelled") {
-        const entered = window.prompt("Customer cancel reason enter karein:", prevCancelReason || "");
+        const entered = await openCancelReasonModal(orderNumber, prevCancelReason || "");
         if (entered === null) {
           if (selectEl) selectEl.value = prevStatus;
           return;
@@ -1454,7 +1559,10 @@
       if (selectEl) selectEl.disabled = true;
       if (orderObj) {
         Object.assign(orderObj, patch);
-        if (status === "Cancelled") orderObj.cancel_reason = cancelReason;
+        if (status === "Cancelled") {
+          orderObj.cancel_reason = cancelReason;
+          saveCancelMeta(orderNumber, cancelReason, "admin");
+        }
       }
       renderAdminOrders();
 
@@ -1469,7 +1577,7 @@
           const retry = await db.from("orders").update(fallbackPatch).eq("order_number", orderNumber);
           error = retry.error;
           if (!error) {
-            await persistCancelReason(orderNumber, cancelReason);
+            await persistCancelReason(orderNumber, cancelReason, "admin");
           }
         }
         if (error) throw error;
@@ -1486,6 +1594,9 @@
           orderObj.payment_status = prevPayStatus;
           orderObj.cancel_reason = prevCancelReason;
         }
+        if (prevMeta) cancelMetaMap[String(orderNumber)] = prevMeta;
+        else delete cancelMetaMap[String(orderNumber)];
+        localStorage.setItem(CANCEL_META_KEY, JSON.stringify(cancelMetaMap));
         renderAdminOrders();
         showAdminToast("Status update failed: " + (err?.message || "Error"), true);
       } finally {
