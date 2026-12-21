@@ -345,16 +345,12 @@
     const SESSION_KEY = "ebuy_admin_unlocked_at";
     const STYLE_OVERRIDES_KEY = "ebuy_admin_product_styles";
     const CANCEL_META_KEY = "ebuy_admin_cancel_meta";
-    const ARTICLE_RATINGS_KEY = "ebuy_admin_article_ratings";
-    const ARTICLE_COMMENTS_KEY = "ebuy_admin_article_comments";
 
     let db = null;
     let adminProducts = [];
     let adminOrders = [];
     let productStyleOverrides = JSON.parse(localStorage.getItem(STYLE_OVERRIDES_KEY) || "{}");
     let cancelMetaMap = JSON.parse(localStorage.getItem(CANCEL_META_KEY) || "{}");
-    let articleRatingsMap = JSON.parse(localStorage.getItem(ARTICLE_RATINGS_KEY) || "{}");
-    let articleCommentsMap = JSON.parse(localStorage.getItem(ARTICLE_COMMENTS_KEY) || "{}");
     let inactivityInterval = null;
     let lastActivityAt = Date.now();
     let isUnlocked = false;
@@ -1264,6 +1260,22 @@
       return matched?.image_url ? String(matched.image_url).trim() : FALLBACK_IMG;
     }
 
+    function normalizeInvoiceSize(sizeVal) {
+      const s = String(sizeVal ?? "").trim();
+      if (!s) return "-";
+      if (/^f$/i.test(s)) return "42";
+      return s;
+    }
+
+    function formatInvoiceArticleHtml(artRaw) {
+      const s = String(artRaw ?? "-").trim() || "-";
+      const parts = s.split("/").map((p) => p.trim()).filter(Boolean);
+      if (parts.length > 1) {
+        return `${escapeHtml(parts[0])} /<br>${escapeHtml(parts.slice(1).join(" / "))}`;
+      }
+      return escapeHtml(s);
+    }
+
     function downloadOrderInvoice(orderNumber) {
       const o = adminOrders.find((x) => String(x.order_number) === String(orderNumber));
       if (!o) return showAdminToast("Order not found", true);
@@ -1275,38 +1287,19 @@
       const b = computeInvoiceBreakdown(o);
       const items = Array.isArray(o.items) ? o.items : [];
 
-      const itemsHtml = items.map((i, idx) => {
+      const itemsHtml = items.map((i) => {
         const imgSrc = resolveAdminInvoiceItemImage(i);
         const itemPrice = Number(i.price || 0);
         const qty = Number(i.qty || 1);
         const artText = i.article || i.sku || i.uan_code || "-";
-        const sizeText = i.size || "-";
-        const ratingKey = `${o.order_number}::${artText}::${idx}`;
-        const savedRating = Number(articleRatingsMap[ratingKey] ?? i.rating ?? 0) || 0;
-        const savedComment = String(articleCommentsMap[ratingKey] ?? i.comment ?? i.review ?? "");
+        const sizeText = normalizeInvoiceSize(i.size);
         return `
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;border-bottom:1px dashed #e2e8f0;padding:8px 0;">
-            <div style="display:flex;align-items:flex-start;gap:8px;min-width:0;flex:1;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px dashed #e2e8f0;padding:8px 0;">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
               <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(i.name || "Product")}" width="44" height="44" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" style="display:block;width:44px;height:44px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;flex-shrink:0;background:#fff;" />
               <div style="min-width:0;flex:1;">
                 <div style="font-weight:700;color:#0f172a;overflow-wrap:anywhere;">${escapeHtml(i.name || "Item")} <span style="color:#2874f0;">× ${qty}</span></div>
-                <div style="font-size:10px;color:#334155;font-weight:700;overflow-wrap:anywhere;">Article: ${escapeHtml(artText)} • Size: ${escapeHtml(sizeText)}</div>
-                <div style="margin-top:4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:10px;" class="no-print">
-                  <label style="color:#475569;font-weight:700;">Rating:</label>
-                  <select data-rating-key="${escapeHtml(ratingKey)}" onchange="saveArticleRating(this)" style="border:1px solid #cbd5e1;border-radius:6px;padding:1px 5px;font-size:10px;font-weight:700;background:#fff;color:#0f172a;">
-                    <option value="0" ${savedRating === 0 ? "selected" : ""}>Rate</option>
-                    <option value="5" ${savedRating === 5 ? "selected" : ""}>5 ★</option>
-                    <option value="4" ${savedRating === 4 ? "selected" : ""}>4 ★</option>
-                    <option value="3" ${savedRating === 3 ? "selected" : ""}>3 ★</option>
-                    <option value="2" ${savedRating === 2 ? "selected" : ""}>2 ★</option>
-                    <option value="1" ${savedRating === 1 ? "selected" : ""}>1 ★</option>
-                  </select>
-                </div>
-                <div style="margin-top:4px;display:flex;align-items:center;gap:4px;flex-wrap:wrap;" class="no-print">
-                  <input type="text" data-comment-key="${escapeHtml(ratingKey)}" value="${escapeHtml(savedComment)}" placeholder="Article comment / review..." onchange="saveArticleComment(this)" style="flex:1;min-width:140px;border:1px solid #cbd5e1;border-radius:6px;padding:3px 7px;font-size:10px;color:#0f172a;background:#fff;" />
-                  <button type="button" data-comment-btn="${escapeHtml(ratingKey)}" onclick="saveArticleCommentFromBtn(this)" style="border:1px solid #2874f0;background:#eff6ff;color:#1d4ed8;border-radius:6px;padding:3px 8px;font-size:10px;font-weight:800;cursor:pointer;">Save</button>
-                </div>
-                ${savedComment ? `<div style="margin-top:3px;font-size:10px;color:#475569;overflow-wrap:anywhere;">Comment: ${escapeHtml(savedComment)}</div>` : ""}
+                <div style="font-size:10px;color:#334155;font-weight:700;overflow-wrap:anywhere;">Article: ${formatInvoiceArticleHtml(artText)} • Size: ${escapeHtml(sizeText)}</div>
               </div>
             </div>
             <b style="color:#0f172a;white-space:nowrap;">₹${(itemPrice * qty).toLocaleString("en-IN")}</b>
@@ -1358,7 +1351,7 @@
           <span style="font-weight:800;color:#1e3a8a;font-size:13px;">Grand Total (Incl. 18% GST)</span>
           <span style="font-weight:800;color:#2874f0;font-size:16px;">₹${b.netAmount.toLocaleString("en-IN")}</span>
         </div>
-      </div><script>window.saveArticleRating=function(sel){try{var k=sel.getAttribute('data-rating-key');var v=Number(sel.value||0);var raw=localStorage.getItem('${ARTICLE_RATINGS_KEY}')||'{}';var map=JSON.parse(raw);map[k]=v;localStorage.setItem('${ARTICLE_RATINGS_KEY}',JSON.stringify(map));if(window.opener&&window.opener.postMessage){window.opener.postMessage({type:'EBUY_ARTICLE_RATING',key:k,rating:v},'*');}}catch(e){}};window.saveArticleComment=function(inp){try{var k=inp.getAttribute('data-comment-key');var v=String(inp.value||'').trim();var raw=localStorage.getItem('${ARTICLE_COMMENTS_KEY}')||'{}';var map=JSON.parse(raw);map[k]=v;localStorage.setItem('${ARTICLE_COMMENTS_KEY}',JSON.stringify(map));if(window.opener&&window.opener.postMessage){window.opener.postMessage({type:'EBUY_ARTICLE_COMMENT',key:k,comment:v},'*');}}catch(e){}};window.saveArticleCommentFromBtn=function(btn){var k=btn.getAttribute('data-comment-btn');var inp=document.querySelector('input[data-comment-key="'+k+'"]');if(inp){window.saveArticleComment(inp);btn.textContent='Saved';setTimeout(function(){btn.textContent='Save';},1200);}};window.onload=function(){window.print();};<\/script></body></html>`;
+      </div><script>window.onload=function(){window.print();};<\/script></body></html>`;
 
       const w = window.open("", "_blank");
       if (!w) return showAdminToast("Popup blocked! Allow popups for invoice.", true);
@@ -1366,18 +1359,6 @@
       w.document.write(html);
       w.document.close();
     }
-
-    window.addEventListener("message", (ev) => {
-      if (ev?.data?.type === "EBUY_ARTICLE_RATING" && ev.data.key) {
-        articleRatingsMap[ev.data.key] = Number(ev.data.rating || 0);
-        localStorage.setItem(ARTICLE_RATINGS_KEY, JSON.stringify(articleRatingsMap));
-        showAdminToast("Article rating saved!");
-      } else if (ev?.data?.type === "EBUY_ARTICLE_COMMENT" && ev.data.key) {
-        articleCommentsMap[ev.data.key] = String(ev.data.comment || "");
-        localStorage.setItem(ARTICLE_COMMENTS_KEY, JSON.stringify(articleCommentsMap));
-        showAdminToast("Article comment saved!");
-      }
-    });
 
     function statusBadgeClass(st) {
       if (st === "Delivered") return "bg-emerald-100 text-emerald-800 border-emerald-200";
