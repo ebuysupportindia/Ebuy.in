@@ -21,6 +21,13 @@
         radial-gradient(circle at top right, rgba(255, 229, 0, 0.16), transparent 30%),
         #f1f5f9;
     }
+    @keyframes orderPopIn {
+      0% { transform: translateY(-16px) scale(0.96); opacity: 0; }
+      100% { transform: translateY(0) scale(1); opacity: 1; }
+    }
+    .order-toast-enter {
+      animation: orderPopIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
   </style>
 </head>
 <body class="text-slate-900 pb-14">
@@ -64,7 +71,17 @@
           24:00:00
         </span>
       </div>
-      <div class="flex items-center gap-2 shrink-0">
+      <div class="flex items-center gap-2 shrink-0 flex-wrap">
+        <button id="notif-toggle-btn" type="button" onclick="toggleOrderNotificationAlert()"
+          class="px-3 py-1.5 rounded-full bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-extrabold shadow-xs"
+          title="Live order sound & browser notification toggle">
+          Sound: ON
+        </button>
+        <button id="notif-perm-btn" type="button" onclick="requestBrowserNotificationPermission()"
+          class="px-3 py-1.5 rounded-full bg-[#ffe500] hover:bg-amber-300 text-slate-950 text-xs font-extrabold shadow-xs"
+          title="Enable Myntra-style phone/browser alert">
+          Alert: OFF
+        </button>
         <a href="index.html" onclick="exitAdminToStore(event)" class="px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-bold text-white">
           &larr; Back to Store
         </a>
@@ -74,6 +91,9 @@
       </div>
     </div>
   </header>
+
+  <!-- MYNTRA-STYLE LIVE ORDER POPUP STACK -->
+  <div id="order-alert-stack" class="fixed top-16 right-3 left-3 sm:left-auto sm:w-96 z-40 space-y-2.5 pointer-events-none"></div>
 
   <main class="max-w-5xl mx-auto px-4 pt-5 space-y-5">
 
@@ -176,14 +196,19 @@
     <!-- ORDERS TAB -->
     <section id="section-orders" class="space-y-3">
       <div class="bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 space-y-3 shadow-xs">
-        <div class="flex items-center justify-between">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
           <div>
             <h3 class="text-base font-extrabold">Orders &amp; Dispatch</h3>
             <p class="text-[11px] text-slate-500">Live summary, customer ratings &amp; comments, status badges, search &amp; quick copy</p>
           </div>
-          <button id="refresh-orders-btn" onclick="loadAdminOrders(this, true)" class="px-3.5 py-1.5 rounded-xl bg-[#2874f0] hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-extrabold">
-            Refresh
-          </button>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="testOrderNotificationAlert()" class="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-xs font-extrabold">
+              Test Alert
+            </button>
+            <button id="refresh-orders-btn" onclick="loadAdminOrders(this, true)" class="px-3.5 py-1.5 rounded-xl bg-[#2874f0] hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-extrabold">
+              Refresh
+            </button>
+          </div>
         </div>
 
         <div id="admin-orders-summary"></div>
@@ -412,6 +437,9 @@
     const CUSTOMER_REVIEWS_KEY = "ebuy_customer_reviews_v1";
     const ORDERS_CACHE_KEY = "ebuy_admin_orders_cache_v1";
     const PRODUCTS_CACHE_KEY = "ebuy_admin_products_cache_v1";
+    const NOTIFIED_ORDERS_KEY = "ebuy_admin_notified_orders_v1";
+    const SOUND_PREF_KEY = "ebuy_admin_sound_enabled_v1";
+    const ORDER_SEQ_KEY = "ebuy_admin_order_seq_v1";
     const CACHE_TTL_MS = 5 * 60 * 1000;
 
     let db = null;
@@ -421,11 +449,288 @@
     let cancelMetaMap = JSON.parse(localStorage.getItem(CANCEL_META_KEY) || "{}");
     let catalogMetaMap = JSON.parse(localStorage.getItem(CATALOG_META_KEY) || "{}");
     let customerReviewsMap = JSON.parse(localStorage.getItem(CUSTOMER_REVIEWS_KEY) || "{}");
+    let notifiedOrdersSet = new Set(JSON.parse(localStorage.getItem(NOTIFIED_ORDERS_KEY) || "[]"));
+    let orderAlertSeq = Number(localStorage.getItem(ORDER_SEQ_KEY) || "0") || 0;
+    let soundEnabled = localStorage.getItem(SOUND_PREF_KEY) !== "0";
+    let ordersRealtimeChannel = null;
+    let ordersPollTimer = null;
+    let hasLoadedOrdersOnce = false;
+    let audioCtx = null;
+
     let inactivityInterval = null;
     let lastActivityAt = Date.now();
     let isUnlocked = false;
     let cancelReasonResolver = null;
     let activeInvoiceOrder = null;
+
+    function syncNotificationButtons() {
+      const soundBtn = document.getElementById("notif-toggle-btn");
+      if (soundBtn) {
+        soundBtn.textContent = soundEnabled ? "Sound: ON" : "Sound: OFF";
+        soundBtn.className = soundEnabled
+          ? "px-3 py-1.5 rounded-full bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-extrabold shadow-xs"
+          : "px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-extrabold";
+      }
+      const permBtn = document.getElementById("notif-perm-btn");
+      if (permBtn && "Notification" in window) {
+        if (Notification.permission === "granted") {
+          permBtn.textContent = "Alert: ON";
+          permBtn.className = "px-3 py-1.5 rounded-full bg-[#ffe500] text-slate-950 text-xs font-extrabold shadow-xs";
+        } else if (Notification.permission === "denied") {
+          permBtn.textContent = "Alert: BLOCKED";
+          permBtn.className = "px-3 py-1.5 rounded-full bg-rose-200 text-rose-900 text-xs font-extrabold shadow-xs";
+        } else {
+          permBtn.textContent = "Alert: OFF";
+          permBtn.className = "px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-extrabold";
+        }
+      }
+    }
+
+    function toggleOrderNotificationAlert() {
+      soundEnabled = !soundEnabled;
+      localStorage.setItem(SOUND_PREF_KEY, soundEnabled ? "1" : "0");
+      syncNotificationButtons();
+      if (soundEnabled) {
+        unlockAudioContext();
+        playOrderChime(1);
+        showAdminToast("Order sound ON");
+      } else {
+        showAdminToast("Order sound OFF");
+      }
+    }
+
+    async function requestBrowserNotificationPermission() {
+      unlockAudioContext();
+      if (!("Notification" in window)) {
+        return showAdminToast("Browser notification supported nahi hai", true);
+      }
+      if (Notification.permission === "granted") {
+        syncNotificationButtons();
+        return showAdminToast("Alert already ON hai");
+      }
+      const res = await Notification.requestPermission();
+      syncNotificationButtons();
+      if (res === "granted") {
+        showAdminToast("Myntra-style alert enabled!");
+      } else {
+        showAdminToast("Notification permission denied", true);
+      }
+    }
+
+    function unlockAudioContext() {
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return null;
+        if (!audioCtx) audioCtx = new AudioContextClass();
+        if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+        return audioCtx;
+      } catch (_e) {
+        return null;
+      }
+    }
+
+    function playOrderChime(repeatCount = 2) {
+      if (!soundEnabled) return;
+      const ctx = unlockAudioContext();
+      if (!ctx) return;
+
+      const notes = [880, 1174.66, 1318.51];
+      let offset = 0;
+      for (let r = 0; r < repeatCount; r++) {
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(freq, ctx.currentTime + offset + idx * 0.11);
+          gain.gain.setValueAtTime(0.001, ctx.currentTime + offset + idx * 0.11);
+          gain.gain.exponentialRampToValueAtTime(0.22, ctx.currentTime + offset + idx * 0.11 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0008, ctx.currentTime + offset + idx * 0.11 + 0.28);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + offset + idx * 0.11);
+          osc.stop(ctx.currentTime + offset + idx * 0.11 + 0.3);
+        });
+        offset += 0.55;
+      }
+    }
+
+    function extractOrderItemsSummary(order) {
+      const items = Array.isArray(order?.items) ? order.items : [];
+      if (!items.length) {
+        return [{ article: "-", size: "-", qty: 1, name: "Item" }];
+      }
+      return items.map((i) => ({
+        article: String(i?.article || i?.sku || i?.uan_code || "-").trim() || "-",
+        size: String(i?.size || "-").trim() || "-",
+        qty: Number(i?.qty || 1) || 1,
+        name: String(i?.name || "Item").trim()
+      }));
+    }
+
+    function markOrderNotified(orderKey) {
+      if (!orderKey) return;
+      notifiedOrdersSet.add(String(orderKey));
+      const arr = Array.from(notifiedOrdersSet).slice(-500);
+      notifiedOrdersSet = new Set(arr);
+      try {
+        localStorage.setItem(NOTIFIED_ORDERS_KEY, JSON.stringify(arr));
+      } catch (_e) {}
+    }
+
+    function triggerNewOrderNotification(order, isTest = false) {
+      const orderKey = String(order?.order_number || order?.id || `TEST-${Date.now()}`);
+      if (!isTest && notifiedOrdersSet.has(orderKey)) return;
+      if (!isTest) markOrderNotified(orderKey);
+
+      orderAlertSeq += 1;
+      try {
+        localStorage.setItem(ORDER_SEQ_KEY, String(orderAlertSeq));
+      } catch (_e) {}
+
+      const seqNum = orderAlertSeq;
+      const customerName = String(order?.customer_name || "Customer").trim();
+      const mobile = String(order?.phone || "N/A").trim();
+      const items = extractOrderItemsSummary(order);
+      const articlesText = items.map(x => x.article).join(", ");
+      const sizesText = items.map(x => x.size).join(", ");
+      const totalQty = items.reduce((s, x) => s + x.qty, 0);
+
+      playOrderChime(2);
+
+      // 1) Myntra-style Floating Card Popup inside Admin Panel
+      const stack = document.getElementById("order-alert-stack");
+      if (stack) {
+        const card = document.createElement("div");
+        card.className = "order-toast-enter pointer-events-auto bg-slate-950 text-white border-2 border-[#ffe500] rounded-2xl shadow-2xl overflow-hidden";
+        card.innerHTML = `
+          <div class="px-4 py-2 bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded-full bg-[#ffe500] text-slate-950 text-[10px] font-extrabold">#${seqNum} ORDER RECEIVED</span>
+              <span class="text-[11px] font-bold text-blue-100">${escapeHtml(order?.order_number || "")}</span>
+            </div>
+            <button type="button" onclick="this.closest('.order-toast-enter')?.remove()" class="text-white/80 hover:text-white text-base leading-none">&times;</button>
+          </div>
+          <div class="p-3.5 text-xs space-y-1">
+            <div><span class="text-slate-400">Customer Name:</span> <b class="text-white">${escapeHtml(customerName)}</b></div>
+            <div><span class="text-slate-400">Mobile Number:</span> <b class="text-emerald-300">${escapeHtml(mobile)}</b></div>
+            <div><span class="text-slate-400">Article Number:</span> <b class="text-amber-300">${escapeHtml(articlesText)}</b></div>
+            <div class="flex items-center justify-between gap-2 pt-0.5">
+              <span><span class="text-slate-400">Size:</span> <b class="text-white">${escapeHtml(sizesText)}</b></span>
+              <span><span class="text-slate-400">Qty:</span> <b class="text-[#ffe500]">${totalQty}</b></span>
+            </div>
+          </div>
+        `;
+        stack.prepend(card);
+        while (stack.children.length > 4) {
+          stack.lastElementChild.remove();
+        }
+        setTimeout(() => {
+          if (card.parentElement) card.remove();
+        }, 16000);
+      }
+
+      // 2) System / Mobile Browser Notification (Myntra style)
+      if ("Notification" in window && Notification.permission === "granted") {
+        try {
+          const bodyLines = [
+            `Customer: ${customerName}`,
+            `Mobile: ${mobile}`,
+            `Article: ${articlesText}`,
+            `Size: ${sizesText} | Qty: ${totalQty}`
+          ].join("\n");
+          const n = new Notification(`${seqNum} order received — eBuy.in`, {
+            body: bodyLines,
+            tag: `ebuy-order-${orderKey}`,
+            renotify: true
+          });
+          n.onclick = () => {
+            window.focus();
+            switchAdminTab("orders");
+            n.close();
+          };
+        } catch (_e) {}
+      }
+    }
+
+    function testOrderNotificationAlert() {
+      unlockAudioContext();
+      const latest = adminOrders[0];
+      const sample = latest || {
+        order_number: "EBUY-DEMO",
+        customer_name: "Rahul Sharma",
+        phone: "9876543210",
+        items: [{ article: "VHSFBCUBV06441040F", size: "L", qty: 1, name: "Demo Shirt" }]
+      };
+      triggerNewOrderNotification(sample, true);
+    }
+
+    function startOrdersRealtimeWatch() {
+      stopOrdersRealtimeWatch();
+      if (!db || !isUnlocked) return;
+
+      try {
+        ordersRealtimeChannel = db
+          .channel("ebuy-admin-orders-live")
+          .on(
+            "postgres_changes",
+            { event: "INSERT", schema: "public", table: "orders" },
+            (payload) => {
+              if (!isUnlocked) return;
+              const newOrder = payload?.new;
+              if (!newOrder) return;
+              const exists = adminOrders.some(o => String(o.order_number) === String(newOrder.order_number));
+              if (!exists) {
+                adminOrders = [newOrder, ...adminOrders];
+                writeCache(ORDERS_CACHE_KEY, adminOrders);
+                renderAdminOrders();
+              }
+              triggerNewOrderNotification(newOrder, false);
+            }
+          )
+          .subscribe();
+      } catch (_e) {}
+
+      // Fallback polling every 12s in case Realtime publication is off
+      ordersPollTimer = setInterval(async () => {
+        if (!isUnlocked || !db) return;
+        try {
+          const { data, error } = await db
+            .from("orders")
+            .select("id,order_number,customer_name,phone,customer_email,address,city,pincode,payment_method,payment_status,order_status,total_amount,items,created_at,cancel_reason,cancellation_reason,notes,metadata,stock_deducted")
+            .order("created_at", { ascending: false })
+            .limit(50);
+          if (error || !Array.isArray(data) || !data.length) return;
+
+          const existingKeys = new Set(adminOrders.map(o => String(o.order_number || o.id)));
+          const brandNewOrders = data.filter(o => {
+            const k = String(o.order_number || o.id);
+            return !existingKeys.has(k) && !notifiedOrdersSet.has(k);
+          });
+
+          if (brandNewOrders.length) {
+            const map = new Map(adminOrders.map(o => [String(o.order_number || o.id), o]));
+            data.forEach(o => map.set(String(o.order_number || o.id), o));
+            adminOrders = Array.from(map.values()).sort(
+              (a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0)
+            );
+            writeCache(ORDERS_CACHE_KEY, adminOrders);
+            renderAdminOrders();
+            brandNewOrders.slice().reverse().forEach(o => triggerNewOrderNotification(o, false));
+          }
+        } catch (_e) {}
+      }, 12000);
+    }
+
+    function stopOrdersRealtimeWatch() {
+      if (ordersPollTimer) {
+        clearInterval(ordersPollTimer);
+        ordersPollTimer = null;
+      }
+      if (ordersRealtimeChannel && db) {
+        try { db.removeChannel(ordersRealtimeChannel); } catch (_e) {}
+        ordersRealtimeChannel = null;
+      }
+    }
 
     function readCache(key) {
       try {
@@ -818,6 +1123,7 @@
       });
       const clearOnLeave = () => {
         stopSessionWatch();
+        stopOrdersRealtimeWatch();
         sessionStorage.removeItem(SESSION_KEY);
       };
       window.addEventListener("pagehide", clearOnLeave);
@@ -826,6 +1132,7 @@
 
     function unlockAdminPanel(e) {
       e.preventDefault();
+      unlockAudioContext();
       const input = document.getElementById("admin-pin-input");
       const errEl = document.getElementById("admin-pin-error");
       const entered = input.value.trim();
@@ -843,6 +1150,8 @@
       document.getElementById("admin-lock-screen").classList.add("hidden");
       switchAdminTab("orders");
       startSessionWatch();
+      startOrdersRealtimeWatch();
+      syncNotificationButtons();
 
       // Instant render from session cache if available, then background sync
       const cachedOrders = readCache(ORDERS_CACHE_KEY);
@@ -868,6 +1177,7 @@
     function lockAdminPanel(reasonMsg = "Continue karne ke liye Admin PIN enter karein.") {
       isUnlocked = false;
       stopSessionWatch();
+      stopOrdersRealtimeWatch();
       sessionStorage.removeItem(SESSION_KEY);
       resolveCancelReasonModal(null);
       closeEditProductModal();
@@ -893,6 +1203,7 @@
       db = window.supabase.createClient(SUPABASE_CONFIG.URL, SUPABASE_CONFIG.ANON_KEY, {
         auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
       });
+      syncNotificationButtons();
       switchAdminTab("orders");
       bindActivityEvents();
       lockAdminPanel("Admin panel open karne ke liye PIN enter karein.");
@@ -1658,18 +1969,34 @@
         refreshBtn.textContent = "Syncing...";
       }
       try {
+        const prevKeys = new Set(adminOrders.map(o => String(o.order_number || o.id)));
         const { data, error } = await db
           .from("orders")
           .select("id,order_number,customer_name,phone,customer_email,address,city,pincode,payment_method,payment_status,order_status,total_amount,items,created_at,cancel_reason,cancellation_reason,notes,metadata,stock_deducted")
           .order("created_at", { ascending: false })
           .limit(200);
+        let rows = [];
         if (error) {
           const fallback = await db.from("orders").select("*").order("created_at", { ascending: false }).limit(200);
           if (fallback.error) throw fallback.error;
-          adminOrders = fallback.data || [];
+          rows = fallback.data || [];
         } else {
-          adminOrders = data || [];
+          rows = data || [];
         }
+
+        if (hasLoadedOrdersOnce) {
+          const newOrders = rows.filter(o => {
+            const k = String(o.order_number || o.id);
+            return !prevKeys.has(k) && !notifiedOrdersSet.has(k);
+          });
+          newOrders.slice().reverse().forEach(o => triggerNewOrderNotification(o, false));
+        } else {
+          // Seed existing orders so old orders don't spam chime on first open
+          rows.forEach(o => markOrderNotified(String(o.order_number || o.id)));
+          hasLoadedOrdersOnce = true;
+        }
+
+        adminOrders = rows;
         writeCache(ORDERS_CACHE_KEY, adminOrders);
         renderAdminOrders();
         if (showToast) showAdminToast(`Synced (${adminOrders.length} orders)`);
