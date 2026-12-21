@@ -461,7 +461,7 @@
         <textarea id="cancel-reason-input" rows="3" placeholder="Apna reason likhein..."
           oninput="syncCancelReasonState()"
           class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none focus:border-red-600"></textarea>
-        <p id="cancel-reason-error" class="text-[11px] font-semibold text-red-600 mt-1">Bina reason (min 10 characters) ke order cancel nahi hoga.</p>
+        <p id="cancel-reason-error" class="text-[11px] font-semibold text-red-600 mt-1">Bina reason (min 3 characters) ke order cancel nahi hoga.</p>
       </div>
       <div class="flex gap-2 pt-1">
         <button type="button" onclick="closeCancelReasonModal()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-2.5 rounded-xl text-xs">
@@ -558,7 +558,6 @@
     const SUPABASE_FALLBACK_URL = "https://hedhbrgajkbdbqwazzuc.supabase.co";
     const SUPABASE_FALLBACK_KEY = "sb_publishable_16anTkJH__E7qoSqbBlCAQ_t_Jcm1C_";
     const FALLBACK_IMG = "https://placehold.co/400x400/f1f5f9/475569?text=eBuy";
-    const REVIEWS_STORAGE_KEY = "ebuy_order_reviews";
     const SVG_STROKE = `stroke="#0f172a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`;
     const CATEGORY_ICONS = {
       All: `<svg viewBox="0 0 36 36" class="w-7 h-7" fill="none"><rect x="8" y="11" width="20" height="18" rx="3.5" ${SVG_STROKE}/><path d="M12.5 14.5C13.5 18 22.5 18 23.5 14.5" fill="#ffe500" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round"/><path d="M14.5 11V8.5a3.5 3.5 0 0 1 7 0V11" ${SVG_STROKE}/></svg>`,
@@ -582,7 +581,6 @@
     let db = null;
     let currentUser = null;
     let savedCustomer = JSON.parse(localStorage.getItem("ebuy_customer_profile") || "null");
-    let orderReviewsMap = JSON.parse(localStorage.getItem(REVIEWS_STORAGE_KEY) || "{}");
     let allProducts = [];
     let selectedCategory = "All";
     let cart = JSON.parse(localStorage.getItem("ebuy_cart") || "[]");
@@ -600,131 +598,6 @@
     let upiWatchTimer = null;
     let upiCountdownInterval = null;
     let toastTimers = [];
-
-    function getDisplayPaymentStatus(o) {
-      const method = String(o?.payment_method || "").toUpperCase();
-      const status = String(o?.payment_status || "");
-      const orderStatus = String(o?.order_status || "");
-      if (/deliver/i.test(orderStatus) && !/cancel|refund/i.test(status) && !/cancel/i.test(orderStatus)) {
-        if (method === "COD") return "COD Paid";
-        if (method === "UPI") return "UPI Paid";
-      }
-      return status;
-    }
-
-    function getOrderReview(order) {
-      const key = String(order?.order_number || "");
-      const local = orderReviewsMap[key] || {};
-      const meta = parseOrderMetadata(order?.metadata);
-      const rating = Number(local.rating ?? order?.rating ?? meta?.rating ?? 0) || 0;
-      const comment = String(local.comment ?? order?.review_comment ?? meta?.review_comment ?? "");
-      const submitted = Boolean(
-        local.submitted ??
-        order?.review_submitted ??
-        meta?.review_submitted ??
-        (rating > 0 && comment.trim().length > 0)
-      );
-      return { rating, comment, submitted };
-    }
-
-    function saveLocalOrderReview(orderNumber, rating, comment, submitted = false) {
-      orderReviewsMap[String(orderNumber)] = {
-        rating: Number(rating) || 0,
-        comment: String(comment || ""),
-        submitted: Boolean(submitted),
-        updated_at: new Date().toISOString()
-      };
-      localStorage.setItem(REVIEWS_STORAGE_KEY, JSON.stringify(orderReviewsMap));
-    }
-
-    function setOrderRatingDraft(orderNumber, starValue) {
-      const o = cachedOrdersList.find(x => x.order_number === orderNumber);
-      const current = getOrderReview(o || { order_number: orderNumber });
-      if (current.submitted) return;
-      const commentInput = document.getElementById(`review-comment-${orderNumber}`);
-      const commentVal = commentInput ? commentInput.value : current.comment;
-      saveLocalOrderReview(orderNumber, starValue, commentVal, false);
-      if (o) {
-        o.rating = starValue;
-        o.review_comment = commentVal;
-      }
-      renderOrderCards(cachedOrdersList);
-    }
-
-    async function saveOrderReview(orderNumber) {
-      const o = cachedOrdersList.find(x => x.order_number === orderNumber);
-      const current = getOrderReview(o || { order_number: orderNumber });
-      if (current.submitted) return;
-
-      const commentInput = document.getElementById(`review-comment-${orderNumber}`);
-      const commentVal = (commentInput ? commentInput.value : current.comment || "").trim();
-      const ratingVal = current.rating || 0;
-
-      if (!ratingVal && !commentVal) {
-        return showEbuyToast("Rating ya comment select/likhein.", "error");
-      }
-
-      saveLocalOrderReview(orderNumber, ratingVal, commentVal, true);
-      if (o) {
-        o.rating = ratingVal;
-        o.review_comment = commentVal;
-        o.review_submitted = true;
-      }
-      // Hide Rating & Comment box immediately on Submit click
-      document.getElementById(`review-box-${orderNumber}`)?.remove();
-      renderOrderCards(cachedOrdersList);
-
-      if (db) {
-        try {
-          const filterCol = o?.id ? "id" : "order_number";
-          const filterVal = o?.id ? o.id : orderNumber;
-          const nextMeta = {
-            ...parseOrderMetadata(o?.metadata),
-            rating: ratingVal || null,
-            review_comment: commentVal || null,
-            review_submitted: true,
-            review_submitted_at: new Date().toISOString()
-          };
-          const nextHistory = [
-            ...(Array.isArray(o?.tracking_history) ? o.tracking_history : []),
-            {
-              status: "Review Submitted",
-              rating: ratingVal || null,
-              comment: commentVal || "",
-              time: new Date().toLocaleString()
-            }
-          ];
-
-          let { error } = await db.from("orders")
-            .update({
-              rating: ratingVal || null,
-              review_comment: commentVal || null,
-              review_submitted: true,
-              metadata: nextMeta,
-              tracking_history: nextHistory
-            })
-            .eq(filterCol, filterVal);
-
-          if (error && /review_submitted|metadata|column/i.test(error.message || "")) {
-            const retry = await db.from("orders")
-              .update({
-                rating: ratingVal || null,
-                review_comment: commentVal || null,
-                tracking_history: nextHistory
-              })
-              .eq(filterCol, filterVal);
-            error = retry.error;
-          }
-          if (error) {
-            await db.from("orders")
-              .update({ rating: ratingVal || null, review_comment: commentVal || null })
-              .eq(filterCol, filterVal);
-          }
-        } catch (_e) {}
-      }
-
-      showEbuyToast("Rating & comment submitted!", "success", 1);
-    }
 
     function showEbuyToast(msg, tone = "dark", repeat = 1) {
       const el = document.getElementById("ebuy-toast");
@@ -1977,9 +1850,8 @@
     }
 
     function showEbuyInvoiceModal(o, mailText) {
-      const displayPayStatus = getDisplayPaymentStatus(o);
-      const isPaid = /paid|verified/i.test(displayPayStatus);
-      const isRefundOrCancel = /cancel|refund/i.test(displayPayStatus) || /cancel/i.test(o.order_status || "");
+      const isPaid = /paid|verified/i.test(o.payment_status || "");
+      const isRefundOrCancel = /cancel|refund/i.test(o.payment_status || "") || /cancel/i.test(o.order_status || "");
       const statusBg = isRefundOrCancel ? "#fee2e2" : isPaid ? "#dcfce7" : "#fef3c7";
       const statusFg = isRefundOrCancel ? "#b91c1c" : isPaid ? "#15803d" : "#b45309";
       const b = computeInvoiceBreakdown(o);
@@ -2008,7 +1880,7 @@
             ${mailHtml}
           </div>
           <div style="text-align:right;">
-            <span style="display:inline-block;background:${statusBg};color:${statusFg};font-weight:800;font-size:10px;padding:3px 9px;border-radius:999px;">${displayPayStatus}</span>
+            <span style="display:inline-block;background:${statusBg};color:${statusFg};font-weight:800;font-size:10px;padding:3px 9px;border-radius:999px;">${o.payment_status}</span>
             <div style="font-size:10px;color:#475569;margin-top:4px;font-weight:700;">Order: ${o.order_status}</div>
           </div>
         </div>
@@ -2018,14 +1890,12 @@
         </div>
         <div style="padding:8px 16px;">
           ${(o.items || []).map(i => `
-            <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1px dashed #e2e8f0;padding:8px 0;gap:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px dashed #e2e8f0;padding:8px 0;">
               <div>
                 <div style="font-weight:700;color:#0f172a;">${i.name} <span style="color:#2874f0;">× ${i.qty}</span></div>
-                <div style="font-size:10px;color:#64748b;">${i.sku || "-"}</div>
-                <div style="font-size:10px;color:#334155;margin-top:1px;">Size: <b>${i.size || "-"}</b></div>
-                <div style="font-size:10px;color:#475569;margin-top:1px;">CGST (9%) + SGST (9%): <b>₹${b.totalGst.toLocaleString("en-IN")}</b></div>
+                <div style="font-size:10px;color:#64748b;">${i.size || "-"} • ${i.sku || "-"}</div>
               </div>
-              <b style="color:#0f172a;white-space:nowrap;">₹${i.price * i.qty}</b>
+              <b style="color:#0f172a;">₹${i.price * i.qty}</b>
             </div>
           `).join("")}
         </div>
@@ -2078,14 +1948,7 @@
       }
       body.innerHTML = cachedOrdersList.map((o, idx) => {
         const canCancel = o.order_status !== "Cancelled" && o.order_status !== "Delivered";
-        const isDelivered = o.order_status === "Delivered";
         const cancelReason = o.order_status === "Cancelled" ? getOrderCancelReason(o) : "";
-        const review = getOrderReview(o);
-        const starsHtml = [1, 2, 3, 4, 5].map(n => `
-          <button type="button" onclick="setOrderRatingDraft('${o.order_number}', ${n})"
-            class="text-lg leading-none ${n <= review.rating ? "text-amber-400" : "text-slate-300"} hover:text-amber-400">★</button>
-        `).join("");
-
         return `
           <div class="border rounded-2xl p-4 bg-slate-50 space-y-2 text-xs">
             <div class="flex justify-between items-center flex-wrap gap-1">
@@ -2102,22 +1965,6 @@
               <button onclick="showEbuyInvoiceModal(cachedOrdersList[${idx}],'Copy')" class="flex-1 bg-[#2874f0] text-white font-bold py-2 rounded-xl">Invoice</button>
               ${canCancel ? `<button onclick="cancelOrderByCustomer('${o.order_number}')" class="px-4 bg-red-600 text-white font-bold py-2 rounded-xl">Cancel Order</button>` : ""}
             </div>
-            ${isDelivered && !review.submitted ? `
-              <div id="review-box-${o.order_number}" class="mt-2 pt-2.5 border-t border-slate-200 space-y-2 bg-white rounded-xl p-3">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="text-[11px] font-extrabold text-slate-800">Rating &amp; Comment</span>
-                  <div class="flex items-center gap-0.5">${starsHtml}</div>
-                </div>
-                <textarea id="review-comment-${o.order_number}" rows="2" placeholder="Write your comment (optional)..."
-                  class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs outline-none focus:border-[#2874f0]">${review.comment.replace(/</g, "&lt;")}</textarea>
-                <div class="flex justify-end">
-                  <button type="button" onclick="saveOrderReview('${o.order_number}')"
-                    class="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold">
-                    Submit
-                  </button>
-                </div>
-              </div>
-            ` : ""}
           </div>
         `;
       }).join("");
@@ -2146,10 +1993,10 @@
       const val = (document.getElementById("cancel-reason-input")?.value || "").trim();
       const btn = document.getElementById("confirm-cancel-order-btn");
       const err = document.getElementById("cancel-reason-error");
-      const valid = val.length >= 10;
+      const valid = val.length >= 3;
       if (btn) btn.disabled = !valid;
       if (err) {
-        err.textContent = valid ? "" : "Bina reason (min 10 characters) ke order cancel nahi hoga.";
+        err.textContent = valid ? "" : "Bina reason (min 3 characters) ke order cancel nahi hoga.";
         err.classList.toggle("hidden", valid);
       }
     }
@@ -2167,7 +2014,7 @@
       const orderNumber = pendingCancelOrderNumber;
       const o = cachedOrdersList.find(x => x.order_number === orderNumber);
       const reason = (document.getElementById("cancel-reason-input")?.value || "").trim();
-      if (!o || reason.length < 10) {
+      if (!o || reason.length < 3) {
         syncCancelReasonState();
         return;
       }
