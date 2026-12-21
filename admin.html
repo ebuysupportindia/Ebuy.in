@@ -1097,7 +1097,11 @@
       for (const p of parts) {
         if (!deduped.some(x => x.toLowerCase() === p.toLowerCase())) deduped.push(p);
       }
-      return deduped.join(", ").replace(/, (\d{6})$/, " - $1");
+      return deduped.join(", ")
+        .replace(/, (\d{6})$/, " - $1")
+        .replace(/Map Location:\s*[\d.\s,]+/gi, "")
+        .replace(/\b28\.6139\b[\s,]*\b77\.209\b/g, "")
+        .trim();
     }
 
     function copyOrderAddress(orderNumber) {
@@ -1144,6 +1148,7 @@
       const cancelReason = extractCancelReason(o);
       const b = computeInvoiceBreakdown(o);
       const items = Array.isArray(o.items) ? o.items : [];
+      const cleanAddr = cleanAddressText(o);
 
       const itemsHtml = items.map((i) => {
         const imgSrc = i.image_url && /^https?:\/\//i.test(i.image_url) ? i.image_url : FALLBACK_IMG;
@@ -1152,60 +1157,73 @@
         const qty = Number(i.qty || 1);
         const itemDisc = itemMrp > itemPrice ? Math.round(((itemMrp - itemPrice) / itemMrp) * 100) : 0;
         return `
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px dashed #e2e8f0;padding:8px 0;">
-            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-              <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(i.name || "Item")}" width="48" height="48" style="display:block;width:48px;height:48px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;flex-shrink:0;" />
-              <div>
-                <div style="font-weight:700;color:#0f172a;">${escapeHtml(i.name || "Item")} <span style="color:#2874f0;">× ${qty}</span>${itemDisc > 0 ? ` <span style="background:#dcfce7;color:#15803d;font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;">${itemDisc}% OFF</span>` : ""}</div>
-                <div style="font-size:10px;color:#64748b;">${escapeHtml(i.size || "-")} • ${escapeHtml(i.sku || "-")}</div>
-              </div>
+          <div style="display:flex;align-items:center;gap:12px;border-bottom:1px solid #e2e8f0;padding:12px 0;">
+            <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(i.name || "Item")}" width="64" height="64" style="display:block;width:64px;height:64px;object-fit:cover;border-radius:10px;border:1px solid #e2e8f0;flex-shrink:0;" />
+            <div style="min-width:0;flex:1;">
+              <div style="font-weight:700;color:#0f172a;font-size:13px;">${escapeHtml(i.name || "Item")}</div>
+              ${itemDisc > 0 ? `<div style="margin-top:4px;"><span style="display:inline-block;background:#dcfce7;color:#15803d;font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;">${itemDisc}% OFF</span></div>` : ""}
+              <div style="font-size:11px;color:#64748b;margin-top:4px;">Size: ${escapeHtml(i.size || "Standard")} • SKU: ${escapeHtml(i.sku || "-")}</div>
+              <div style="font-size:12px;color:#0f172a;margin-top:4px;font-weight:700;">Qty: ${qty} &times; &#8377;${itemPrice.toLocaleString("en-IN")} ${itemMrp > itemPrice ? `<span style="color:#94a3b8;text-decoration:line-through;font-weight:500;">&#8377;${itemMrp.toLocaleString("en-IN")}</span>` : ""} = <span style="color:#0f172a;">&#8377;${(itemPrice * qty).toLocaleString("en-IN")}</span></div>
             </div>
-            <b style="color:#0f172a;white-space:nowrap;">₹${(itemPrice * qty).toLocaleString("en-IN")}</b>
           </div>
         `;
       }).join("");
 
       const html = `<!DOCTYPE html>
       <html><head><meta charset="UTF-8"><title>Invoice ${escapeHtml(o.order_number)}</title>
-      <style>body{font-family:Inter,Arial,sans-serif;margin:0;padding:24px;color:#0f172a;background:#f1f5f9;font-size:12px;}.card{max-width:640px;margin:auto;background:#fff;border:2px solid #dbeafe;border-radius:16px;overflow:hidden;box-shadow:0 12px 30px rgba(15,23,42,.1);}.head{background:linear-gradient(90deg,#2874f0 0%,#3b82f6 65%,#1e40af 100%);color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:flex-start;}@media print{body{background:#fff;padding:0;}.card{box-shadow:none;}}</style>
+      <style>body{font-family:Inter,Arial,sans-serif;margin:0;padding:20px;color:#0f172a;background:#f1f5f9;font-size:12px;}.card{max-width:540px;margin:auto;background:#fff;border:1px solid #e2e8f0;border-radius:18px;overflow:hidden;box-shadow:0 12px 30px rgba(15,23,42,.08);}.head{background:linear-gradient(135deg,#2874f0 0%,#1d4ed8 100%);color:#fff;padding:18px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;}@media print{body{background:#fff;padding:0;}.card{box-shadow:none;border:none;}}</style>
       </head><body><div class="card">
         <div class="head">
           <div>
-            <div style="font-size:22px;font-weight:800;letter-spacing:-0.02em;line-height:1;">eBuy.in</div>
-            <div style="font-size:11px;color:#dbeafe;margin-top:4px;">${escapeHtml(ADMIN_INVOICE_EMAIL)}</div>
-            <div style="font-size:10px;color:#fde047;margin-top:2px;font-weight:700;">GSTIN: ${escapeHtml(b.gstin)}</div>
+            <div style="font-size:24px;font-weight:800;letter-spacing:-0.02em;line-height:1.1;">eBuy.in</div>
+            <div style="font-size:11px;color:#dbeafe;margin-top:6px;">eBuy.in Fulfillment Center, Delhi, India, 110003</div>
+            <div style="font-size:11px;color:#eff6ff;margin-top:2px;">${escapeHtml(ADMIN_INVOICE_EMAIL)}</div>
+            <div style="font-size:11px;color:#fde047;margin-top:4px;font-weight:700;">GSTIN: ${escapeHtml(b.gstin)}</div>
           </div>
           <div style="text-align:right;">
-            <span style="display:inline-block;background:#ffe500;color:#0f172a;font-weight:800;font-size:10px;padding:2px 8px;border-radius:999px;">${escapeHtml(o.order_number)}</span>
-            <div style="font-size:11px;color:#eff6ff;margin-top:4px;font-weight:700;">${escapeHtml(o.payment_method || "")}</div>
+            <span style="display:inline-block;background:#ffe500;color:#0f172a;font-weight:800;font-size:10px;padding:3px 9px;border-radius:999px;">GST INVOICE</span>
+            <div style="font-size:10px;color:#dbeafe;margin-top:8px;">Order #:</div>
+            <div style="font-size:13px;font-weight:800;color:#fff;">${escapeHtml(o.order_number)}</div>
+            <div style="font-size:11px;color:#eff6ff;margin-top:4px;font-weight:600;">Method: ${escapeHtml(o.payment_method || "")}</div>
           </div>
         </div>
-        <div style="padding:12px 16px;background:#eff6ff;border-bottom:1px solid #dbeafe;">
-          <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#2874f0;">Billed &amp; Shipped To</div>
-          <div style="font-weight:800;color:#0f172a;margin-top:2px;">${escapeHtml(o.customer_name || "")} • ${escapeHtml(o.phone || "N/A")}</div>
-          <div style="color:#334155;margin-top:1px;">${escapeHtml(o.customer_email || "")}</div>
-          <div style="color:#475569;margin-top:2px;">${escapeHtml(cleanAddressText(o))}</div>
-          <div style="margin-top:10px;">
-            <span style="display:inline-block;background:${statusBg};color:${statusFg};font-weight:800;font-size:10px;padding:3px 9px;border-radius:999px;">${escapeHtml(o.payment_status || "")}</span>
-            <div style="font-size:11px;color:#334155;margin-top:8px;font-weight:700;">Order: ${escapeHtml(o.order_status || "")}</div>
-            ${cancelReason ? `<div style="font-size:11px;color:#b91c1c;margin-top:4px;font-weight:700;">Cancel Reason: ${escapeHtml(cancelReason)}</div>` : ""}
+
+        <div style="padding:16px 18px;border-bottom:1px solid #e2e8f0;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div style="font-size:11px;font-weight:800;text-transform:uppercase;color:#2874f0;letter-spacing:0.04em;">Billed &amp; Shipped To</div>
+            <span style="display:inline-block;background:${statusBg};color:${statusFg};font-weight:700;font-size:11px;padding:3px 10px;border-radius:999px;">Status: ${escapeHtml(o.payment_status || "")}</span>
           </div>
+          <div style="font-weight:800;color:#0f172a;font-size:14px;margin-top:8px;">${escapeHtml(o.customer_name || "")}</div>
+          <div style="color:#334155;margin-top:4px;">Phone: <b>${escapeHtml(o.phone || "N/A")}</b></div>
+          <div style="color:#334155;margin-top:2px;">Email: <span style="color:#2874f0;">${escapeHtml(o.customer_email || "")}</span></div>
+          <div style="color:#334155;margin-top:2px;">Address: ${escapeHtml(cleanAddr)}</div>
+          <div style="font-size:11px;color:#475569;margin-top:6px;font-weight:700;">Order: ${escapeHtml(o.order_status || "")}</div>
+          ${cancelReason ? `<div style="font-size:11px;color:#b91c1c;margin-top:4px;font-weight:700;">Cancel Reason: ${escapeHtml(cancelReason)}</div>` : ""}
         </div>
-        <div style="padding:8px 16px;background:#fefce8;border-bottom:1px solid #fef08a;display:flex;justify-content:space-between;font-size:11px;font-weight:800;">
-          <span style="color:#854d0e;">🎉 ${escapeHtml(b.offerName)}</span>
-          <span style="color:#15803d;">Saved ₹${b.discountAmt.toLocaleString("en-IN")}</span>
+
+        <div style="padding:10px 18px;background:#fefce8;border-bottom:1px solid #fef08a;display:flex;justify-content:space-between;font-size:12px;font-weight:800;">
+          <span style="color:#854d0e;">Offer Applied: ${escapeHtml(b.offerName)}</span>
+          <span style="color:#15803d;">You Saved &#8377;${b.discountAmt.toLocaleString("en-IN")}</span>
         </div>
-        <div style="padding:8px 16px;">${itemsHtml}</div>
-        <div style="padding:10px 16px;background:#f8fafc;border-top:1px solid #e2e8f0;font-size:11px;line-height:1.7;">
-          <div style="display:flex;justify-content:space-between;"><span>Subtotal (MRP)</span><b>₹${b.mrpSubtotal.toLocaleString("en-IN")}</b></div>
-          <div style="display:flex;justify-content:space-between;color:#15803d;"><span>Offer Discount</span><b>- ₹${b.discountAmt.toLocaleString("en-IN")}</b></div>
-          <div style="display:flex;justify-content:space-between;"><span>Taxable Value</span><b>₹${b.taxableAmt.toLocaleString("en-IN")}</b></div>
-          <div style="display:flex;justify-content:space-between;"><span>CGST (9%) + SGST (9%)</span><b>₹${b.totalGst.toLocaleString("en-IN")}</b></div>
-          <div style="display:flex;justify-content:space-between;color:#2874f0;"><span>Shipment</span><b>FREE</b></div>
+
+        <div style="padding:14px 18px;">
+          <div style="font-size:11px;font-weight:800;text-transform:uppercase;color:#1e3a8a;letter-spacing:0.04em;margin-bottom:4px;">Items Ordered</div>
+          ${itemsHtml}
         </div>
-        <div style="background:#eff6ff;border-top:2px solid #2874f0;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;">
-          <span style="font-weight:800;color:#1e3a8a;font-size:13px;">Grand Total (Incl. 18% GST)</span>
-          <span style="font-weight:800;color:#2874f0;font-size:16px;">₹${b.netAmount.toLocaleString("en-IN")}</span>
+
+        <div style="padding:14px 18px;background:#f8fafc;border-top:1px solid #e2e8f0;font-size:12px;line-height:1.9;">
+          <div style="display:flex;justify-content:space-between;"><span style="color:#475569;">Items Subtotal (MRP / Base)</span><b>&#8377;${b.mrpSubtotal.toLocaleString("en-IN")}</b></div>
+          <div style="display:flex;justify-content:space-between;color:#15803d;"><span>Offer / Discount (${escapeHtml(b.offerName)})</span><b>- &#8377;${b.discountAmt.toLocaleString("en-IN")}</b></div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:#475569;">Taxable Value</span><b>&#8377;${b.taxableAmt.toLocaleString("en-IN")}</b></div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:#475569;">CGST (9%)</span><b>&#8377;${b.cgstAmt.toLocaleString("en-IN")}</b></div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:#475569;">SGST (9%)</span><b>&#8377;${b.sgstAmt.toLocaleString("en-IN")}</b></div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:#475569;">Total GST (18%)</span><b style="color:#2874f0;">&#8377;${b.totalGst.toLocaleString("en-IN")}</b></div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:#475569;">Delivery Charges</span><b style="color:#2874f0;">FREE</b></div>
+        </div>
+
+        <div style="background:#eff6ff;border-top:2px solid #2874f0;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-weight:800;color:#0f172a;font-size:13px;">Grand Total (Incl. 18% GST)</span>
+          <span style="font-weight:800;color:#2874f0;font-size:18px;">&#8377;${b.netAmount.toLocaleString("en-IN")}</span>
         </div>
       </div><script>window.onload=function(){window.print();};<\/script></body></html>`;
 
