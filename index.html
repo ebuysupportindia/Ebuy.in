@@ -2004,27 +2004,47 @@
         const nextMeta = {
           ...parseOrderMetadata(o.metadata),
           cancel_reason: reason,
-          cancelled_by: "customer"
+          customer_cancel_reason: reason,
+          cancelled_by: "customer",
+          cancelled_at: new Date().toISOString()
         };
+        const nextHistory = [
+          ...(Array.isArray(o.tracking_history) ? o.tracking_history : []),
+          { status: "Cancelled", reason, location: `Cancelled (${reason})`, time: new Date().toLocaleString() }
+        ];
 
-        let { error } = await db.from("orders").update({
-          order_status: "Cancelled",
-          payment_status: nextPayStatus,
-          cancel_reason: reason,
-          current_location: `Cancelled (${reason})`,
-          metadata: nextMeta
-        }).eq("order_number", orderNumber);
+        const baseFilterCol = o.id ? "id" : "order_number";
+        const baseFilterVal = o.id ? o.id : orderNumber;
 
-        if (error && /cancel_reason|metadata|column/i.test(error.message || "")) {
-          const retry = await db.from("orders").update({
+        let { data: updatedRows, error } = await db.from("orders")
+          .update({
             order_status: "Cancelled",
             payment_status: nextPayStatus,
-            current_location: `Cancelled (${reason})`
-          }).eq("order_number", orderNumber);
+            cancel_reason: reason,
+            current_location: `Cancelled (${reason})`,
+            metadata: nextMeta,
+            tracking_history: nextHistory
+          })
+          .eq(baseFilterCol, baseFilterVal)
+          .select("id, order_number, order_status, cancel_reason");
+
+        if (error && /cancel_reason|metadata|tracking_history|column/i.test(error.message || "")) {
+          const retry = await db.from("orders")
+            .update({
+              order_status: "Cancelled",
+              payment_status: nextPayStatus,
+              current_location: `Cancelled (${reason})`
+            })
+            .eq(baseFilterCol, baseFilterVal)
+            .select("id, order_number, order_status");
           error = retry.error;
+          updatedRows = retry.data;
         }
 
         if (error) return showEbuyToast(error.message, "error");
+        if (!updatedRows || !updatedRows.length) {
+          return showEbuyToast("Admin update blocked (check Supabase RLS policy on orders).", "error");
+        }
 
         await sendEmailInvoiceToCustomer({
           ...o,
