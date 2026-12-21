@@ -75,49 +75,16 @@
 
     <!-- Tabs -->
     <div class="flex gap-2 flex-wrap">
-      <button id="tab-orders" onclick="switchAdminTab('orders')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white shadow-sm">
+      <button id="tab-orders" onclick="switchAdminTab('orders')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-white border border-slate-300 text-slate-700 shadow-2xs">
         Orders &amp; Dispatch
       </button>
-      <button id="tab-products" onclick="switchAdminTab('products')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-white border border-slate-300 text-slate-700 shadow-2xs">
+      <button id="tab-products" onclick="switchAdminTab('products')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white shadow-sm">
         Products Catalog
       </button>
     </div>
 
-    <!-- ORDERS TAB -->
-    <section id="section-orders" class="space-y-3">
-      <div class="bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 space-y-3 shadow-xs">
-        <div class="flex items-center justify-between">
-          <div>
-            <h3 class="text-base font-extrabold">Orders &amp; Dispatch</h3>
-            <p class="text-[11px] text-slate-500">Live summary, status badges, search &amp; quick copy</p>
-          </div>
-          <button id="refresh-orders-btn" onclick="loadAdminOrders(this)" class="px-3.5 py-1.5 rounded-xl bg-[#2874f0] hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-extrabold">
-            Refresh
-          </button>
-        </div>
-
-        <div id="admin-orders-summary"></div>
-
-        <div id="admin-orders-controls" class="flex flex-wrap gap-2">
-          <input id="admin-order-search" type="search" oninput="renderAdminOrders()"
-            placeholder="Search order #, name, phone, email, address, pin, reason..."
-            class="flex-1 min-w-[180px] px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white outline-none focus:border-[#2874f0]" />
-          <select id="admin-order-status" onchange="renderAdminOrders()" class="px-3 py-2 border border-slate-300 rounded-xl text-xs font-bold bg-white">
-            <option value="ALL">All Status</option>
-            <option value="Placed">Placed</option>
-            <option value="Packed">Packed</option>
-            <option value="Shipped">Shipped</option>
-            <option value="Delivered">Delivered</option>
-            <option value="Cancelled">Cancelled</option>
-          </select>
-        </div>
-
-        <div id="admin-orders-cards" class="space-y-3"></div>
-      </div>
-    </section>
-
     <!-- PRODUCTS TAB -->
-    <section id="section-products" class="hidden space-y-5">
+    <section id="section-products" class="space-y-5">
 
       <!-- Bulk Excel Upload Card -->
       <div class="bg-gradient-to-br from-blue-50 via-indigo-50/70 to-amber-50/50 border border-blue-200 rounded-3xl p-4 sm:p-5 space-y-3 shadow-xs">
@@ -185,6 +152,39 @@
             class="px-3 py-1.5 border border-slate-300 rounded-xl text-xs outline-none focus:border-[#2874f0]" />
         </div>
         <div id="admin-products-list" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3"></div>
+      </div>
+    </section>
+
+    <!-- ORDERS TAB -->
+    <section id="section-orders" class="hidden space-y-3">
+      <div class="bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 space-y-3 shadow-xs">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-base font-extrabold">Orders &amp; Dispatch</h3>
+            <p class="text-[11px] text-slate-500">Live summary, status badges, search &amp; quick copy</p>
+          </div>
+          <button id="refresh-orders-btn" onclick="loadAdminOrders(this)" class="px-3.5 py-1.5 rounded-xl bg-[#2874f0] hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-extrabold">
+            Refresh
+          </button>
+        </div>
+
+        <div id="admin-orders-summary"></div>
+
+        <div id="admin-orders-controls" class="flex flex-wrap gap-2">
+          <input id="admin-order-search" type="search" oninput="renderAdminOrders()"
+            placeholder="Search order #, name, phone, email, address, pin..."
+            class="flex-1 min-w-[180px] px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white outline-none focus:border-[#2874f0]" />
+          <select id="admin-order-status" onchange="renderAdminOrders()" class="px-3 py-2 border border-slate-300 rounded-xl text-xs font-bold bg-white">
+            <option value="ALL">All Status</option>
+            <option value="Placed">Placed</option>
+            <option value="Packed">Packed</option>
+            <option value="Shipped">Shipped</option>
+            <option value="Delivered">Delivered</option>
+            <option value="Cancelled">Cancelled</option>
+          </select>
+        </div>
+
+        <div id="admin-orders-cards" class="space-y-3"></div>
       </div>
     </section>
 
@@ -317,16 +317,6 @@
     let inactivityInterval = null;
     let lastActivityAt = Date.now();
     let isUnlocked = false;
-
-    function extractCancelReason(o) {
-      if (!o) return "";
-      if (o.cancel_reason && String(o.cancel_reason).trim()) {
-        return String(o.cancel_reason).trim();
-      }
-      const loc = String(o.current_location || "");
-      const m = loc.match(/Cancelled\s*\((.+)\)/i);
-      return m ? m[1].trim() : "";
-    }
 
     function compressImageToDataUrl(file, maxSize = 900, quality = 0.82) {
       return new Promise((resolve, reject) => {
@@ -642,10 +632,9 @@
       input.value = "";
       isUnlocked = true;
       document.getElementById("admin-lock-screen").classList.add("hidden");
-      switchAdminTab("orders");
       startSessionWatch();
-      loadAdminOrders();
       loadAdminProducts();
+      loadAdminOrders();
     }
 
     function lockAdminPanel(reasonMsg = "Continue karne ke liye Admin PIN enter karein.") {
@@ -673,7 +662,6 @@
       db = window.supabase.createClient(SUPABASE_CONFIG.URL, SUPABASE_CONFIG.ANON_KEY, {
         auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
       });
-      switchAdminTab("orders");
       bindActivityEvents();
       lockAdminPanel("Admin panel open karne ke liye PIN enter karein.");
     }
@@ -682,10 +670,10 @@
       const isProd = tab === "products";
       document.getElementById("section-products").classList.toggle("hidden", !isProd);
       document.getElementById("section-orders").classList.toggle("hidden", isProd);
-      document.getElementById("tab-orders").className = !isProd
+      document.getElementById("tab-products").className = isProd
         ? "px-4 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white shadow-sm"
         : "px-4 py-2 rounded-xl text-xs font-extrabold bg-white border border-slate-300 text-slate-700";
-      document.getElementById("tab-products").className = isProd
+      document.getElementById("tab-orders").className = !isProd
         ? "px-4 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white shadow-sm"
         : "px-4 py-2 rounded-xl text-xs font-extrabold bg-white border border-slate-300 text-slate-700";
     }
@@ -1099,11 +1087,7 @@
       for (const p of parts) {
         if (!deduped.some(x => x.toLowerCase() === p.toLowerCase())) deduped.push(p);
       }
-      return deduped.join(", ")
-        .replace(/, (\d{6})$/, " - $1")
-        .replace(/Map Location:\s*[\d.\s,]+/gi, "")
-        .replace(/\b28\.6139\b[\s,]*\b77\.209\b/g, "")
-        .trim();
+      return deduped.join(", ").replace(/, (\d{6})$/, " - $1");
     }
 
     function copyOrderAddress(orderNumber) {
@@ -1115,34 +1099,6 @@
         cleanAddressText(o)
       ].filter(Boolean).join("\n");
       copyText(addr, "Address Copied");
-    }
-
-    function resolveItemImageUrl(item) {
-      const direct = item?.image_url || item?.image || item?.img || item?.photo || item?.thumbnail || "";
-      if (typeof direct === "string" && direct.trim()) {
-        const s = direct.trim();
-        if (/^(https?:\/\/|data:image\/|blob:)/i.test(s)) return s;
-      }
-      const sku = String(item?.sku || "").trim().toLowerCase();
-      const name = String(item?.name || "").trim().toLowerCase();
-      if (adminProducts.length) {
-        const matched = adminProducts.find((p) => {
-          const pSku = String(p.sku || "").trim().toLowerCase();
-          const pName = String(p.name || "").trim().toLowerCase();
-          if (sku && pSku && pSku === sku && p.image_url) return true;
-          if (name && pName && (pName === name || name.includes(pName) || pName.includes(name)) && p.image_url) return true;
-          return false;
-        });
-        if (matched?.image_url) return String(matched.image_url).trim();
-      }
-      return FALLBACK_IMG;
-    }
-
-    function normalizePaymentMode(o) {
-      const raw = String(o?.payment_method || o?.payment_mode || "").trim();
-      if (/upi/i.test(raw)) return "UPI";
-      if (/cod|cash/i.test(raw)) return "COD";
-      return raw || "COD";
     }
 
     function computeInvoiceBreakdown(o) {
@@ -1167,6 +1123,23 @@
       };
     }
 
+    function resolveAdminInvoiceItemImage(item) {
+      const direct = item?.image_url || item?.image || item?.img || item?.photo || item?.thumbnail || "";
+      if (typeof direct === "string" && /^(https?:\/\/|data:image\/|blob:)/i.test(direct.trim())) {
+        return direct.trim();
+      }
+      const key = String(item?.article || item?.sku || "").trim().toLowerCase();
+      const name = String(item?.name || "").trim().toLowerCase();
+      const matched = adminProducts.find((p) => {
+        const pKey = String(p?.article || p?.sku || "").trim().toLowerCase();
+        const pName = String(p?.name || "").trim().toLowerCase();
+        if (key && pKey && pKey === key && p?.image_url) return true;
+        if (name && pName && (pName === name || name.includes(pName) || pName.includes(name)) && p?.image_url) return true;
+        return false;
+      });
+      return matched?.image_url ? String(matched.image_url).trim() : FALLBACK_IMG;
+    }
+
     function downloadOrderInvoice(orderNumber) {
       const o = adminOrders.find((x) => String(x.order_number) === String(orderNumber));
       if (!o) return showAdminToast("Order not found", true);
@@ -1175,79 +1148,71 @@
       const isRefundOrCancel = /cancel|refund/i.test(o.payment_status || "") || /cancel/i.test(o.order_status || "");
       const statusBg = isRefundOrCancel ? "#fee2e2" : isPaid ? "#dcfce7" : "#fef3c7";
       const statusFg = isRefundOrCancel ? "#b91c1c" : isPaid ? "#15803d" : "#b45309";
-      const cancelReason = extractCancelReason(o);
       const b = computeInvoiceBreakdown(o);
       const items = Array.isArray(o.items) ? o.items : [];
-      const cleanAddr = cleanAddressText(o);
-      const paymentMode = normalizePaymentMode(o);
 
       const itemsHtml = items.map((i) => {
-        const imgSrc = resolveItemImageUrl(i);
-        const itemMrp = Number(i.mrp || i.price || 0);
+        const imgSrc = resolveAdminInvoiceItemImage(i);
         const itemPrice = Number(i.price || 0);
         const qty = Number(i.qty || 1);
-        const itemDisc = itemMrp > itemPrice ? Math.round(((itemMrp - itemPrice) / itemMrp) * 100) : 0;
+        const artText = i.article || i.sku || "-";
         return `
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-bottom:1px solid #e2e8f0;padding:12px 0;">
-            <div style="display:flex;align-items:flex-start;gap:10px;min-width:0;">
-              <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(i.name || "Item")}" width="54" height="54" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" style="display:block;width:54px;height:54px;object-fit:cover;border-radius:10px;border:1px solid #e2e8f0;flex-shrink:0;" />
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px dashed #e2e8f0;padding:8px 0;">
+            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+              <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(i.name || "Product")}" width="48" height="48" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" style="display:block;width:48px;height:48px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;flex-shrink:0;background:#fff;" />
               <div style="min-width:0;">
-                <div style="font-weight:800;color:#0f172a;font-size:13px;">${escapeHtml(i.name || "Item")} &times; ${qty}</div>
-                <div style="font-size:11px;color:#64748b;margin-top:3px;">${escapeHtml(i.size || "-")} &bull; ${escapeHtml(i.sku || "-")}${itemDisc > 0 ? ` &bull; <span style="color:#15803d;font-weight:800;">${itemDisc}% OFF</span>` : ""}</div>
+                <div style="font-weight:700;color:#0f172a;">${escapeHtml(i.name || "Item")} <span style="color:#2874f0;">× ${qty}</span></div>
+                <div style="font-size:10px;color:#64748b;">${escapeHtml(i.size || "-")} • ${escapeHtml(artText)}</div>
               </div>
             </div>
-            <b style="color:#0f172a;white-space:nowrap;font-size:13px;">&#8377;${(itemPrice * qty).toLocaleString("en-IN")}</b>
+            <b style="color:#0f172a;white-space:nowrap;">₹${(itemPrice * qty).toLocaleString("en-IN")}</b>
           </div>
         `;
       }).join("");
 
       const html = `<!DOCTYPE html>
       <html><head><meta charset="UTF-8"><title>Invoice ${escapeHtml(o.order_number)}</title>
-      <style>body{font-family:Inter,Arial,sans-serif;margin:0;padding:20px;color:#0f172a;background:#f1f5f9;font-size:12px;}.card{max-width:520px;margin:auto;background:#fff;border:1px solid #dbeafe;border-radius:18px;overflow:hidden;box-shadow:0 12px 30px rgba(15,23,42,.08);}.head{background:linear-gradient(135deg,#2874f0 0%,#1d4ed8 100%);color:#fff;padding:18px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;}@media print{body{background:#fff;padding:0;}.card{box-shadow:none;}}</style>
+      <style>body{font-family:Inter,Arial,sans-serif;margin:0;padding:24px;color:#0f172a;background:#f1f5f9;font-size:12px;}.card{max-width:560px;margin:auto;background:#fff;border:2px solid #dbeafe;border-radius:16px;overflow:hidden;box-shadow:0 12px 30px rgba(15,23,42,.1);}.head{background:linear-gradient(90deg,#2874f0 0%,#3b82f6 65%,#1e40af 100%);color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:flex-start;}@media print{body{background:#fff;padding:0;}.card{box-shadow:none;}}</style>
       </head><body><div class="card">
         <div class="head">
           <div>
-            <div style="font-size:24px;font-weight:800;letter-spacing:-0.02em;line-height:1.1;">eBuy.in</div>
-            <div style="font-size:11px;color:#dbeafe;margin-top:6px;">${escapeHtml(ADMIN_INVOICE_EMAIL)}</div>
-            <div style="font-size:11px;color:#fde047;margin-top:3px;font-weight:700;">GSTIN: ${escapeHtml(b.gstin)}</div>
+            <div style="font-size:22px;font-weight:800;letter-spacing:-0.02em;line-height:1;">eBuy.in</div>
+            <div style="font-size:11px;color:#dbeafe;margin-top:4px;">${escapeHtml(ADMIN_INVOICE_EMAIL)}</div>
+            <div style="font-size:10px;color:#fde047;margin-top:2px;font-weight:700;">GSTIN: ${escapeHtml(b.gstin)}</div>
           </div>
           <div style="text-align:right;">
-            <span style="display:inline-block;background:#ffe500;color:#0f172a;font-weight:800;font-size:10px;padding:3px 9px;border-radius:999px;">${escapeHtml(o.order_number)}</span>
-            <div style="font-size:13px;color:#ffffff;margin-top:8px;font-weight:800;letter-spacing:0.03em;">${escapeHtml(paymentMode)}</div>
+            <span style="display:inline-block;background:#ffe500;color:#0f172a;font-weight:800;font-size:10px;padding:2px 8px;border-radius:999px;">${escapeHtml(o.order_number)}</span>
+            <div style="font-size:11px;color:#eff6ff;margin-top:4px;font-weight:700;">${escapeHtml(o.payment_method || "")}</div>
           </div>
         </div>
-
-        <div style="padding:16px 18px;border-bottom:1px solid #e2e8f0;">
-          <div style="font-size:11px;font-weight:800;text-transform:uppercase;color:#2874f0;letter-spacing:0.04em;">Billed &amp; Shipped To</div>
-          <div style="font-weight:800;color:#0f172a;font-size:13px;margin-top:6px;">${escapeHtml(o.customer_name || "")} &bull; ${escapeHtml(o.phone || "N/A")}</div>
-          <div style="color:#334155;margin-top:2px;">${escapeHtml(o.customer_email || "")}</div>
-          <div style="color:#334155;margin-top:2px;">${escapeHtml(cleanAddr)}</div>
-          <div style="margin-top:10px;">
-            <span style="display:inline-block;background:${statusBg};color:${statusFg};font-weight:800;font-size:11px;padding:3px 10px;border-radius:999px;">${escapeHtml(o.payment_status || "")}</span>
-            <div style="font-size:12px;color:#0f172a;margin-top:8px;font-weight:700;">Payment Mode: <span style="color:#2874f0;font-weight:800;">${escapeHtml(paymentMode)}</span> &bull; Order: ${escapeHtml(o.order_status || "")}</div>
-            ${cancelReason ? `<div style="font-size:11px;color:#b91c1c;margin-top:4px;font-weight:700;">Cancel Reason: ${escapeHtml(cancelReason)}</div>` : ""}
+        <div style="padding:12px 16px;background:#eff6ff;border-bottom:1px solid #dbeafe;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <div>
+            <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#2874f0;">Billed &amp; Shipped To</div>
+            <div style="font-weight:800;color:#0f172a;margin-top:2px;">${escapeHtml(o.customer_name || "")} • ${escapeHtml(o.phone || "N/A")}</div>
+            <div style="color:#334155;margin-top:1px;">${escapeHtml(o.customer_email || "")}</div>
+            <div style="color:#475569;margin-top:2px;">${escapeHtml(cleanAddressText(o))}</div>
+          </div>
+          <div style="text-align:right;">
+            <span style="display:inline-block;background:${statusBg};color:${statusFg};font-weight:800;font-size:10px;padding:3px 9px;border-radius:999px;">${escapeHtml(o.payment_status || "")}</span>
+            <div style="font-size:10px;color:#475569;margin-top:4px;font-weight:700;">Order: ${escapeHtml(o.order_status || "")}</div>
           </div>
         </div>
-
-        <div style="padding:10px 18px;background:#fefce8;border-bottom:1px solid #fef08a;display:flex;justify-content:space-between;font-size:12px;font-weight:800;">
-          <span style="color:#854d0e;">&#127881; ${escapeHtml(b.offerName)}</span>
-          <span style="color:#15803d;">Saved &#8377;${b.discountAmt.toLocaleString("en-IN")}</span>
+        <div style="padding:8px 16px;background:#fefce8;border-bottom:1px solid #fef08a;display:flex;justify-content:space-between;font-size:11px;font-weight:800;">
+          <span style="color:#854d0e;">🎉 ${escapeHtml(b.offerName)}</span>
+          <span style="color:#15803d;">Saved ₹${b.discountAmt.toLocaleString("en-IN")}</span>
         </div>
-
-        <div style="padding:6px 18px;">${itemsHtml}</div>
-
-        <div style="padding:12px 18px;background:#f8fafc;border-top:1px solid #e2e8f0;font-size:12px;line-height:1.85;">
-          <div style="display:flex;justify-content:space-between;"><span style="color:#475569;">Subtotal (MRP)</span><b>&#8377;${b.mrpSubtotal.toLocaleString("en-IN")}</b></div>
-          <div style="display:flex;justify-content:space-between;color:#15803d;"><span>Offer Discount</span><b>- &#8377;${b.discountAmt.toLocaleString("en-IN")}</b></div>
-          <div style="display:flex;justify-content:space-between;"><span style="color:#475569;">Taxable Value</span><b>&#8377;${b.taxableAmt.toLocaleString("en-IN")}</b></div>
-          <div style="display:flex;justify-content:space-between;"><span style="color:#475569;">CGST (9%)</span><b style="color:#2874f0;">&#8377;${b.cgstAmt.toLocaleString("en-IN")}</b></div>
-          <div style="display:flex;justify-content:space-between;"><span style="color:#475569;">SGST (9%)</span><b style="color:#2874f0;">&#8377;${b.sgstAmt.toLocaleString("en-IN")}</b></div>
-          <div style="display:flex;justify-content:space-between;"><span style="color:#475569;">Shipment Charge</span><b style="color:#2874f0;">FREE</b></div>
+        <div style="padding:8px 16px;">${itemsHtml}</div>
+        <div style="padding:10px 16px;background:#f8fafc;border-top:1px solid #e2e8f0;font-size:11px;line-height:1.7;">
+          <div style="display:flex;justify-content:space-between;"><span>Subtotal (MRP)</span><b>₹${b.mrpSubtotal.toLocaleString("en-IN")}</b></div>
+          <div style="display:flex;justify-content:space-between;color:#15803d;"><span>Offer Discount</span><b>- ₹${b.discountAmt.toLocaleString("en-IN")}</b></div>
+          <div style="display:flex;justify-content:space-between;"><span>Taxable Value</span><b>₹${b.taxableAmt.toLocaleString("en-IN")}</b></div>
+          <div style="display:flex;justify-content:space-between;"><span>CGST (9%)</span><b style="color:#2874f0;">₹${b.cgstAmt.toLocaleString("en-IN")}</b></div>
+          <div style="display:flex;justify-content:space-between;"><span>SGST (9%)</span><b style="color:#2874f0;">₹${b.sgstAmt.toLocaleString("en-IN")}</b></div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:#2874f0;font-weight:700;">Shipment Charge</span><b style="color:#2874f0;">FREE</b></div>
         </div>
-
-        <div style="background:#eff6ff;border-top:2px solid #2874f0;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;">
-          <span style="font-weight:800;color:#0f172a;font-size:13px;">Grand Total (Incl. 18% GST)</span>
-          <span style="font-weight:800;color:#2874f0;font-size:18px;">&#8377;${b.netAmount.toLocaleString("en-IN")}</span>
+        <div style="background:#eff6ff;border-top:2px solid #2874f0;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-weight:800;color:#1e3a8a;font-size:13px;">Grand Total (Incl. 18% GST)</span>
+          <span style="font-weight:800;color:#2874f0;font-size:16px;">₹${b.netAmount.toLocaleString("en-IN")}</span>
         </div>
       </div><script>window.onload=function(){window.print();};<\/script></body></html>`;
 
@@ -1339,7 +1304,6 @@
 
       const filtered = adminOrders.filter(o => {
         const statusOk = statusFilter === "ALL" || o.order_status === statusFilter;
-        const cancelReason = extractCancelReason(o);
         const hay = [
           o.order_number,
           o.customer_name,
@@ -1349,16 +1313,13 @@
           o.city,
           o.pincode,
           o.payment_method,
-          o.payment_status,
-          cancelReason
+          o.payment_status
         ].join(" ").toLowerCase();
         return statusOk && (!q || hay.includes(q));
       });
 
       cardsBox.innerHTML = filtered.length ? filtered.map((o) => {
         const items = Array.isArray(o.items) ? o.items : [];
-        const cancelReason = extractCancelReason(o);
-        const paymentMode = normalizePaymentMode(o);
         const itemsHtml = items.length
           ? `<div class="mt-2 pt-2 border-t border-slate-200 space-y-1">
               ${items.map(i => `<div class="flex justify-between text-[11px] text-slate-700"><span>${escapeHtml(i.name || "Item")} × ${Number(i.qty || 1)}</span><b>₹${Number((i.price || 0) * (i.qty || 1)).toLocaleString("en-IN")}</b></div>`).join("")}
@@ -1382,14 +1343,8 @@
             <div class="font-semibold text-slate-900">${escapeHtml(o.customer_name)} • <span class="text-slate-600">${escapeHtml(o.phone || "")}</span> • <span class="text-slate-600">${escapeHtml(o.customer_email || "")}</span></div>
             <div class="text-slate-600">${escapeHtml(cleanAddressText(o))}</div>
 
-            ${(o.order_status === "Cancelled" || cancelReason) ? `
-              <div class="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-[11px] text-rose-800">
-                <span class="font-extrabold">Cancel Reason:</span> ${escapeHtml(cancelReason || "Not provided")}
-              </div>
-            ` : ""}
-
             <div class="flex items-center justify-between flex-wrap gap-2 pt-1 text-[11px]">
-              <span>Payment: <b>${escapeHtml(paymentMode)}</b> (${escapeHtml(o.payment_status)}) • Total: <b class="text-slate-900">₹${Number(o.total_amount || 0).toLocaleString("en-IN")}</b></span>
+              <span>Payment: <b>${escapeHtml(o.payment_method)}</b> (${escapeHtml(o.payment_status)}) • Total: <b class="text-slate-900">₹${Number(o.total_amount || 0).toLocaleString("en-IN")}</b></span>
               <div class="flex items-center gap-3 shrink-0">
                 <button type="button" onclick="copyText('${escapeHtml(o.phone || "")}', 'Phone Copied')" class="text-[#2874f0] font-bold hover:underline">Copy Phone</button>
                 <button type="button" onclick="copyOrderAddress('${escapeHtml(o.order_number)}')" class="text-emerald-700 font-bold hover:underline">Copy Address</button>
