@@ -75,16 +75,16 @@
 
     <!-- Tabs -->
     <div class="flex gap-2 flex-wrap">
-      <button id="tab-orders" onclick="switchAdminTab('orders')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-white border border-slate-300 text-slate-700 shadow-2xs">
+      <button id="tab-orders" onclick="switchAdminTab('orders')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white shadow-sm">
         Orders &amp; Dispatch
       </button>
-      <button id="tab-products" onclick="switchAdminTab('products')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white shadow-sm">
+      <button id="tab-products" onclick="switchAdminTab('products')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-white border border-slate-300 text-slate-700 shadow-2xs">
         Products Catalog
       </button>
     </div>
 
     <!-- PRODUCTS TAB -->
-    <section id="section-products" class="space-y-5">
+    <section id="section-products" class="hidden space-y-5">
 
       <!-- Bulk Excel Upload Card -->
       <div class="bg-gradient-to-br from-blue-50 via-indigo-50/70 to-amber-50/50 border border-blue-200 rounded-3xl p-4 sm:p-5 space-y-3 shadow-xs">
@@ -156,7 +156,7 @@
     </section>
 
     <!-- ORDERS TAB -->
-    <section id="section-orders" class="hidden space-y-3">
+    <section id="section-orders" class="space-y-3">
       <div class="bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 space-y-3 shadow-xs">
         <div class="flex items-center justify-between">
           <div>
@@ -632,6 +632,7 @@
       input.value = "";
       isUnlocked = true;
       document.getElementById("admin-lock-screen").classList.add("hidden");
+      switchAdminTab("orders");
       startSessionWatch();
       loadAdminProducts();
       loadAdminOrders();
@@ -642,6 +643,7 @@
       stopSessionWatch();
       sessionStorage.removeItem(SESSION_KEY);
       closeEditProductModal();
+      switchAdminTab("orders");
       document.getElementById("lock-reason-msg").textContent = reasonMsg;
       document.getElementById("admin-pin-error").classList.add("hidden");
       document.getElementById("admin-pin-input").value = "";
@@ -662,6 +664,7 @@
       db = window.supabase.createClient(SUPABASE_CONFIG.URL, SUPABASE_CONFIG.ANON_KEY, {
         auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
       });
+      switchAdminTab("orders");
       bindActivityEvents();
       lockAdminPanel("Admin panel open karne ke liye PIN enter karein.");
     }
@@ -670,12 +673,12 @@
       const isProd = tab === "products";
       document.getElementById("section-products").classList.toggle("hidden", !isProd);
       document.getElementById("section-orders").classList.toggle("hidden", isProd);
-      document.getElementById("tab-products").className = isProd
-        ? "px-4 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white shadow-sm"
-        : "px-4 py-2 rounded-xl text-xs font-extrabold bg-white border border-slate-300 text-slate-700";
       document.getElementById("tab-orders").className = !isProd
         ? "px-4 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white shadow-sm"
-        : "px-4 py-2 rounded-xl text-xs font-extrabold bg-white border border-slate-300 text-slate-700";
+        : "px-4 py-2 rounded-xl text-xs font-extrabold bg-white border border-slate-300 text-slate-700 shadow-2xs";
+      document.getElementById("tab-products").className = isProd
+        ? "px-4 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white shadow-sm"
+        : "px-4 py-2 rounded-xl text-xs font-extrabold bg-white border border-slate-300 text-slate-700 shadow-2xs";
     }
 
     function escapeHtml(str) {
@@ -1090,6 +1093,18 @@
       return deduped.join(", ").replace(/, (\d{6})$/, " - $1");
     }
 
+    function getOrderCancelReason(o) {
+      const raw =
+        o?.cancel_reason ??
+        o?.cancellation_reason ??
+        o?.cancelReason ??
+        o?.cancellationReason ??
+        o?.reason ??
+        o?.cancel_note ??
+        "";
+      return String(raw || "").trim();
+    }
+
     function copyOrderAddress(orderNumber) {
       const o = adminOrders.find((x) => String(x.order_number) === String(orderNumber));
       if (!o) return showAdminToast("Order not found", true);
@@ -1304,6 +1319,7 @@
 
       const filtered = adminOrders.filter(o => {
         const statusOk = statusFilter === "ALL" || o.order_status === statusFilter;
+        const cancelReason = getOrderCancelReason(o);
         const hay = [
           o.order_number,
           o.customer_name,
@@ -1313,7 +1329,8 @@
           o.city,
           o.pincode,
           o.payment_method,
-          o.payment_status
+          o.payment_status,
+          cancelReason
         ].join(" ").toLowerCase();
         return statusOk && (!q || hay.includes(q));
       });
@@ -1324,6 +1341,13 @@
           ? `<div class="mt-2 pt-2 border-t border-slate-200 space-y-1">
               ${items.map(i => `<div class="flex justify-between text-[11px] text-slate-700"><span>${escapeHtml(i.name || "Item")} × ${Number(i.qty || 1)}</span><b>₹${Number((i.price || 0) * (i.qty || 1)).toLocaleString("en-IN")}</b></div>`).join("")}
             </div>`
+          : "";
+
+        const cancelReason = getOrderCancelReason(o);
+        const cancelReasonHtml = o.order_status === "Cancelled"
+          ? `<div class="px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold">
+               Customer Cancel Reason: ${escapeHtml(cancelReason || "Not provided")}
+             </div>`
           : "";
 
         return `
@@ -1342,6 +1366,7 @@
 
             <div class="font-semibold text-slate-900">${escapeHtml(o.customer_name)} • <span class="text-slate-600">${escapeHtml(o.phone || "")}</span> • <span class="text-slate-600">${escapeHtml(o.customer_email || "")}</span></div>
             <div class="text-slate-600">${escapeHtml(cleanAddressText(o))}</div>
+            ${cancelReasonHtml}
 
             <div class="flex items-center justify-between flex-wrap gap-2 pt-1 text-[11px]">
               <span>Payment: <b>${escapeHtml(o.payment_method)}</b> (${escapeHtml(o.payment_status)}) • Total: <b class="text-slate-900">₹${Number(o.total_amount || 0).toLocaleString("en-IN")}</b></span>
@@ -1362,23 +1387,44 @@
       const orderObj = adminOrders.find((o) => String(o.order_number) === String(orderNumber));
       const prevStatus = orderObj ? orderObj.order_status : "Placed";
       const prevPayStatus = orderObj ? orderObj.payment_status : "";
+      const prevCancelReason = orderObj ? getOrderCancelReason(orderObj) : "";
+
+      let cancelReason = prevCancelReason;
+      if (status === "Cancelled") {
+        const entered = window.prompt("Customer cancel reason enter karein:", prevCancelReason || "");
+        if (entered === null) {
+          if (selectEl) selectEl.value = prevStatus;
+          return;
+        }
+        cancelReason = entered.trim() || "Cancelled by Admin";
+      }
 
       const patch = { order_status: status };
       if (status === "Delivered" && orderObj && /cod/i.test(orderObj.payment_method || "") && /pending/i.test(orderObj.payment_status || "")) {
         patch.payment_status = "Paid";
       } else if (status === "Cancelled" && orderObj) {
         patch.payment_status = /paid/i.test(orderObj.payment_status || "") ? "Refund Pending" : "Cancelled";
+        patch.cancel_reason = cancelReason;
       }
 
       if (selectEl) selectEl.disabled = true;
-      if (orderObj) Object.assign(orderObj, patch);
+      if (orderObj) {
+        Object.assign(orderObj, patch);
+        if (status === "Cancelled") orderObj.cancel_reason = cancelReason;
+      }
       renderAdminOrders();
 
       try {
-        const { error } = await db
+        let { error } = await db
           .from("orders")
           .update(patch)
           .eq("order_number", orderNumber);
+
+        if (error && status === "Cancelled" && /cancel_reason|column/i.test(error.message || "")) {
+          const fallbackPatch = { order_status: patch.order_status, payment_status: patch.payment_status };
+          const retry = await db.from("orders").update(fallbackPatch).eq("order_number", orderNumber);
+          error = retry.error;
+        }
         if (error) throw error;
 
         if (status === "Cancelled" && orderObj?.id && orderObj?.stock_deducted) {
@@ -1391,6 +1437,7 @@
         if (orderObj) {
           orderObj.order_status = prevStatus;
           orderObj.payment_status = prevPayStatus;
+          orderObj.cancel_reason = prevCancelReason;
         }
         renderAdminOrders();
         showAdminToast("Status update failed: " + (err?.message || "Error"), true);
