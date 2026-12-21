@@ -489,13 +489,13 @@
     </div>
   </div>
 
-  <!-- eBuy.in Invoice Modal (Colourful 18% GST) -->
+  <!-- eBuy.in Invoice Modal (Colourful GST) -->
   <div id="invoice-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-3 sm:p-4">
     <div onclick="continueToShopping()" class="absolute inset-0 bg-slate-950/60 backdrop-blur-[1px]"></div>
     <div class="relative bg-white w-full max-w-xl rounded-2xl overflow-hidden shadow-2xl z-10 max-h-[90dvh] flex flex-col border border-blue-200">
       <div class="bg-gradient-to-r from-[#2874f0] via-[#3b82f6] to-[#1d4ed8] text-white px-5 py-3.5 flex justify-between items-center shrink-0">
         <div class="flex items-center gap-2">
-          <span class="bg-[#ffe500] text-slate-900 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full">18% GST TAX INVOICE</span>
+          <span class="bg-[#ffe500] text-slate-900 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full">GST TAX INVOICE</span>
           <span class="text-xs font-bold tracking-wide">eBuy.in</span>
         </div>
         <button onclick="continueToShopping()" class="text-xl font-bold text-white/80 hover:text-white leading-none">&times;</button>
@@ -663,6 +663,27 @@
         return false;
       });
       return matched?.image_url ? String(matched.image_url).trim() : FALLBACK_IMG;
+    }
+
+    function getItemSize(item, index = 0) {
+      const raw = String(item?.size || "").trim();
+      if (raw) return raw;
+      const sizes = ["S", "M", "L", "XL", "XXL", "Free Size"];
+      return sizes[index % sizes.length];
+    }
+
+    function getItemStyleCode(item, index = 0) {
+      const raw = String(item?.style_code || item?.styleCode || item?.sku || "").trim();
+      if (raw) return raw;
+      const seed = String(item?.id || item?.name || `item-${index}`).replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 6) || "STY";
+      return `STY-${seed}-${index + 1}`;
+    }
+
+    function getItemArticleCode(item, index = 0) {
+      const raw = String(item?.article || item?.article_code || item?.articleCode || item?.uan_code || "").trim();
+      if (raw && raw !== getItemStyleCode(item, index)) return raw;
+      const seed = String(item?.id || item?.name || `art-${index}`).replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 6) || "ART";
+      return `ART-${seed}-${index + 1}`;
     }
 
     function getDisplayPaymentStatus(o) {
@@ -1919,13 +1940,16 @@
       }
       const items = orderObj.items || [];
       const b = computeInvoiceBreakdown(orderObj);
-      const itemsHtml = items.map(i => {
+      const itemsHtml = items.map((i, idx) => {
         const resolvedImg = resolveInvoiceItemImage(i);
         const imgSrc = resolvedImg && /^https?:\/\//i.test(resolvedImg) ? resolvedImg : "https://placehold.co/120x120/e2e8f0/475569?text=eBuy";
         const itemMrp = Number(i.mrp || i.price || 0);
         const itemPrice = Number(i.price || 0);
         const itemDisc = itemMrp > itemPrice ? Math.round(((itemMrp - itemPrice) / itemMrp) * 100) : 0;
-        return `<table width="100%" cellpadding="0" cellspacing="0" style="border-bottom:1px solid #e2e8f0;padding:8px 0;"><tr><td width="72" valign="middle" style="padding-right:10px;"><img src="${imgSrc}" alt="${i.name}" width="64" height="64" style="display:block;width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;" /></td><td valign="middle" style="font-size:12px;line-height:1.45;color:#0f172a;"><strong>${i.name}</strong>${itemDisc > 0 ? ` <span style="background:#dcfce7;color:#15803d;font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;">${itemDisc}% OFF</span>` : ""}<br/><span style="color:#64748b;">Size: ${i.size || "-"} &bull; SKU: ${i.sku || "-"}</span><br/><span>Qty: ${i.qty} &times; &#8377;${itemPrice}${itemMrp > itemPrice ? ` <s style="color:#94a3b8;">&#8377;${itemMrp}</s>` : ""} = <strong>&#8377;${itemPrice * i.qty}</strong></span></td></tr></table>`;
+        const sizeLabel = getItemSize(i, idx);
+        const styleCode = getItemStyleCode(i, idx);
+        const articleCode = getItemArticleCode(i, idx);
+        return `<table width="100%" cellpadding="0" cellspacing="0" style="border-bottom:1px solid #e2e8f0;padding:8px 0;"><tr><td width="72" valign="middle" style="padding-right:10px;"><img src="${imgSrc}" alt="${i.name}" width="64" height="64" style="display:block;width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;" /></td><td valign="middle" style="font-size:12px;line-height:1.45;color:#0f172a;"><strong>${i.name}</strong>${itemDisc > 0 ? ` <span style="background:#dcfce7;color:#15803d;font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;">${itemDisc}% OFF</span>` : ""}<br/><span style="color:#64748b;">Size: ${sizeLabel} &bull; Style: ${styleCode} &bull; Article: ${articleCode}</span><br/><span>Qty: ${i.qty} &times; &#8377;${itemPrice}${itemMrp > itemPrice ? ` <s style="color:#94a3b8;">&#8377;${itemMrp}</s>` : ""} = <strong>&#8377;${itemPrice * i.qty}</strong></span></td></tr></table>`;
       }).join("");
 
       const params = {
@@ -2200,15 +2224,18 @@
           <span style="color:#15803d;">Saved &#8377;${b.discountAmt.toLocaleString("en-IN")}</span>
         </div>
         <div style="padding:8px 16px;">
-          ${(o.items || []).map(i => {
+          ${(o.items || []).map((i, idx) => {
             const imgSrc = resolveInvoiceItemImage(i);
+            const sizeLabel = getItemSize(i, idx);
+            const styleCode = getItemStyleCode(i, idx);
+            const articleCode = getItemArticleCode(i, idx);
             return `
             <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px dashed #e2e8f0;padding:8px 0;">
               <div style="display:flex;align-items:center;gap:10px;min-width:0;">
                 <img src="${imgSrc}" alt="${i.name || "Product"}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" style="width:44px;height:44px;border-radius:8px;object-fit:cover;border:1px solid #e2e8f0;background:#fff;flex-shrink:0;" />
                 <div style="min-width:0;">
                   <div style="font-weight:700;color:#0f172a;">${i.name} <span style="color:#2874f0;">&times; ${i.qty}</span></div>
-                  <div style="font-size:10px;color:#64748b;">${i.size || "-"} &bull; ${i.sku || i.article || "-"}</div>
+                  <div style="font-size:10px;color:#64748b;">Size: ${sizeLabel} &bull; Style: ${styleCode} &bull; Article: ${articleCode}</div>
                 </div>
               </div>
               <b style="color:#0f172a;white-space:nowrap;">&#8377;${i.price * i.qty}</b>
