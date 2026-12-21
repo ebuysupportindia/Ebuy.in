@@ -1210,8 +1210,9 @@
           <div style="display:flex;justify-content:space-between;"><span style="color:#475569;">Subtotal (MRP)</span><b>&#8377;${b.mrpSubtotal.toLocaleString("en-IN")}</b></div>
           <div style="display:flex;justify-content:space-between;color:#15803d;"><span>Offer Discount</span><b>- &#8377;${b.discountAmt.toLocaleString("en-IN")}</b></div>
           <div style="display:flex;justify-content:space-between;"><span style="color:#475569;">Taxable Value</span><b>&#8377;${b.taxableAmt.toLocaleString("en-IN")}</b></div>
-          <div style="display:flex;justify-content:space-between;"><span style="color:#475569;">CGST (9%) + SGST (9%)</span><b>&#8377;${b.totalGst.toLocaleString("en-IN")}</b></div>
-          <div style="display:flex;justify-content:space-between;"><span style="color:#2874f0;">Delivery</span><b style="color:#2874f0;">FREE</b></div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:#475569;">CGST (9%)</span><b>&#8377;${b.cgstAmt.toLocaleString("en-IN")}</b></div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:#475569;">SGST (9%)</span><b>&#8377;${b.sgstAmt.toLocaleString("en-IN")}</b></div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:#0f172a;">Delivery Charge</span><b style="color:#2874f0;">FREE</b></div>
         </div>
 
         <div style="background:#eff6ff;border-top:2px solid #2874f0;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;">
