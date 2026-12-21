@@ -576,6 +576,7 @@
     const ADMIN_CUSTOMER_REVIEWS_KEY = "ebuy_customer_reviews_v1";
     const ADMIN_CATALOG_META_KEY = "ebuy_catalog_meta_v1";
     const HEAVY_DEAL_ALERT_KEY = "ebuy_heavy_deal_alert_v1";
+    const ORDERS_CACHE_PREFIX = "ebuy_orders_cache_v1_";
     const SVG_STROKE = `stroke="#0f172a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`;
     const CATEGORY_ICONS = {
       All: `<svg viewBox="0 0 36 36" class="w-7 h-7" fill="none"><rect x="8" y="11" width="20" height="18" rx="3.5" ${SVG_STROKE}/><path d="M12.5 14.5C13.5 18 22.5 18 23.5 14.5" fill="#ffe500" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round"/><path d="M14.5 11V8.5a3.5 3.5 0 0 1 7 0V11" ${SVG_STROKE}/></svg>`,
@@ -626,6 +627,32 @@
       } catch (_e) {
         return fallback;
       }
+    }
+
+    function getOrdersCacheKey(email) {
+      return `${ORDERS_CACHE_PREFIX}${(email || "guest").toLowerCase()}`;
+    }
+
+    function readCachedOrders(email) {
+      const list = readJsonSafe(getOrdersCacheKey(email), []);
+      return Array.isArray(list) ? list : [];
+    }
+
+    function writeCachedOrders(email, orders) {
+      try {
+        localStorage.setItem(getOrdersCacheKey(email), JSON.stringify((orders || []).slice(0, 30)));
+      } catch (_e) {}
+    }
+
+    function renderOrdersLoadingState() {
+      const body = document.getElementById("orders-modal-body");
+      if (!body) return;
+      body.innerHTML = `
+        <div class="border rounded-2xl p-5 bg-slate-50 text-center space-y-2">
+          <div class="text-xs font-extrabold text-[#2874f0]">Loading orders...</div>
+          <div class="text-[11px] text-slate-500">Fetching your latest order history</div>
+        </div>
+      `;
     }
 
     function getAdminProductMerch(p) {
@@ -1443,6 +1470,7 @@
     }
 
     async function logoutUser() {
+      const activeEmail = currentUser?.email || savedCustomer?.email || "";
       clearInterval(otpCooldownTimer);
       if (db) {
         await db.auth.signOut().catch(() => {});
@@ -1454,6 +1482,8 @@
       cachedOrdersList = [];
       localStorage.removeItem("ebuy_customer_profile");
       localStorage.removeItem("ebuy_otp_session");
+      localStorage.removeItem(getOrdersCacheKey(activeEmail));
+      localStorage.removeItem(getOrdersCacheKey("guest"));
       sessionStorage.removeItem("ebuy_pending_otp");
       const ordersBody = document.getElementById("orders-modal-body");
       if (ordersBody) ordersBody.innerHTML = "";
@@ -2476,26 +2506,51 @@
     async function trackOrderFromModal() {
       const num = document.getElementById("modal-track-input").value.trim().toUpperCase();
       if (!num) return openMyOrders();
-      const { data } = await db.from("orders").select("*").eq("order_number", num);
-      renderOrderCards(data);
+      if (!db) return showEbuyToast("Store connection not ready.", "error");
+      renderOrdersLoadingState();
+      const { data, error } = await db.from("orders").select("*").eq("order_number", num);
+      if (error) return showEbuyToast(error.message, "error");
+      renderOrderCards(data || []);
     }
 
     async function openMyOrders() {
-      const email = currentUser?.email || savedCustomer?.email;
-      const q = email
-        ? db.from("orders").select("*").eq("customer_email", email).order("created_at", { ascending: false })
-        : db.from("orders").select("*").order("created_at", { ascending: false }).limit(20);
-      const { data, error } = await q;
-      if (error) return showEbuyToast(error.message, "error");
-      renderOrderCards(data);
-      if (currentUser?.email && !savedCustomer?.name && data?.[0]?.customer_name) {
-        savedCustomer = { ...(savedCustomer || {}), name: data[0].customer_name };
-        localStorage.setItem("ebuy_customer_profile", JSON.stringify(savedCustomer));
-        handleSessionUpdate(currentUser);
-      }
+      const email = currentUser?.email || savedCustomer?.email || "";
+      const cached = cachedOrdersList.length ? cachedOrdersList : readCachedOrders(email);
+
       document.getElementById("orders-modal").classList.remove("hidden");
       resetModalScroll("orders-modal");
       syncBodyScrollLock();
+
+      if (cached.length) {
+        renderOrderCards(cached);
+      } else {
+        renderOrdersLoadingState();
+      }
+
+      if (!db) return;
+
+      const q = email
+        ? db.from("orders").select("*").eq("customer_email", email).order("created_at", { ascending: false }).limit(25)
+        : db.from("orders").select("*").order("created_at", { ascending: false }).limit(20);
+
+      const { data, error } = await q;
+      if (error) {
+        if (!cached.length) {
+          document.getElementById("orders-modal-body").innerHTML =
+            `<p class="text-sm text-rose-600 font-semibold">${error.message}</p>`;
+        }
+        return;
+      }
+
+      const freshOrders = data || [];
+      writeCachedOrders(email, freshOrders);
+      renderOrderCards(freshOrders);
+
+      if (currentUser?.email && !savedCustomer?.name && freshOrders[0]?.customer_name) {
+        savedCustomer = { ...(savedCustomer || {}), name: freshOrders[0].customer_name };
+        localStorage.setItem("ebuy_customer_profile", JSON.stringify(savedCustomer));
+        handleSessionUpdate(currentUser);
+      }
     }
 
     function closeOrdersModal() {
