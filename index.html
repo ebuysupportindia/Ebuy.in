@@ -177,7 +177,7 @@
     </div>
   </nav>
 
-  <!-- Login / Signup Modal (EmailJS OTP) -->
+  <!-- Login / Signup Modal (Supabase Auth Email OTP via Gmail SMTP) -->
   <div id="auth-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-3 sm:p-4">
     <div onclick="closeAuthModal()" class="absolute inset-0 bg-black/50"></div>
     <div class="relative bg-white w-full max-w-sm rounded-2xl p-5 shadow-xl z-10 max-h-[90dvh] overflow-y-auto">
@@ -204,7 +204,7 @@
       </div>
       <div id="otp-step-2" class="hidden mt-3 space-y-2.5">
         <p class="text-xs text-blue-900 bg-blue-50 border border-blue-200 p-2.5 rounded-xl leading-relaxed">
-          6-digit OTP sent to <strong id="otp-sent-email"></strong>. Inbox ya Spam check karein (5 min valid).
+          6-digit OTP sent to <strong id="otp-sent-email"></strong>. Inbox ya Spam check karein (30s expiry notice).
         </p>
         <input id="auth-otp" type="text" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit OTP" class="w-full px-3 py-2 border rounded-xl text-sm tracking-widest font-bold text-center" />
         <button onclick="verifyEmailOtp()" id="verify-otp-btn" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-sm">
@@ -481,6 +481,8 @@
 
   <script>
     const ADMIN_INVOICE_EMAIL = "ebuysupportindia@gmail.com";
+    const SUPABASE_FALLBACK_URL = "https://hedhbrgajkbdbqwazzuc.supabase.co";
+    const SUPABASE_FALLBACK_KEY = "sb_publishable_16anTkJH__E7qoSqbBlCAQ_t_Jcm1C_";
     const FALLBACK_IMG = "https://placehold.co/400x400/f1f5f9/475569?text=eBuy";
     const SVG_STROKE = `stroke="#0f172a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`;
     const CATEGORY_ICONS = {
@@ -514,7 +516,8 @@
     let cachedOrdersList = [];
     let pickedLatLng = null;
     let currentExactLocation = "";
-    let pendingOtpState = null;
+    let pendingOtpEmail = "";
+    let pendingOtpMeta = { name: "", phone: "" };
     let otpCooldownTimer = null;
 
     function goHome() {
@@ -814,45 +817,58 @@
         gstEl.textContent = SUPABASE_CONFIG.GSTIN;
       }
 
-      const otpSess = JSON.parse(localStorage.getItem("ebuy_otp_session") || "null");
-      if (otpSess?.email && Date.now() < (otpSess.expiresAt || 0)) {
-        handleSessionUpdate({ email: otpSess.email, user_metadata: { full_name: savedCustomer?.name || "" } });
-      } else {
-        handleSessionUpdate(null);
+      const supabaseUrl = (typeof SUPABASE_CONFIG !== "undefined" && SUPABASE_CONFIG.URL) || SUPABASE_FALLBACK_URL;
+      const supabaseKey = (typeof SUPABASE_CONFIG !== "undefined" && SUPABASE_CONFIG.ANON_KEY) || SUPABASE_FALLBACK_KEY;
+
+      if (!supabaseUrl || supabaseUrl.includes("YOUR_PROJECT_ID")) {
+        return showStatus("Supabase setup pending.", "Add URL & Anon Key in config.js");
       }
+
+      db = window.supabase.createClient(supabaseUrl, supabaseKey, {
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+      });
+
+      db.auth.onAuthStateChange((_event, session) => {
+        handleSessionUpdate(session?.user || null);
+      });
+
+      const { data: { session } } = await db.auth.getSession();
+      handleSessionUpdate(session?.user || null);
 
       if (typeof emailjs !== "undefined" && typeof SUPABASE_CONFIG !== "undefined" && SUPABASE_CONFIG.EMAILJS_PUBLIC_KEY) {
         emailjs.init({ publicKey: SUPABASE_CONFIG.EMAILJS_PUBLIC_KEY });
       }
-      if (typeof SUPABASE_CONFIG === "undefined" || !SUPABASE_CONFIG.URL || SUPABASE_CONFIG.URL.includes("YOUR_PROJECT_ID")) {
-        return showStatus("Supabase setup pending.", "Add URL & Anon Key in config.js");
-      }
-      db = window.supabase.createClient(SUPABASE_CONFIG.URL, SUPABASE_CONFIG.ANON_KEY, {
-        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
-      });
+
       loadProducts();
     }
 
     function handleSessionUpdate(user) {
       currentUser = user;
       if (user?.email) {
-        savedCustomer = { ...(savedCustomer || {}), email: user.email };
+        const metaName = user.user_metadata?.full_name || user.user_metadata?.name || "";
+        const metaPhone = user.user_metadata?.phone || "";
+        savedCustomer = {
+          ...(savedCustomer || {}),
+          email: user.email,
+          name: (savedCustomer?.name && savedCustomer.name.trim()) || metaName || savedCustomer?.name || "",
+          phone: (savedCustomer?.phone && savedCustomer.phone.trim()) || metaPhone || savedCustomer?.phone || ""
+        };
         localStorage.setItem("ebuy_customer_profile", JSON.stringify(savedCustomer));
       }
 
       const authBtn = document.getElementById("auth-btn");
       const logoutBtn = document.getElementById("header-logout-btn");
-      const activeEmail = currentUser?.email || savedCustomer?.email || "";
+      const activeEmail = currentUser?.email || "";
       const metaName = currentUser?.user_metadata?.full_name || currentUser?.user_metadata?.name || "";
       const customerName =
         (savedCustomer?.name && savedCustomer.name.trim()) ||
         (metaName && metaName.trim()) ||
         (activeEmail ? activeEmail.split("@")[0] : "");
 
-      if (currentUser?.email && customerName) {
+      if (currentUser?.email) {
         if (authBtn) {
-          authBtn.textContent = customerName.split(/\s+/)[0];
-          authBtn.title = `${customerName} (${activeEmail})`;
+          authBtn.textContent = (customerName || activeEmail).split(/\s+/)[0];
+          authBtn.title = `${customerName || activeEmail} (${activeEmail})`;
         }
         logoutBtn?.classList.remove("hidden");
       } else {
@@ -883,13 +899,7 @@
       document.getElementById("otp-step-1").classList.remove("hidden");
     }
 
-    function generateSixDigitOtp() {
-      const arr = new Uint32Array(1);
-      crypto.getRandomValues(arr);
-      return String(100000 + (arr[0] % 900000));
-    }
-
-    function startOtpCooldown(seconds = 60) {
+    function startOtpCooldown(seconds = 30) {
       const resendBtn = document.getElementById("resend-otp-btn");
       if (!resendBtn) return;
       clearInterval(otpCooldownTimer);
@@ -910,6 +920,7 @@
     }
 
     async function sendEmailOtp() {
+      if (!db) return alert("Supabase initialize nahi hua.");
       const email = document.getElementById("auth-email").value.trim().toLowerCase();
       const name = document.getElementById("auth-name").value.trim();
       const phone = document.getElementById("auth-phone").value.trim();
@@ -920,41 +931,30 @@
         return alert("Valid email address enter karein.");
       }
 
-      const otpTemplateId = SUPABASE_CONFIG?.EMAILJS_OTP_TEMPLATE_ID || "template_y8s0n3t";
-      if (typeof emailjs === "undefined" || !SUPABASE_CONFIG?.EMAILJS_PUBLIC_KEY || !SUPABASE_CONFIG?.EMAILJS_SERVICE_ID) {
-        return alert("EmailJS config check karein.");
-      }
-
-      const otpCode = generateSixDigitOtp();
-      const state = {
-        email,
-        name,
-        phone,
-        otpCode,
-        attempts: 0,
-        expiresAt: Date.now() + 5 * 60 * 1000
-      };
-      pendingOtpState = state;
-      sessionStorage.setItem("ebuy_pending_otp", JSON.stringify(state));
+      pendingOtpEmail = email;
+      pendingOtpMeta = { name, phone };
 
       if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = "Sending..."; }
       if (resendBtn) { resendBtn.disabled = true; resendBtn.textContent = "Sending..."; }
 
       try {
-        await emailjs.send(SUPABASE_CONFIG.EMAILJS_SERVICE_ID, otpTemplateId, {
-          to_email: email,
-          customer_name: name || email.split("@")[0],
-          brand_name: SUPABASE_CONFIG.STORE_NAME || "eBuy.in",
-          otp_code: otpCode
+        const { error } = await db.auth.signInWithOtp({
+          email,
+          options: {
+            shouldCreateUser: true,
+            data: { full_name: name || email.split("@")[0], phone }
+          }
         });
+        if (error) throw error;
 
         document.getElementById("otp-sent-email").textContent = email;
         document.getElementById("auth-otp").value = "";
         document.getElementById("otp-step-1").classList.add("hidden");
         document.getElementById("otp-step-2").classList.remove("hidden");
-        startOtpCooldown(60);
+        document.getElementById("auth-otp").focus();
+        startOtpCooldown(30);
       } catch (e) {
-        alert("OTP Mail Error: " + (e?.text || e?.message || "Failed to send"));
+        alert("OTP Mail Error: " + (e?.message || "Failed to send OTP"));
         if (resendBtn) { resendBtn.disabled = false; resendBtn.textContent = "Resend OTP"; }
       } finally {
         if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = "Send Login OTP to Email"; }
@@ -962,59 +962,46 @@
     }
 
     async function verifyEmailOtp() {
-      const email = document.getElementById("auth-email").value.trim().toLowerCase();
-      const token = document.getElementById("auth-otp").value.trim().replace(/\D/g, "");
+      if (!db) return alert("Supabase initialize nahi hua.");
+      const email = (document.getElementById("auth-email").value.trim().toLowerCase() || pendingOtpEmail);
+      const token = document.getElementById("auth-otp").value.trim().replace(/\D/g, "").slice(0, 6);
       const btn = document.getElementById("verify-otp-btn");
 
-      const stored = pendingOtpState || JSON.parse(sessionStorage.getItem("ebuy_pending_otp") || "null");
-      if (!stored || stored.email !== email) return alert("Pehle OTP send karein.");
-
-      if (Date.now() > stored.expiresAt) {
-        sessionStorage.removeItem("ebuy_pending_otp");
-        pendingOtpState = null;
-        return alert("OTP expire ho gaya. Resend OTP karein.");
-      }
-
+      if (!email) return alert("Pehle OTP send karein.");
       if (token.length !== 6) return alert("6-digit OTP enter karein.");
-
-      if (token !== stored.otpCode) {
-        stored.attempts = (stored.attempts || 0) + 1;
-        if (stored.attempts >= 5) {
-          sessionStorage.removeItem("ebuy_pending_otp");
-          pendingOtpState = null;
-          return alert("Too many wrong attempts. Naya OTP send karein.");
-        }
-        pendingOtpState = stored;
-        sessionStorage.setItem("ebuy_pending_otp", JSON.stringify(stored));
-        return alert(`Galat OTP. ${5 - stored.attempts} attempts bache hain.`);
-      }
 
       if (btn) { btn.disabled = true; btn.textContent = "Verifying..."; }
       try {
-        clearInterval(otpCooldownTimer);
-        sessionStorage.removeItem("ebuy_pending_otp");
-        pendingOtpState = null;
+        const { data, error } = await db.auth.verifyOtp({
+          email,
+          token,
+          type: "email"
+        });
+        if (error) throw error;
 
+        clearInterval(otpCooldownTimer);
+        const resolvedName = pendingOtpMeta.name || savedCustomer?.name || email.split("@")[0];
+        const resolvedPhone = pendingOtpMeta.phone || savedCustomer?.phone || "";
         savedCustomer = {
           ...(savedCustomer || {}),
-          name: stored.name || savedCustomer?.name || email.split("@")[0],
-          phone: stored.phone || savedCustomer?.phone || "",
+          name: resolvedName,
+          phone: resolvedPhone,
           email
         };
-
-        const sessionObj = {
-          email,
-          verifiedAt: Date.now(),
-          expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000
-        };
-
         localStorage.setItem("ebuy_customer_profile", JSON.stringify(savedCustomer));
-        localStorage.setItem("ebuy_otp_session", JSON.stringify(sessionObj));
 
-        handleSessionUpdate({ email, user_metadata: { full_name: savedCustomer.name } });
+        if (data?.user && resolvedName) {
+          await db.from("profiles")
+            .upsert({ id: data.user.id, email: data.user.email, full_name: resolvedName, phone: resolvedPhone }, { onConflict: "id" })
+            .then(() => {});
+        }
+
+        handleSessionUpdate(data?.user || { email, user_metadata: { full_name: resolvedName } });
         document.getElementById("auth-otp").value = "";
         backToOtpStep1();
         closeAuthModal();
+      } catch (e) {
+        alert("OTP Verify Error: " + (e?.message || "Invalid or expired OTP"));
       } finally {
         if (btn) { btn.disabled = false; btn.textContent = "Verify OTP & Login"; }
       }
@@ -1022,9 +1009,13 @@
 
     async function logoutUser() {
       clearInterval(otpCooldownTimer);
+      if (db) {
+        await db.auth.signOut().catch(() => {});
+      }
       currentUser = null;
       savedCustomer = null;
-      pendingOtpState = null;
+      pendingOtpEmail = "";
+      pendingOtpMeta = { name: "", phone: "" };
       cachedOrdersList = [];
       localStorage.removeItem("ebuy_customer_profile");
       localStorage.removeItem("ebuy_otp_session");
