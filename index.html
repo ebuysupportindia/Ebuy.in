@@ -26,12 +26,18 @@
     #map-location-pin-card {
       display: none !important;
     }
+    @keyframes hurrayPop {
+      0% { transform: translate(-50%, -50%) scale(0.72); opacity: 0; }
+      65% { transform: translate(-50%, -50%) scale(1.06); opacity: 1; }
+      100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+    }
+    .hurray-pop { animation: hurrayPop 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
   </style>
 </head>
 <body class="text-slate-900 pb-24">
 
   <!-- Custom Non-URL Toast Popup (replaces native browser alert) -->
-  <div id="ebuy-toast" class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[70] hidden px-5 py-3 rounded-2xl bg-slate-900 text-white text-sm font-extrabold shadow-2xl border border-white/15 max-w-[92vw] text-center"></div>
+  <div id="ebuy-toast" class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[70] hidden px-6 py-4 rounded-2xl bg-emerald-600 text-white text-sm font-extrabold shadow-2xl border border-emerald-300/40 max-w-[92vw] text-center"></div>
 
   <!-- Top Flipkart-Style Header -->
   <header class="sticky top-0 z-30 bg-gradient-to-b from-[#2874f0] via-[#4d8ff7] to-[#dcebff] px-3 pt-2.5 pb-3 shadow-xs">
@@ -257,7 +263,7 @@
         <button onclick="closeCheckout()" class="text-2xl font-bold text-white/80 hover:text-white leading-none px-1">&times;</button>
       </div>
 
-      <form id="checkout-form" onsubmit="placeOrder(event)" class="flex-1 flex flex-col min-h-0 overflow-hidden">
+      <form id="checkout-form" oninput="autoSaveProfileFromCheckout()" onsubmit="placeOrder(event)" class="flex-1 flex flex-col min-h-0 overflow-hidden">
         <div class="flex-1 overflow-y-auto overflow-x-hidden px-4 sm:px-6 py-4 space-y-3.5 md:space-y-0 md:grid md:grid-cols-2 md:gap-5">
           <div class="space-y-3 min-w-0">
             <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500">1. Delivery Details</div>
@@ -573,12 +579,15 @@
       toastTimers.forEach(t => clearTimeout(t));
       toastTimers = [];
 
-      const cls = tone === "error"
-        ? "fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[70] px-5 py-3 rounded-2xl bg-rose-600 text-white text-sm font-extrabold shadow-2xl border border-rose-300/40 max-w-[92vw] text-center"
-        : "fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[70] px-5 py-3 rounded-2xl bg-emerald-600 text-white text-sm font-extrabold shadow-2xl border border-emerald-300/40 max-w-[92vw] text-center";
+      const isSuccess = tone !== "error";
+      const cls = isSuccess
+        ? "fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[70] px-6 py-4 rounded-2xl bg-emerald-600 text-white text-sm font-extrabold shadow-2xl border border-emerald-300/40 max-w-[92vw] text-center hurray-pop"
+        : "fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[70] px-5 py-3 rounded-2xl bg-rose-600 text-white text-sm font-extrabold shadow-2xl border border-rose-300/40 max-w-[92vw] text-center hurray-pop";
 
       const pulse = (n) => {
-        el.textContent = msg;
+        el.innerHTML = isSuccess
+          ? `<div class="text-[11px] uppercase tracking-wider text-emerald-100 font-extrabold mb-0.5">Hurray! 🎉</div><div>${msg}</div>`
+          : msg;
         el.className = cls;
         el.classList.remove("hidden");
         const hideId = setTimeout(() => {
@@ -587,11 +596,32 @@
             const gapId = setTimeout(() => pulse(n + 1), 220);
             toastTimers.push(gapId);
           }
-        }, 1400);
+        }, 1700);
         toastTimers.push(hideId);
       };
 
       pulse(1);
+    }
+
+    function autoSaveProfileFromCheckout() {
+      const next = {
+        ...(savedCustomer || {}),
+        name: (document.getElementById("cust-name")?.value || "").trim(),
+        email: (document.getElementById("cust-email")?.value || "").trim(),
+        phone: (document.getElementById("cust-phone")?.value || "").trim(),
+        house: (document.getElementById("cust-house")?.value || "").trim(),
+        street: (document.getElementById("cust-street")?.value || "").trim(),
+        nearby: (document.getElementById("cust-nearby")?.value || "").trim(),
+        address: (document.getElementById("cust-address")?.value || "").trim(),
+        city: (document.getElementById("cust-city")?.value || "").trim(),
+        pincode: (document.getElementById("cust-pincode")?.value || "").trim()
+      };
+      const hasAny = Object.values(next).some(v => Boolean(v));
+      if (!hasAny) return;
+      savedCustomer = next;
+      localStorage.setItem("ebuy_customer_profile", JSON.stringify(savedCustomer));
+      syncAddressHeader();
+      handleSessionUpdate(currentUser);
     }
 
     function goHome() {
@@ -932,14 +962,14 @@
 
       const authBtn = document.getElementById("auth-btn");
       const logoutBtn = document.getElementById("header-logout-btn");
-      const activeEmail = currentUser?.email || "";
+      const activeEmail = currentUser?.email || savedCustomer?.email || "";
       const metaName = currentUser?.user_metadata?.full_name || currentUser?.user_metadata?.name || "";
       const customerName =
         (savedCustomer?.name && savedCustomer.name.trim()) ||
         (metaName && metaName.trim()) ||
         (activeEmail ? activeEmail.split("@")[0] : "");
 
-      if (currentUser?.email) {
+      if (activeEmail) {
         if (authBtn) {
           authBtn.textContent = (customerName || activeEmail).split(/\s+/)[0];
           authBtn.title = `${customerName || activeEmail} (${activeEmail})`;
@@ -1277,6 +1307,7 @@
       if (!document.getElementById("cust-address").value.trim()) {
         document.getElementById("cust-address").value = rows[0].display_name;
       }
+      autoSaveProfileFromCheckout();
     }
 
     async function reverseGeocodeCoords(lat, lng) {
@@ -1369,6 +1400,7 @@
         .filter(Boolean)
         .join(", ")
         .replace(", - ", " - ");
+      autoSaveProfileFromCheckout();
     }
 
     async function setPickedLocation(lat, lng, rev) {
@@ -1686,7 +1718,7 @@
             ? `Emailed to ${payload.customer_email} (Bcc: ${ADMIN_INVOICE_EMAIL})`
             : `Mail notice: ${mailRes.reason || "Check EmailJS"}`
         );
-        showEbuyToast("Order Place Successfully", "success", 2);
+        showEbuyToast("Order Successfully", "success", 1);
       } finally {
         syncCheckoutSubmitGate();
       }
