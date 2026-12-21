@@ -1635,6 +1635,7 @@
         cgst_amount: `₹${b.cgstAmt.toLocaleString("en-IN")}`,
         sgst_amount: `₹${b.sgstAmt.toLocaleString("en-IN")}`,
         gst_total_amount: `₹${b.totalGst.toLocaleString("en-IN")}`,
+        shipment_charge: "FREE",
         delivery_charge: "FREE",
         total_amount: `₹${b.netAmount.toLocaleString("en-IN")}`,
         payment_method: orderObj.payment_method,
@@ -1856,7 +1857,7 @@
       const statusFg = isRefundOrCancel ? "#b91c1c" : isPaid ? "#15803d" : "#b45309";
       const b = computeInvoiceBreakdown(o);
       const mailHtml = mailText
-        ? `<div style="color:#64748b;font-size:10px;margin-top:2px;">${mailText}</div>`
+        ? `<div style="color:#64748b;font-size:10px;margin-top:4px;">${mailText}</div>`
         : "";
 
       document.getElementById("invoice-printable-area").innerHTML = `
@@ -1871,17 +1872,15 @@
             <div style="font-size:11px;color:#eff6ff;margin-top:4px;font-weight:700;">${o.payment_method}</div>
           </div>
         </div>
-        <div style="padding:12px 16px;background:#eff6ff;border-bottom:1px solid #dbeafe;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-          <div>
-            <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#2874f0;">Billed &amp; Shipped To</div>
-            <div style="font-weight:800;color:#0f172a;margin-top:2px;">${o.customer_name} • ${o.phone || "N/A"}</div>
-            <div style="color:#334155;margin-top:1px;">${o.customer_email}</div>
-            <div style="color:#475569;margin-top:2px;">${o.address}, ${o.city} - ${o.pincode}</div>
-            ${mailHtml}
-          </div>
-          <div style="text-align:right;">
+        <div style="padding:12px 16px;background:#eff6ff;border-bottom:1px solid #dbeafe;">
+          <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#2874f0;">Billed &amp; Shipped To</div>
+          <div style="font-weight:800;color:#0f172a;margin-top:2px;">${o.customer_name} • ${o.phone || "N/A"}</div>
+          <div style="color:#334155;margin-top:1px;">${o.customer_email}</div>
+          <div style="color:#475569;margin-top:2px;">${o.address}, ${o.city} - ${o.pincode}</div>
+          ${mailHtml}
+          <div style="margin-top:10px;">
             <span style="display:inline-block;background:${statusBg};color:${statusFg};font-weight:800;font-size:10px;padding:3px 9px;border-radius:999px;">${o.payment_status}</span>
-            <div style="font-size:10px;color:#475569;margin-top:4px;font-weight:700;">Order: ${o.order_status}</div>
+            <div style="font-size:11px;color:#334155;margin-top:8px;font-weight:700;">Order: ${o.order_status}</div>
           </div>
         </div>
         <div style="padding:8px 16px;background:#fefce8;border-bottom:1px solid #fef08a;display:flex;justify-content:space-between;font-size:11px;font-weight:800;">
@@ -1904,7 +1903,7 @@
           <div style="display:flex;justify-content:space-between;color:#15803d;"><span>Offer Discount</span><b>- ₹${b.discountAmt.toLocaleString("en-IN")}</b></div>
           <div style="display:flex;justify-content:space-between;"><span>Taxable Value</span><b>₹${b.taxableAmt.toLocaleString("en-IN")}</b></div>
           <div style="display:flex;justify-content:space-between;"><span>CGST (9%) + SGST (9%)</span><b>₹${b.totalGst.toLocaleString("en-IN")}</b></div>
-          <div style="display:flex;justify-content:space-between;color:#2874f0;"><span>Delivery</span><b>FREE</b></div>
+          <div style="display:flex;justify-content:space-between;color:#2874f0;"><span>Shipment</span><b>FREE</b></div>
         </div>
         <div style="background:#eff6ff;border-top:2px solid #2874f0;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;">
           <span style="font-weight:800;color:#1e3a8a;font-size:13px;">Grand Total (Incl. 18% GST)</span>
