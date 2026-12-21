@@ -576,7 +576,6 @@
     const ADMIN_CUSTOMER_REVIEWS_KEY = "ebuy_customer_reviews_v1";
     const ADMIN_CATALOG_META_KEY = "ebuy_catalog_meta_v1";
     const HEAVY_DEAL_ALERT_KEY = "ebuy_heavy_deal_alert_v1";
-    const ORDERS_CACHE_PREFIX = "ebuy_orders_cache_v1_";
     const SVG_STROKE = `stroke="#0f172a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`;
     const CATEGORY_ICONS = {
       All: `<svg viewBox="0 0 36 36" class="w-7 h-7" fill="none"><rect x="8" y="11" width="20" height="18" rx="3.5" ${SVG_STROKE}/><path d="M12.5 14.5C13.5 18 22.5 18 23.5 14.5" fill="#ffe500" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round"/><path d="M14.5 11V8.5a3.5 3.5 0 0 1 7 0V11" ${SVG_STROKE}/></svg>`,
@@ -627,32 +626,6 @@
       } catch (_e) {
         return fallback;
       }
-    }
-
-    function getOrdersCacheKey(email) {
-      return `${ORDERS_CACHE_PREFIX}${(email || "guest").toLowerCase()}`;
-    }
-
-    function readCachedOrders(email) {
-      const list = readJsonSafe(getOrdersCacheKey(email), []);
-      return Array.isArray(list) ? list : [];
-    }
-
-    function writeCachedOrders(email, orders) {
-      try {
-        localStorage.setItem(getOrdersCacheKey(email), JSON.stringify((orders || []).slice(0, 30)));
-      } catch (_e) {}
-    }
-
-    function renderOrdersLoadingState() {
-      const body = document.getElementById("orders-modal-body");
-      if (!body) return;
-      body.innerHTML = `
-        <div class="border rounded-2xl p-5 bg-slate-50 text-center space-y-2">
-          <div class="text-xs font-extrabold text-[#2874f0]">Loading orders...</div>
-          <div class="text-[11px] text-slate-500">Fetching your latest order history</div>
-        </div>
-      `;
     }
 
     function getAdminProductMerch(p) {
@@ -1470,7 +1443,6 @@
     }
 
     async function logoutUser() {
-      const activeEmail = currentUser?.email || savedCustomer?.email || "";
       clearInterval(otpCooldownTimer);
       if (db) {
         await db.auth.signOut().catch(() => {});
@@ -1482,8 +1454,6 @@
       cachedOrdersList = [];
       localStorage.removeItem("ebuy_customer_profile");
       localStorage.removeItem("ebuy_otp_session");
-      localStorage.removeItem(getOrdersCacheKey(activeEmail));
-      localStorage.removeItem(getOrdersCacheKey("guest"));
       sessionStorage.removeItem("ebuy_pending_otp");
       const ordersBody = document.getElementById("orders-modal-body");
       if (ordersBody) ordersBody.innerHTML = "";
@@ -1987,11 +1957,8 @@
         const itemDisc = itemMrp > itemPrice ? Math.round(((itemMrp - itemPrice) / itemMrp) * 100) : 0;
         const sizeLabel = getItemSize(i, idx);
         const articleCode = getItemArticleCode(i, idx);
-        const lineTotal = itemPrice * Number(i.qty || 1);
-        const priceMeta = itemMrp > itemPrice
-          ? `Qty: ${i.qty} &times; &#8377;${itemPrice.toLocaleString("en-IN")} <s style="color:#94a3b8;font-weight:500;">&#8377;${itemMrp.toLocaleString("en-IN")}</s> = <b>&#8377;${lineTotal.toLocaleString("en-IN")}</b>`
-          : `Qty: ${i.qty} &times; &#8377;${itemPrice.toLocaleString("en-IN")} = <b>&#8377;${lineTotal.toLocaleString("en-IN")}</b>`;
-        return `<table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e2e8f0;border-radius:14px;background:#ffffff;margin-bottom:8px;padding:10px 12px;"><tr><td width="76" valign="middle" style="padding-right:12px;"><img src="${imgSrc}" alt="${i.name}" width="66" height="66" style="display:block;width:66px;height:66px;object-fit:cover;border-radius:10px;border:1px solid #e2e8f0;background:#f1f5f9;" /></td><td valign="middle" style="font-size:12px;line-height:1.45;color:#0f172a;"><div style="font-size:14px;font-weight:800;color:#0f172a;">${i.name}</div>${itemDisc > 0 ? `<div style="margin-top:4px;"><span style="display:inline-block;background:#dcfce7;color:#15803d;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;">${itemDisc}% OFF</span></div>` : ""}<div style="font-size:12px;font-weight:500;color:#64748b;margin-top:4px;">Size: ${sizeLabel} &bull; SKU: ${articleCode}</div><div style="font-size:13px;font-weight:600;color:#0f172a;margin-top:3px;">${priceMeta}</div></td></tr></table>`;
+        const uanCode = getItemUanCode(i, idx);
+        return `<table width="100%" cellpadding="0" cellspacing="0" style="border-bottom:1px solid #e2e8f0;padding:8px 0;"><tr><td width="72" valign="middle" style="padding-right:10px;"><img src="${imgSrc}" alt="${i.name}" width="64" height="64" style="display:block;width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;" /></td><td valign="middle" style="font-size:12px;line-height:1.45;color:#0f172a;"><strong>${i.name}</strong>${itemDisc > 0 ? ` <span style="background:#dcfce7;color:#15803d;font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;">${itemDisc}% OFF</span>` : ""}<br/><span style="color:#64748b;">Article: ${articleCode} &bull; UAN: ${uanCode} &bull; Size: ${sizeLabel} &bull; Qty: ${i.qty}</span><br/><span>&#8377;${itemPrice}${itemMrp > itemPrice ? ` <s style="color:#94a3b8;">&#8377;${itemMrp}</s>` : ""} &times; ${i.qty} = <strong>&#8377;${itemPrice * i.qty}</strong></span></td></tr></table>`;
       }).join("");
 
       const params = {
@@ -2261,50 +2228,40 @@
             <div style="font-size:10px;color:#475569;margin-top:4px;font-weight:700;">Order: ${o.order_status}</div>
           </div>
         </div>
-        <div style="padding:10px 16px;background:#fefce8;border-bottom:1px solid #fef08a;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;font-weight:800;">
-          <span style="color:#92400e;">${b.offerName}</span>
-          <span style="color:#15803d;white-space:nowrap;">${b.savedLabel}</span>
+        <div style="padding:8px 16px;background:#fefce8;border-bottom:1px solid #fef08a;display:flex;justify-content:space-between;font-size:11px;font-weight:800;">
+          <span style="color:#854d0e;">${b.offerName}</span>
+          <span style="color:#15803d;">${b.savedLabel}</span>
         </div>
-        <div style="padding:12px 14px;background:#ffffff;space-y:10px;">
-          <div style="font-size:11px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;color:#1e3a8a;margin-bottom:8px;">ITEMS ORDERED</div>
+        <div style="padding:8px 16px;">
           ${(o.items || []).map((i, idx) => {
             const imgSrc = resolveInvoiceItemImage(i);
             const sizeLabel = getItemSize(i, idx);
             const articleCode = getItemArticleCode(i, idx);
-            const itemMrp = Number(i.mrp || i.price || 0);
-            const itemPrice = Number(i.price || 0);
-            const itemDisc = itemMrp > itemPrice ? Math.round(((itemMrp - itemPrice) / itemMrp) * 100) : 0;
-            const qty = Number(i.qty || 1);
-            const lineTotal = itemPrice * qty;
+            const uanCode = getItemUanCode(i, idx);
             return `
-            <div style="display:flex;align-items:center;gap:12px;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:12px;margin-bottom:10px;">
-              <img src="${imgSrc}" alt="${i.name || "Product"}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" style="width:68px;height:68px;border-radius:12px;object-fit:cover;border:1px solid #e2e8f0;background:#f1f5f9;flex-shrink:0;" />
-              <div style="min-width:0;flex:1;">
-                <div style="font-size:13px;font-weight:800;color:#0f172a;line-height:1.25;">${i.name}</div>
-                ${itemDisc > 0 ? `<span style="display:inline-block;margin-top:4px;background:#dcfce7;color:#15803d;font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;">${itemDisc}% OFF</span>` : ""}
-                <div style="font-size:11px;color:#64748b;margin-top:4px;">Size: ${sizeLabel} &bull; SKU: ${articleCode}</div>
-                <div style="font-size:12px;font-weight:600;color:#0f172a;margin-top:3px;">
-                  Qty: ${qty} &times; &#8377;${itemPrice.toLocaleString("en-IN")}
-                  ${itemMrp > itemPrice ? `<s style="color:#94a3b8;font-weight:500;">&#8377;${itemMrp.toLocaleString("en-IN")}</s>` : ""}
-                  = <b>&#8377;${lineTotal.toLocaleString("en-IN")}</b>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px dashed #e2e8f0;padding:8px 0;">
+              <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                <img src="${imgSrc}" alt="${i.name || "Product"}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" style="width:44px;height:44px;border-radius:8px;object-fit:cover;border:1px solid #e2e8f0;background:#fff;flex-shrink:0;" />
+                <div style="min-width:0;">
+                  <div style="font-weight:700;color:#0f172a;">${i.name}</div>
+                  <div style="font-size:10px;color:#64748b;">Article: ${articleCode} &bull; UAN: ${uanCode} &bull; Size: ${sizeLabel} &bull; Qty: <span style="color:#2874f0;font-weight:700;">${i.qty}</span></div>
                 </div>
               </div>
+              <b style="color:#0f172a;white-space:nowrap;">&#8377;${i.price * i.qty}</b>
             </div>
           `;
           }).join("")}
-          <div style="border:1px solid #e2e8f0;border-radius:16px;padding:12px 14px;background:#ffffff;font-size:12px;line-height:1.85;color:#475569;">
-            <div style="display:flex;justify-content:space-between;gap:10px;"><span>Items Subtotal (MRP / Base)</span><b style="color:#0f172a;">&#8377;${b.mrpSubtotal.toLocaleString("en-IN")}</b></div>
-            <div style="display:flex;justify-content:space-between;gap:10px;color:#15803d;"><span>Offer / Discount (eBuy Instant Deal)</span><b>- &#8377;${b.discountAmt.toLocaleString("en-IN")}</b></div>
-            <div style="display:flex;justify-content:space-between;gap:10px;"><span>Taxable Value</span><b style="color:#0f172a;">&#8377;${b.taxableAmt.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b></div>
-            <div style="display:flex;justify-content:space-between;gap:10px;"><span>CGST (9%)</span><b style="color:#0f172a;">&#8377;${b.cgstAmt.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b></div>
-            <div style="display:flex;justify-content:space-between;gap:10px;"><span>SGST (9%)</span><b style="color:#0f172a;">&#8377;${b.sgstAmt.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b></div>
-            <div style="display:flex;justify-content:space-between;gap:10px;"><span>Total GST (18%)</span><b style="color:#0f172a;">&#8377;${b.totalGst.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b></div>
-            <div style="display:flex;justify-content:space-between;gap:10px;"><span>Delivery Charges</span><b style="color:#15803d;">FREE</b></div>
-          </div>
         </div>
-        <div style="background:#ffffff;border-top:2px solid #2874f0;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;">
-          <span style="font-weight:800;color:#0f172a;font-size:14px;">Grand Total (Incl. 18% GST)</span>
-          <span style="font-weight:800;color:#2874f0;font-size:18px;">&#8377;${b.netAmount.toLocaleString("en-IN")}</span>
+        <div style="padding:10px 16px;background:#f8fafc;border-top:1px solid #e2e8f0;font-size:11px;line-height:1.7;">
+          <div style="display:flex;justify-content:space-between;"><span>Subtotal (MRP)</span><b>&#8377;${b.mrpSubtotal.toLocaleString("en-IN")}</b></div>
+          <div style="display:flex;justify-content:space-between;color:#15803d;"><span>Offer Discount</span><b>- &#8377;${b.discountAmt.toLocaleString("en-IN")}</b></div>
+          <div style="display:flex;justify-content:space-between;"><span>Taxable Value</span><b>&#8377;${b.taxableAmt.toLocaleString("en-IN")}</b></div>
+          <div style="display:flex;justify-content:space-between;"><span>CGST (9%) + SGST (9%)</span><b>&#8377;${b.totalGst.toLocaleString("en-IN")}</b></div>
+          <div style="display:flex;justify-content:space-between;"><span>Shipment Charge</span><b>FREE</b></div>
+        </div>
+        <div style="background:#eff6ff;border-top:2px solid #2874f0;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-weight:800;color:#1e3a8a;font-size:13px;">Grand Total (Incl. 18% GST)</span>
+          <span style="font-weight:800;color:#2874f0;font-size:16px;">&#8377;${b.netAmount.toLocaleString("en-IN")}</span>
         </div>
       `;
       document.getElementById("invoice-modal").classList.remove("hidden");
@@ -2519,51 +2476,26 @@
     async function trackOrderFromModal() {
       const num = document.getElementById("modal-track-input").value.trim().toUpperCase();
       if (!num) return openMyOrders();
-      if (!db) return showEbuyToast("Store connection not ready.", "error");
-      renderOrdersLoadingState();
-      const { data, error } = await db.from("orders").select("*").eq("order_number", num);
-      if (error) return showEbuyToast(error.message, "error");
-      renderOrderCards(data || []);
+      const { data } = await db.from("orders").select("*").eq("order_number", num);
+      renderOrderCards(data);
     }
 
     async function openMyOrders() {
-      const email = currentUser?.email || savedCustomer?.email || "";
-      const cached = cachedOrdersList.length ? cachedOrdersList : readCachedOrders(email);
-
-      document.getElementById("orders-modal").classList.remove("hidden");
-      resetModalScroll("orders-modal");
-      syncBodyScrollLock();
-
-      if (cached.length) {
-        renderOrderCards(cached);
-      } else {
-        renderOrdersLoadingState();
-      }
-
-      if (!db) return;
-
+      const email = currentUser?.email || savedCustomer?.email;
       const q = email
-        ? db.from("orders").select("*").eq("customer_email", email).order("created_at", { ascending: false }).limit(25)
+        ? db.from("orders").select("*").eq("customer_email", email).order("created_at", { ascending: false })
         : db.from("orders").select("*").order("created_at", { ascending: false }).limit(20);
-
       const { data, error } = await q;
-      if (error) {
-        if (!cached.length) {
-          document.getElementById("orders-modal-body").innerHTML =
-            `<p class="text-sm text-rose-600 font-semibold">${error.message}</p>`;
-        }
-        return;
-      }
-
-      const freshOrders = data || [];
-      writeCachedOrders(email, freshOrders);
-      renderOrderCards(freshOrders);
-
-      if (currentUser?.email && !savedCustomer?.name && freshOrders[0]?.customer_name) {
-        savedCustomer = { ...(savedCustomer || {}), name: freshOrders[0].customer_name };
+      if (error) return showEbuyToast(error.message, "error");
+      renderOrderCards(data);
+      if (currentUser?.email && !savedCustomer?.name && data?.[0]?.customer_name) {
+        savedCustomer = { ...(savedCustomer || {}), name: data[0].customer_name };
         localStorage.setItem("ebuy_customer_profile", JSON.stringify(savedCustomer));
         handleSessionUpdate(currentUser);
       }
+      document.getElementById("orders-modal").classList.remove("hidden");
+      resetModalScroll("orders-modal");
+      syncBodyScrollLock();
     }
 
     function closeOrdersModal() {
