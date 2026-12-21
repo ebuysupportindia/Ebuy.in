@@ -1094,6 +1094,7 @@
     }
 
     function getOrderCancelReason(o) {
+      const meta = o?.metadata && typeof o.metadata === "object" ? o.metadata : {};
       const raw =
         o?.cancel_reason ??
         o?.cancellation_reason ??
@@ -1101,6 +1102,13 @@
         o?.cancellationReason ??
         o?.reason ??
         o?.cancel_note ??
+        o?.cancelNote ??
+        o?.customer_reason ??
+        meta?.cancel_reason ??
+        meta?.cancellation_reason ??
+        meta?.reason ??
+        o?.notes ??
+        o?.note ??
         "";
       return String(raw || "").trim();
     }
@@ -1345,8 +1353,9 @@
 
         const cancelReason = getOrderCancelReason(o);
         const cancelReasonHtml = o.order_status === "Cancelled"
-          ? `<div class="px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold">
-               Customer Cancel Reason: ${escapeHtml(cancelReason || "Not provided")}
+          ? `<div class="px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold flex items-center justify-between gap-2 flex-wrap">
+               <span>Customer Reason: ${escapeHtml(cancelReason || "Not provided")}</span>
+               <button type="button" onclick="editCancelReason('${escapeHtml(o.order_number)}')" class="text-[10px] font-extrabold underline text-rose-800 hover:text-rose-950">Edit Reason</button>
              </div>`
           : "";
 
@@ -1380,6 +1389,41 @@
           </div>
         `;
       }).join("") : `<p class="text-xs text-slate-500 py-4 text-center">Matching orders nahi mile.</p>`;
+    }
+
+    async function persistCancelReason(orderNumber, reason) {
+      const patch = { cancel_reason: reason, cancellation_reason: reason, notes: reason };
+      let { error } = await db.from("orders").update({ cancel_reason: reason }).eq("order_number", orderNumber);
+      if (error && /column|cancel_reason/i.test(error.message || "")) {
+        const r2 = await db.from("orders").update({ cancellation_reason: reason }).eq("order_number", orderNumber);
+        error = r2.error;
+      }
+      if (error && /column|cancellation_reason/i.test(error.message || "")) {
+        const r3 = await db.from("orders").update({ notes: reason }).eq("order_number", orderNumber);
+        error = r3.error;
+      }
+      return error || null;
+    }
+
+    async function editCancelReason(orderNumber) {
+      if (!isUnlocked) return lockAdminPanel();
+      const orderObj = adminOrders.find((o) => String(o.order_number) === String(orderNumber));
+      if (!orderObj) return;
+      const current = getOrderCancelReason(orderObj);
+      const entered = window.prompt("Customer cancel reason enter karein:", current);
+      if (entered === null) return;
+      const reason = entered.trim() || "Cancelled by Customer";
+      const prev = current;
+      orderObj.cancel_reason = reason;
+      renderAdminOrders();
+      const err = await persistCancelReason(orderNumber, reason);
+      if (err) {
+        orderObj.cancel_reason = prev;
+        renderAdminOrders();
+        showAdminToast("Reason save failed: " + (err.message || "Error"), true);
+      } else {
+        showAdminToast("Cancel reason saved!");
+      }
     }
 
     async function updateOrderStatus(orderNumber, status, selectEl) {
@@ -1424,6 +1468,9 @@
           const fallbackPatch = { order_status: patch.order_status, payment_status: patch.payment_status };
           const retry = await db.from("orders").update(fallbackPatch).eq("order_number", orderNumber);
           error = retry.error;
+          if (!error) {
+            await persistCancelReason(orderNumber, cancelReason);
+          }
         }
         if (error) throw error;
 
