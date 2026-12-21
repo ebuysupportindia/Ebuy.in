@@ -29,6 +29,9 @@
 </head>
 <body class="text-slate-900 pb-24">
 
+  <!-- Custom Non-URL Toast Popup (replaces native browser alert) -->
+  <div id="ebuy-toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[70] hidden px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-extrabold shadow-xl border border-white/15 max-w-[92vw] text-center"></div>
+
   <!-- Top Flipkart-Style Header -->
   <header class="sticky top-0 z-30 bg-gradient-to-b from-[#2874f0] via-[#4d8ff7] to-[#dcebff] px-3 pt-2.5 pb-3 shadow-xs">
     <div class="max-w-6xl mx-auto space-y-2.5">
@@ -271,6 +274,20 @@
               <label class="text-xs font-semibold text-slate-700">Mobile Number *</label>
               <input required id="cust-phone" type="tel" pattern="[0-9]{10}" placeholder="10-digit mobile" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:border-[#2874f0] outline-none" />
             </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div>
+                <label class="text-xs font-semibold text-slate-700">House Number</label>
+                <input id="cust-house" type="text" placeholder="House / Flat no." class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:border-[#2874f0] outline-none" />
+              </div>
+              <div>
+                <label class="text-xs font-semibold text-slate-700">Street Number</label>
+                <input id="cust-street" type="text" placeholder="Street / Gali no." class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:border-[#2874f0] outline-none" />
+              </div>
+              <div>
+                <label class="text-xs font-semibold text-slate-700">Nearby</label>
+                <input id="cust-nearby" type="text" placeholder="Nearby / Landmark" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:border-[#2874f0] outline-none" />
+              </div>
+            </div>
             <div>
               <label class="text-xs font-semibold text-slate-700">Full Delivery Address *</label>
               <textarea required id="cust-address" rows="2" placeholder="House no, Street, Landmark" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm break-words focus:border-[#2874f0] outline-none"></textarea>
@@ -372,7 +389,7 @@
 
         <div class="px-4 sm:px-6 py-3 border-t border-slate-200 bg-white shrink-0">
           <button id="place-order-btn" type="submit" class="w-full bg-[#2874f0] hover:bg-blue-700 disabled:bg-slate-400 disabled:cursor-not-allowed text-white font-extrabold py-3 rounded-xl shadow-md transition-colors">
-            Pay via UPI &amp; Place Order
+            Order Place UPI
           </button>
         </div>
       </form>
@@ -547,6 +564,19 @@
     let pendingOtpMeta = { name: "", phone: "" };
     let otpCooldownTimer = null;
     let pendingCancelOrderNumber = "";
+    let toastTimer = null;
+
+    function showEbuyToast(msg, tone = "dark") {
+      const el = document.getElementById("ebuy-toast");
+      if (!el) return;
+      el.textContent = msg;
+      el.className = tone === "error"
+        ? "fixed top-4 left-1/2 -translate-x-1/2 z-[70] px-4 py-2.5 rounded-xl bg-rose-600 text-white text-xs font-extrabold shadow-xl border border-rose-300/40 max-w-[92vw] text-center"
+        : "fixed top-4 left-1/2 -translate-x-1/2 z-[70] px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold shadow-xl border border-emerald-300/40 max-w-[92vw] text-center";
+      el.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add("hidden"), 2600);
+    }
 
     function goHome() {
       const searchEl = document.getElementById("search-input");
@@ -763,7 +793,7 @@
     function copyUpiId() {
       const upiId = SUPABASE_CONFIG?.UPI_ID || "8882489089-2@axl";
       navigator.clipboard?.writeText(upiId).catch(() => {});
-      alert("UPI ID copied: " + upiId);
+      showEbuyToast("UPI ID copied: " + upiId);
     }
 
     window.addEventListener("beforeinstallprompt", (e) => {
@@ -778,7 +808,7 @@
     });
 
     async function installPwaApp() {
-      if (!deferredInstallPrompt) return alert("Use browser menu -> Install app / Add to Home Screen.");
+      if (!deferredInstallPrompt) return showEbuyToast("Use browser menu -> Install app / Add to Home Screen.");
       deferredInstallPrompt.prompt();
       const { outcome } = await deferredInstallPrompt.userChoice;
       deferredInstallPrompt = null;
@@ -948,7 +978,7 @@
     }
 
     async function sendEmailOtp() {
-      if (!db) return alert("Supabase initialize nahi hua.");
+      if (!db) return showEbuyToast("Supabase initialize nahi hua.", "error");
       const email = document.getElementById("auth-email").value.trim().toLowerCase();
       const name = document.getElementById("auth-name").value.trim();
       const phone = document.getElementById("auth-phone").value.trim();
@@ -956,7 +986,7 @@
       const resendBtn = document.getElementById("resend-otp-btn");
 
       if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        return alert("Valid email address enter karein.");
+        return showEbuyToast("Valid email address enter karein.", "error");
       }
 
       pendingOtpEmail = email;
@@ -982,7 +1012,7 @@
         document.getElementById("auth-otp").focus();
         startOtpCooldown(30);
       } catch (e) {
-        alert("OTP Mail Error: " + (e?.message || "Failed to send OTP"));
+        showEbuyToast("OTP Mail Error: " + (e?.message || "Failed to send OTP"), "error");
         if (resendBtn) { resendBtn.disabled = false; resendBtn.textContent = "Resend OTP"; }
       } finally {
         if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = "Send Login OTP to Email"; }
@@ -990,13 +1020,13 @@
     }
 
     async function verifyEmailOtp() {
-      if (!db) return alert("Supabase initialize nahi hua.");
+      if (!db) return showEbuyToast("Supabase initialize nahi hua.", "error");
       const email = (document.getElementById("auth-email").value.trim().toLowerCase() || pendingOtpEmail);
       const token = document.getElementById("auth-otp").value.trim().replace(/\D/g, "").slice(0, 6);
       const btn = document.getElementById("verify-otp-btn");
 
-      if (!email) return alert("Pehle OTP send karein.");
-      if (token.length !== 6) return alert("6-digit OTP enter karein.");
+      if (!email) return showEbuyToast("Pehle OTP send karein.", "error");
+      if (token.length !== 6) return showEbuyToast("6-digit OTP enter karein.", "error");
 
       if (btn) { btn.disabled = true; btn.textContent = "Verifying..."; }
       try {
@@ -1029,7 +1059,7 @@
         backToOtpStep1();
         closeAuthModal();
       } catch (e) {
-        alert("OTP Verify Error: " + (e?.message || "Invalid or expired OTP"));
+        showEbuyToast("OTP Verify Error: " + (e?.message || "Invalid or expired OTP"), "error");
       } finally {
         if (btn) { btn.disabled = false; btn.textContent = "Verify OTP & Login"; }
       }
@@ -1405,14 +1435,14 @@
       if (!btn) return;
       btn.disabled = false;
       btn.textContent = method === "UPI"
-        ? "Pay via UPI & Place Order"
-        : "Place Order (COD) & Send Invoice";
+        ? "Order Place UPI"
+        : "Order Place COD";
     }
 
     function openCheckout() {
       toggleCart(false);
       if (savedCustomer) {
-        ["name", "email", "phone", "address", "city", "pincode"].forEach(k => {
+        ["name", "email", "phone", "house", "street", "nearby", "address", "city", "pincode"].forEach(k => {
           const el = document.getElementById("cust-" + k);
           if (el && savedCustomer[k]) el.value = savedCustomer[k];
         });
@@ -1463,7 +1493,7 @@
       if (!/^\d{12}$/.test(utr)) {
         upiVerifiedPaid = false;
         syncCheckoutSubmitGate();
-        return alert("Valid 12-digit UPI UTR enter karein.");
+        return showEbuyToast("Valid 12-digit UPI UTR enter karein.", "error");
       }
       upiVerifiedPaid = true;
       verifiedUpiRef = utr;
@@ -1558,10 +1588,19 @@
       const name = document.getElementById("cust-name").value.trim();
       const email = document.getElementById("cust-email").value.trim();
       const phone = document.getElementById("cust-phone").value.trim();
-      const address = document.getElementById("cust-address").value.trim();
+      const house = document.getElementById("cust-house")?.value.trim() || "";
+      const street = document.getElementById("cust-street")?.value.trim() || "";
+      const nearby = document.getElementById("cust-nearby")?.value.trim() || "";
+      const baseAddress = document.getElementById("cust-address").value.trim();
+      const extraParts = [
+        house ? `House: ${house}` : "",
+        street ? `Street: ${street}` : "",
+        nearby ? `Nearby: ${nearby}` : ""
+      ].filter(Boolean);
+      const address = extraParts.length ? `${extraParts.join(", ")}, ${baseAddress}` : baseAddress;
       const city = document.getElementById("cust-city").value.trim();
       const pincode = document.getElementById("cust-pincode").value.trim();
-      savedCustomer = { name, email, phone, address, city, pincode };
+      savedCustomer = { name, email, phone, house, street, nearby, address: baseAddress, city, pincode };
       localStorage.setItem("ebuy_customer_profile", JSON.stringify(savedCustomer));
       handleSessionUpdate(currentUser);
       syncAddressHeader();
@@ -1589,7 +1628,7 @@
 
     async function placeOrder(e) {
       e.preventDefault();
-      if (!cart.length) return alert("Cart empty hai.");
+      if (!cart.length) return showEbuyToast("Cart empty hai.", "error");
       const method = document.getElementById("cust-payment").value;
       const utr = document.getElementById("upi-ref-input").value.replace(/\D/g, "");
       const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
@@ -1611,13 +1650,14 @@
 
         const payload = buildOrderPayload(method, payStatus, isUtrValid ? utr : null);
         const { error } = await db.from("orders").insert([payload]);
-        if (error) return alert(error.message);
+        if (error) return showEbuyToast(error.message, "error");
         const mailRes = await sendEmailInvoiceToCustomer(payload);
         cart = [];
         saveCart();
         upiVerifiedPaid = false;
         verifiedUpiRef = "";
         closeCheckout();
+        showEbuyToast("Order Place Successfully");
         showEbuyInvoiceModal(
           payload,
           mailRes.sent
@@ -1773,7 +1813,7 @@
           payment_status: o.payment_status === "Paid" ? "Refund Pending" : "Cancelled",
           current_location: `Cancelled (${reason})`
         }).eq("order_number", orderNumber);
-        if (error) return alert(error.message);
+        if (error) return showEbuyToast(error.message, "error");
 
         await sendEmailInvoiceToCustomer({
           ...o,
@@ -1781,6 +1821,7 @@
           payment_status: o.payment_status === "Paid" ? "Refund Pending" : "Cancelled"
         });
         closeCancelReasonModal();
+        showEbuyToast("Order Cancelled");
         openMyOrders();
       } finally {
         if (btn) { btn.textContent = "Confirm Cancel"; }
@@ -1801,7 +1842,7 @@
         ? db.from("orders").select("*").eq("customer_email", email).order("created_at", { ascending: false })
         : db.from("orders").select("*").order("created_at", { ascending: false }).limit(20);
       const { data, error } = await q;
-      if (error) return alert(error.message);
+      if (error) return showEbuyToast(error.message, "error");
       renderOrderCards(data);
       if (currentUser?.email && !savedCustomer?.name && data?.[0]?.customer_name) {
         savedCustomer = { ...(savedCustomer || {}), name: data[0].customer_name };
