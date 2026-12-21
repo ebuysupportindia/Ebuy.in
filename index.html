@@ -558,6 +558,7 @@
     const SUPABASE_FALLBACK_URL = "https://hedhbrgajkbdbqwazzuc.supabase.co";
     const SUPABASE_FALLBACK_KEY = "sb_publishable_16anTkJH__E7qoSqbBlCAQ_t_Jcm1C_";
     const FALLBACK_IMG = "https://placehold.co/400x400/f1f5f9/475569?text=eBuy";
+    const REVIEWS_STORAGE_KEY = "ebuy_order_reviews";
     const SVG_STROKE = `stroke="#0f172a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`;
     const CATEGORY_ICONS = {
       All: `<svg viewBox="0 0 36 36" class="w-7 h-7" fill="none"><rect x="8" y="11" width="20" height="18" rx="3.5" ${SVG_STROKE}/><path d="M12.5 14.5C13.5 18 22.5 18 23.5 14.5" fill="#ffe500" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round"/><path d="M14.5 11V8.5a3.5 3.5 0 0 1 7 0V11" ${SVG_STROKE}/></svg>`,
@@ -581,6 +582,7 @@
     let db = null;
     let currentUser = null;
     let savedCustomer = JSON.parse(localStorage.getItem("ebuy_customer_profile") || "null");
+    let orderReviewsMap = JSON.parse(localStorage.getItem(REVIEWS_STORAGE_KEY) || "{}");
     let allProducts = [];
     let selectedCategory = "All";
     let cart = JSON.parse(localStorage.getItem("ebuy_cart") || "[]");
@@ -598,6 +600,64 @@
     let upiWatchTimer = null;
     let upiCountdownInterval = null;
     let toastTimers = [];
+
+    function getOrderReview(order) {
+      const key = String(order?.order_number || "");
+      const local = orderReviewsMap[key] || {};
+      const rating = Number(local.rating ?? order?.rating ?? 0) || 0;
+      const comment = String(local.comment ?? order?.review_comment ?? "");
+      return { rating, comment };
+    }
+
+    function saveLocalOrderReview(orderNumber, rating, comment) {
+      orderReviewsMap[String(orderNumber)] = {
+        rating: Number(rating) || 0,
+        comment: String(comment || ""),
+        updated_at: new Date().toISOString()
+      };
+      localStorage.setItem(REVIEWS_STORAGE_KEY, JSON.stringify(orderReviewsMap));
+    }
+
+    function setOrderRatingDraft(orderNumber, starValue) {
+      const o = cachedOrdersList.find(x => x.order_number === orderNumber);
+      const current = getOrderReview(o || { order_number: orderNumber });
+      const commentInput = document.getElementById(`review-comment-${orderNumber}`);
+      const commentVal = commentInput ? commentInput.value : current.comment;
+      saveLocalOrderReview(orderNumber, starValue, commentVal);
+      if (o) {
+        o.rating = starValue;
+        o.review_comment = commentVal;
+      }
+      renderOrderCards(cachedOrdersList);
+      if (db) {
+        db.from("orders")
+          .update({ rating: starValue, review_comment: commentVal })
+          .eq("order_number", orderNumber)
+          .then(() => {});
+      }
+    }
+
+    async function saveOrderReview(orderNumber) {
+      const o = cachedOrdersList.find(x => x.order_number === orderNumber);
+      const current = getOrderReview(o || { order_number: orderNumber });
+      const commentInput = document.getElementById(`review-comment-${orderNumber}`);
+      const commentVal = (commentInput ? commentInput.value : current.comment || "").trim();
+      const ratingVal = current.rating || 0;
+
+      saveLocalOrderReview(orderNumber, ratingVal, commentVal);
+      if (o) {
+        o.rating = ratingVal;
+        o.review_comment = commentVal;
+      }
+
+      if (db) {
+        await db.from("orders")
+          .update({ rating: ratingVal || null, review_comment: commentVal || null })
+          .eq("order_number", orderNumber)
+          .catch(() => {});
+      }
+      showEbuyToast("Rating & comment saved!", "success", 1);
+    }
 
     function showEbuyToast(msg, tone = "dark", repeat = 1) {
       const el = document.getElementById("ebuy-toast");
@@ -1948,7 +2008,14 @@
       }
       body.innerHTML = cachedOrdersList.map((o, idx) => {
         const canCancel = o.order_status !== "Cancelled" && o.order_status !== "Delivered";
+        const isDelivered = o.order_status === "Delivered";
         const cancelReason = o.order_status === "Cancelled" ? getOrderCancelReason(o) : "";
+        const review = getOrderReview(o);
+        const starsHtml = [1, 2, 3, 4, 5].map(n => `
+          <button type="button" onclick="setOrderRatingDraft('${o.order_number}', ${n})"
+            class="text-lg leading-none ${n <= review.rating ? "text-amber-400" : "text-slate-300"} hover:text-amber-400">★</button>
+        `).join("");
+
         return `
           <div class="border rounded-2xl p-4 bg-slate-50 space-y-2 text-xs">
             <div class="flex justify-between items-center flex-wrap gap-1">
@@ -1965,6 +2032,22 @@
               <button onclick="showEbuyInvoiceModal(cachedOrdersList[${idx}],'Copy')" class="flex-1 bg-[#2874f0] text-white font-bold py-2 rounded-xl">Invoice</button>
               ${canCancel ? `<button onclick="cancelOrderByCustomer('${o.order_number}')" class="px-4 bg-red-600 text-white font-bold py-2 rounded-xl">Cancel Order</button>` : ""}
             </div>
+            ${isDelivered ? `
+              <div class="mt-2 pt-2.5 border-t border-slate-200 space-y-2 bg-white rounded-xl p-3">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[11px] font-extrabold text-slate-800">Rating &amp; Comment</span>
+                  <div class="flex items-center gap-0.5">${starsHtml}</div>
+                </div>
+                <textarea id="review-comment-${o.order_number}" rows="2" placeholder="Write your comment (optional)..."
+                  class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs outline-none focus:border-[#2874f0]">${review.comment.replace(/</g, "&lt;")}</textarea>
+                <div class="flex justify-end">
+                  <button type="button" onclick="saveOrderReview('${o.order_number}')"
+                    class="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold">
+                    Save Rating &amp; Comment
+                  </button>
+                </div>
+              </div>
+            ` : ""}
           </div>
         `;
       }).join("");
