@@ -461,7 +461,7 @@
         <textarea id="cancel-reason-input" rows="3" placeholder="Apna reason likhein..."
           oninput="syncCancelReasonState()"
           class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none focus:border-red-600"></textarea>
-        <p id="cancel-reason-error" class="text-[11px] font-semibold text-red-600 mt-1">Bina reason (min 3 characters) ke order cancel nahi hoga.</p>
+        <p id="cancel-reason-error" class="text-[11px] font-semibold text-red-600 mt-1">Bina reason (min 10 characters) ke order cancel nahi hoga.</p>
       </div>
       <div class="flex gap-2 pt-1">
         <button type="button" onclick="closeCancelReasonModal()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-2.5 rounded-xl text-xs">
@@ -2018,12 +2018,14 @@
         </div>
         <div style="padding:8px 16px;">
           ${(o.items || []).map(i => `
-            <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px dashed #e2e8f0;padding:8px 0;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1px dashed #e2e8f0;padding:8px 0;gap:8px;">
               <div>
                 <div style="font-weight:700;color:#0f172a;">${i.name} <span style="color:#2874f0;">× ${i.qty}</span></div>
-                <div style="font-size:10px;color:#64748b;">${i.size || "-"} • ${i.sku || "-"}</div>
+                <div style="font-size:10px;color:#64748b;">${i.sku || "-"}</div>
+                <div style="font-size:10px;color:#334155;margin-top:1px;">Size: <b>${i.size || "-"}</b></div>
+                <div style="font-size:10px;color:#475569;margin-top:1px;">CGST (9%) + SGST (9%): <b>₹${b.totalGst.toLocaleString("en-IN")}</b></div>
               </div>
-              <b style="color:#0f172a;">₹${i.price * i.qty}</b>
+              <b style="color:#0f172a;white-space:nowrap;">₹${i.price * i.qty}</b>
             </div>
           `).join("")}
         </div>
@@ -2144,10 +2146,10 @@
       const val = (document.getElementById("cancel-reason-input")?.value || "").trim();
       const btn = document.getElementById("confirm-cancel-order-btn");
       const err = document.getElementById("cancel-reason-error");
-      const valid = val.length >= 3;
+      const valid = val.length >= 10;
       if (btn) btn.disabled = !valid;
       if (err) {
-        err.textContent = valid ? "" : "Bina reason (min 3 characters) ke order cancel nahi hoga.";
+        err.textContent = valid ? "" : "Bina reason (min 10 characters) ke order cancel nahi hoga.";
         err.classList.toggle("hidden", valid);
       }
     }
@@ -2165,7 +2167,7 @@
       const orderNumber = pendingCancelOrderNumber;
       const o = cachedOrdersList.find(x => x.order_number === orderNumber);
       const reason = (document.getElementById("cancel-reason-input")?.value || "").trim();
-      if (!o || reason.length < 3) {
+      if (!o || reason.length < 10) {
         syncCancelReasonState();
         return;
       }
