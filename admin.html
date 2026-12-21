@@ -75,16 +75,49 @@
 
     <!-- Tabs -->
     <div class="flex gap-2 flex-wrap">
-      <button id="tab-orders" onclick="switchAdminTab('orders')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-white border border-slate-300 text-slate-700 shadow-2xs">
+      <button id="tab-orders" onclick="switchAdminTab('orders')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white shadow-sm">
         Orders &amp; Dispatch
       </button>
-      <button id="tab-products" onclick="switchAdminTab('products')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white shadow-sm">
+      <button id="tab-products" onclick="switchAdminTab('products')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-white border border-slate-300 text-slate-700 shadow-2xs">
         Products Catalog
       </button>
     </div>
 
+    <!-- ORDERS TAB -->
+    <section id="section-orders" class="space-y-3">
+      <div class="bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 space-y-3 shadow-xs">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-base font-extrabold">Orders &amp; Dispatch</h3>
+            <p class="text-[11px] text-slate-500">Live summary, status badges, search &amp; quick copy</p>
+          </div>
+          <button id="refresh-orders-btn" onclick="loadAdminOrders(this)" class="px-3.5 py-1.5 rounded-xl bg-[#2874f0] hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-extrabold">
+            Refresh
+          </button>
+        </div>
+
+        <div id="admin-orders-summary"></div>
+
+        <div id="admin-orders-controls" class="flex flex-wrap gap-2">
+          <input id="admin-order-search" type="search" oninput="renderAdminOrders()"
+            placeholder="Search order #, name, phone, email, address, pin, reason..."
+            class="flex-1 min-w-[180px] px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white outline-none focus:border-[#2874f0]" />
+          <select id="admin-order-status" onchange="renderAdminOrders()" class="px-3 py-2 border border-slate-300 rounded-xl text-xs font-bold bg-white">
+            <option value="ALL">All Status</option>
+            <option value="Placed">Placed</option>
+            <option value="Packed">Packed</option>
+            <option value="Shipped">Shipped</option>
+            <option value="Delivered">Delivered</option>
+            <option value="Cancelled">Cancelled</option>
+          </select>
+        </div>
+
+        <div id="admin-orders-cards" class="space-y-3"></div>
+      </div>
+    </section>
+
     <!-- PRODUCTS TAB -->
-    <section id="section-products" class="space-y-5">
+    <section id="section-products" class="hidden space-y-5">
 
       <!-- Bulk Excel Upload Card -->
       <div class="bg-gradient-to-br from-blue-50 via-indigo-50/70 to-amber-50/50 border border-blue-200 rounded-3xl p-4 sm:p-5 space-y-3 shadow-xs">
@@ -152,39 +185,6 @@
             class="px-3 py-1.5 border border-slate-300 rounded-xl text-xs outline-none focus:border-[#2874f0]" />
         </div>
         <div id="admin-products-list" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3"></div>
-      </div>
-    </section>
-
-    <!-- ORDERS TAB -->
-    <section id="section-orders" class="hidden space-y-3">
-      <div class="bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 space-y-3 shadow-xs">
-        <div class="flex items-center justify-between">
-          <div>
-            <h3 class="text-base font-extrabold">Orders &amp; Dispatch</h3>
-            <p class="text-[11px] text-slate-500">Live summary, status badges, search &amp; quick copy</p>
-          </div>
-          <button id="refresh-orders-btn" onclick="loadAdminOrders(this)" class="px-3.5 py-1.5 rounded-xl bg-[#2874f0] hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-extrabold">
-            Refresh
-          </button>
-        </div>
-
-        <div id="admin-orders-summary"></div>
-
-        <div id="admin-orders-controls" class="flex flex-wrap gap-2">
-          <input id="admin-order-search" type="search" oninput="renderAdminOrders()"
-            placeholder="Search order #, name, phone, email, address, pin, reason..."
-            class="flex-1 min-w-[180px] px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white outline-none focus:border-[#2874f0]" />
-          <select id="admin-order-status" onchange="renderAdminOrders()" class="px-3 py-2 border border-slate-300 rounded-xl text-xs font-bold bg-white">
-            <option value="ALL">All Status</option>
-            <option value="Placed">Placed</option>
-            <option value="Packed">Packed</option>
-            <option value="Shipped">Shipped</option>
-            <option value="Delivered">Delivered</option>
-            <option value="Cancelled">Cancelled</option>
-          </select>
-        </div>
-
-        <div id="admin-orders-cards" class="space-y-3"></div>
       </div>
     </section>
 
@@ -642,9 +642,10 @@
       input.value = "";
       isUnlocked = true;
       document.getElementById("admin-lock-screen").classList.add("hidden");
+      switchAdminTab("orders");
       startSessionWatch();
-      loadAdminProducts();
       loadAdminOrders();
+      loadAdminProducts();
     }
 
     function lockAdminPanel(reasonMsg = "Continue karne ke liye Admin PIN enter karein.") {
@@ -672,6 +673,7 @@
       db = window.supabase.createClient(SUPABASE_CONFIG.URL, SUPABASE_CONFIG.ANON_KEY, {
         auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
       });
+      switchAdminTab("orders");
       bindActivityEvents();
       lockAdminPanel("Admin panel open karne ke liye PIN enter karein.");
     }
@@ -680,10 +682,10 @@
       const isProd = tab === "products";
       document.getElementById("section-products").classList.toggle("hidden", !isProd);
       document.getElementById("section-orders").classList.toggle("hidden", isProd);
-      document.getElementById("tab-products").className = isProd
+      document.getElementById("tab-orders").className = !isProd
         ? "px-4 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white shadow-sm"
         : "px-4 py-2 rounded-xl text-xs font-extrabold bg-white border border-slate-300 text-slate-700";
-      document.getElementById("tab-orders").className = !isProd
+      document.getElementById("tab-products").className = isProd
         ? "px-4 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white shadow-sm"
         : "px-4 py-2 rounded-xl text-xs font-extrabold bg-white border border-slate-300 text-slate-700";
     }
