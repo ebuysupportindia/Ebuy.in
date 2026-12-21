@@ -558,6 +558,8 @@
     const SUPABASE_FALLBACK_URL = "https://hedhbrgajkbdbqwazzuc.supabase.co";
     const SUPABASE_FALLBACK_KEY = "sb_publishable_16anTkJH__E7qoSqbBlCAQ_t_Jcm1C_";
     const FALLBACK_IMG = "https://placehold.co/400x400/f1f5f9/475569?text=eBuy";
+    const ARTICLE_RATINGS_KEY = "ebuy_admin_article_ratings";
+    const ARTICLE_COMMENTS_KEY = "ebuy_admin_article_comments";
     const SVG_STROKE = `stroke="#0f172a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`;
     const CATEGORY_ICONS = {
       All: `<svg viewBox="0 0 36 36" class="w-7 h-7" fill="none"><rect x="8" y="11" width="20" height="18" rx="3.5" ${SVG_STROKE}/><path d="M12.5 14.5C13.5 18 22.5 18 23.5 14.5" fill="#ffe500" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round"/><path d="M14.5 11V8.5a3.5 3.5 0 0 1 7 0V11" ${SVG_STROKE}/></svg>`,
@@ -584,6 +586,9 @@
     let allProducts = [];
     let selectedCategory = "All";
     let cart = JSON.parse(localStorage.getItem("ebuy_cart") || "[]");
+    let articleRatingsMap = JSON.parse(localStorage.getItem(ARTICLE_RATINGS_KEY) || "{}");
+    let articleCommentsMap = JSON.parse(localStorage.getItem(ARTICLE_COMMENTS_KEY) || "{}");
+    let activeInvoiceOrder = null;
     let upiVerifiedPaid = false;
     let verifiedUpiRef = "";
     let deferredInstallPrompt = null;
@@ -598,6 +603,99 @@
     let upiWatchTimer = null;
     let upiCountdownInterval = null;
     let toastTimers = [];
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function normalizeInvoiceSize(sizeVal) {
+      const s = String(sizeVal ?? "").trim();
+      if (!s) return "-";
+      if (/^f$/i.test(s)) return "42";
+      return s;
+    }
+
+    function formatInvoiceArticleHtml(artRaw) {
+      const s = String(artRaw ?? "-").trim() || "-";
+      const parts = s.split("/").map((p) => p.trim()).filter(Boolean);
+      if (parts.length > 1) {
+        return `${escapeHtml(parts[0])} /<br>${escapeHtml(parts.slice(1).join(" / "))}`;
+      }
+      return escapeHtml(s);
+    }
+
+    function resolveInvoiceItemImage(item) {
+      const direct = item?.image_url || item?.image || item?.img || item?.photo || item?.thumbnail || "";
+      if (typeof direct === "string" && /^(https?:\/\/|data:image\/|blob:)/i.test(direct.trim())) {
+        return direct.trim();
+      }
+      const key = String(item?.article || item?.sku || "").trim().toLowerCase();
+      const name = String(item?.name || "").trim().toLowerCase();
+      const matched = allProducts.find((p) => {
+        const pKey = String(p?.article || p?.sku || "").trim().toLowerCase();
+        const pName = String(p?.name || "").trim().toLowerCase();
+        if (key && pKey && pKey === key && p?.image_url) return true;
+        if (name && pName && (pName === name || name.includes(pName) || pName.includes(name)) && p?.image_url) return true;
+        return false;
+      });
+      return matched?.image_url ? String(matched.image_url).trim() : FALLBACK_IMG;
+    }
+
+    async function persistDeliveredItemReviews(orderObj) {
+      if (!db || !orderObj?.order_number) return;
+      const items = Array.isArray(orderObj.items) ? orderObj.items : [];
+      const updatedItems = items.map((item, idx) => {
+        const artText = item.article || item.sku || item.uan_code || "-";
+        const key = `${orderObj.order_number}::${artText}::${idx}`;
+        return {
+          ...item,
+          rating: Number(articleRatingsMap[key] ?? item.rating ?? 0) || 0,
+          comment: String(articleCommentsMap[key] ?? item.comment ?? item.review ?? "")
+        };
+      });
+      orderObj.items = updatedItems;
+      await db.from("orders").update({ items: updatedItems }).eq("order_number", orderObj.order_number).catch(() => {});
+    }
+
+    function saveCustomerArticleRating(key, rating) {
+      if (!activeInvoiceOrder || !/delivered/i.test(activeInvoiceOrder.order_status || "")) return;
+      const val = Number(rating || 0);
+      articleRatingsMap[key] = val;
+      localStorage.setItem(ARTICLE_RATINGS_KEY, JSON.stringify(articleRatingsMap));
+      persistDeliveredItemReviews(activeInvoiceOrder);
+      showEbuyToast("Rating saved!");
+    }
+
+    function saveCustomerArticleComment(key, comment) {
+      if (!activeInvoiceOrder || !/delivered/i.test(activeInvoiceOrder.order_status || "")) return;
+      const val = String(comment || "").trim();
+      articleCommentsMap[key] = val;
+      localStorage.setItem(ARTICLE_COMMENTS_KEY, JSON.stringify(articleCommentsMap));
+      persistDeliveredItemReviews(activeInvoiceOrder);
+      const cached = cachedOrdersList.find(x => x.order_number === activeInvoiceOrder.order_number);
+      if (cached) cached.items = activeInvoiceOrder.items;
+      const area = document.getElementById("invoice-printable-area");
+      const commentDisplay = area?.querySelector(`[data-comment-display="${CSS.escape(key)}"]`);
+      if (commentDisplay) {
+        commentDisplay.textContent = val ? `Comment: ${val}` : "";
+        commentDisplay.style.display = val ? "block" : "none";
+      }
+      showEbuyToast("Comment saved!");
+    }
+
+    function saveCustomerArticleCommentFromBtn(btn) {
+      const key = btn?.getAttribute("data-comment-btn");
+      if (!key) return;
+      const inp = document.querySelector(`#invoice-printable-area input[data-comment-key="${CSS.escape(key)}"]`);
+      if (!inp) return;
+      saveCustomerArticleComment(key, inp.value);
+      btn.textContent = "Saved";
+      setTimeout(() => { btn.textContent = "Save"; }, 1200);
+    }
 
     function showEbuyToast(msg, tone = "dark", repeat = 1) {
       const el = document.getElementById("ebuy-toast");
@@ -1615,7 +1713,7 @@
         const itemMrp = Number(i.mrp || i.price || 0);
         const itemPrice = Number(i.price || 0);
         const itemDisc = itemMrp > itemPrice ? Math.round(((itemMrp - itemPrice) / itemMrp) * 100) : 0;
-        return `<table width="100%" cellpadding="0" cellspacing="0" style="border-bottom:1px solid #e2e8f0;padding:8px 0;"><tr><td width="72" valign="middle" style="padding-right:10px;"><img src="${imgSrc}" alt="${i.name}" width="64" height="64" style="display:block;width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;" /></td><td valign="middle" style="font-size:12px;line-height:1.45;color:#0f172a;"><strong>${i.name}</strong>${itemDisc > 0 ? ` <span style="background:#dcfce7;color:#15803d;font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;">${itemDisc}% OFF</span>` : ""}<br/><span style="color:#64748b;">Size: ${i.size || "-"} • SKU: ${i.sku || "-"}</span><br/><span>Qty: ${i.qty} × ₹${itemPrice}${itemMrp > itemPrice ? ` <s style="color:#94a3b8;">₹${itemMrp}</s>` : ""} = <strong>₹${itemPrice * i.qty}</strong></span></td></tr></table>`;
+        return `<table width="100%" cellpadding="0" cellspacing="0" style="border-bottom:1px solid #e2e8f0;padding:8px 0;"><tr><td width="72" valign="middle" style="padding-right:10px;"><img src="${imgSrc}" alt="${i.name}" width="64" height="64" style="display:block;width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;" /></td><td valign="middle" style="font-size:12px;line-height:1.45;color:#0f172a;"><strong>${i.name}</strong>${itemDisc > 0 ? ` <span style="background:#dcfce7;color:#15803d;font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;">${itemDisc}% OFF</span>` : ""}<br/><span style="color:#64748b;">Size: ${normalizeInvoiceSize(i.size)} • SKU: ${i.sku || "-"}</span><br/><span>Qty: ${i.qty} × ₹${itemPrice}${itemMrp > itemPrice ? ` <s style="color:#94a3b8;">₹${itemMrp}</s>` : ""} = <strong>₹${itemPrice * i.qty}</strong></span></td></tr></table>`;
       }).join("");
 
       const params = {
@@ -1850,63 +1948,101 @@
     }
 
     function showEbuyInvoiceModal(o, mailText) {
+      activeInvoiceOrder = o;
+      const isDelivered = /delivered/i.test(o.order_status || "");
       const isPaid = /paid|verified/i.test(o.payment_status || "");
       const isRefundOrCancel = /cancel|refund/i.test(o.payment_status || "") || /cancel/i.test(o.order_status || "");
       const statusBg = isRefundOrCancel ? "#fee2e2" : isPaid ? "#dcfce7" : "#fef3c7";
       const statusFg = isRefundOrCancel ? "#b91c1c" : isPaid ? "#15803d" : "#b45309";
       const b = computeInvoiceBreakdown(o);
-      const mailHtml = mailText
-        ? `<div style="color:#64748b;font-size:10px;margin-top:2px;">${mailText}</div>`
+      const mailHtml = mailText && mailText !== "Copy"
+        ? `<div style="color:#64748b;font-size:10px;margin-top:2px;">${escapeHtml(mailText)}</div>`
         : "";
+      const items = Array.isArray(o.items) ? o.items : [];
+
+      const itemsHtml = items.map((i, idx) => {
+        const imgSrc = resolveInvoiceItemImage(i);
+        const qty = Number(i.qty || 1);
+        const itemPrice = Number(i.price || 0);
+        const artText = i.article || i.sku || i.uan_code || "-";
+        const sizeText = normalizeInvoiceSize(i.size);
+        const reviewKey = `${o.order_number}::${artText}::${idx}`;
+        const savedRating = Number(articleRatingsMap[reviewKey] ?? i.rating ?? 0) || 0;
+        const savedComment = String(articleCommentsMap[reviewKey] ?? i.comment ?? i.review ?? "");
+
+        const reviewHtml = isDelivered ? `
+          <div style="margin-top:6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:10px;">
+            <label style="color:#475569;font-weight:700;">Rating:</label>
+            <select onchange="saveCustomerArticleRating('${escapeHtml(reviewKey)}', this.value)" style="border:1px solid #cbd5e1;border-radius:6px;padding:2px 6px;font-size:10px;font-weight:700;background:#fff;color:#0f172a;">
+              <option value="0" ${savedRating === 0 ? "selected" : ""}>Rate</option>
+              <option value="5" ${savedRating === 5 ? "selected" : ""}>5 ★</option>
+              <option value="4" ${savedRating === 4 ? "selected" : ""}>4 ★</option>
+              <option value="3" ${savedRating === 3 ? "selected" : ""}>3 ★</option>
+              <option value="2" ${savedRating === 2 ? "selected" : ""}>2 ★</option>
+              <option value="1" ${savedRating === 1 ? "selected" : ""}>1 ★</option>
+            </select>
+          </div>
+          <div style="margin-top:5px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+            <input type="text" data-comment-key="${escapeHtml(reviewKey)}" value="${escapeHtml(savedComment)}" placeholder="Article comment / review..." onchange="saveCustomerArticleComment('${escapeHtml(reviewKey)}', this.value)" style="flex:1;min-width:140px;border:1px solid #cbd5e1;border-radius:6px;padding:4px 8px;font-size:10px;color:#0f172a;background:#fff;" />
+            <button type="button" data-comment-btn="${escapeHtml(reviewKey)}" onclick="saveCustomerArticleCommentFromBtn(this)" style="border:1px solid #2874f0;background:#eff6ff;color:#1d4ed8;border-radius:6px;padding:4px 9px;font-size:10px;font-weight:800;cursor:pointer;">Save</button>
+          </div>
+          <div data-comment-display="${escapeHtml(reviewKey)}" style="display:${savedComment ? "block" : "none"};margin-top:3px;font-size:10px;color:#475569;overflow-wrap:anywhere;">${savedComment ? `Comment: ${escapeHtml(savedComment)}` : ""}</div>
+        ` : "";
+
+        return `
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;border-bottom:1px dashed #e2e8f0;padding:8px 0;">
+            <div style="display:flex;align-items:flex-start;gap:8px;min-width:0;flex:1;">
+              <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(i.name || "Product")}" width="44" height="44" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" style="display:block;width:44px;height:44px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;flex-shrink:0;background:#fff;" />
+              <div style="min-width:0;flex:1;">
+                <div style="font-weight:700;color:#0f172a;overflow-wrap:anywhere;">${escapeHtml(i.name || "Item")} <span style="color:#2874f0;">× ${qty}</span></div>
+                <div style="font-size:10px;color:#334155;font-weight:700;overflow-wrap:anywhere;">Article: ${formatInvoiceArticleHtml(artText)} • Size: ${escapeHtml(sizeText)}</div>
+                ${reviewHtml}
+              </div>
+            </div>
+            <b style="color:#0f172a;white-space:nowrap;">₹${(itemPrice * qty).toLocaleString("en-IN")}</b>
+          </div>
+        `;
+      }).join("");
 
       document.getElementById("invoice-printable-area").innerHTML = `
-        <div style="background:linear-gradient(90deg,#2874f0 0%,#3b82f6 65%,#1e40af 100%);color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:flex-start;">
+        <div style="background:linear-gradient(90deg,#2874f0 0%,#3b82f6 65%,#1e40af 100%);color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
           <div>
             <div style="font-size:22px;font-weight:800;letter-spacing:-0.02em;line-height:1;">eBuy.in</div>
             <div style="font-size:11px;color:#dbeafe;margin-top:4px;">${ADMIN_INVOICE_EMAIL}</div>
             <div style="font-size:10px;color:#fde047;margin-top:2px;font-weight:700;">GSTIN: ${b.gstin}</div>
           </div>
           <div style="text-align:right;">
-            <span style="display:inline-block;background:#ffe500;color:#0f172a;font-weight:800;font-size:10px;padding:2px 8px;border-radius:999px;">${o.order_number}</span>
-            <div style="font-size:11px;color:#eff6ff;margin-top:4px;font-weight:700;">${o.payment_method}</div>
+            <span style="display:inline-block;background:#ffe500;color:#0f172a;font-weight:800;font-size:10px;padding:2px 8px;border-radius:999px;">${escapeHtml(o.order_number)}</span>
+            <div style="font-size:11px;color:#eff6ff;margin-top:4px;font-weight:700;">${escapeHtml(o.payment_method || "")}</div>
           </div>
         </div>
         <div style="padding:12px 16px;background:#eff6ff;border-bottom:1px solid #dbeafe;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;">
           <div>
             <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#2874f0;">Billed &amp; Shipped To</div>
-            <div style="font-weight:800;color:#0f172a;margin-top:2px;">${o.customer_name} • ${o.phone || "N/A"}</div>
-            <div style="color:#334155;margin-top:1px;">${o.customer_email}</div>
-            <div style="color:#475569;margin-top:2px;">${o.address}, ${o.city} - ${o.pincode}</div>
+            <div style="font-weight:800;color:#0f172a;margin-top:2px;">${escapeHtml(o.customer_name || "")} • ${escapeHtml(o.phone || "N/A")}</div>
+            <div style="color:#334155;margin-top:1px;">${escapeHtml(o.customer_email || "")}</div>
+            <div style="color:#475569;margin-top:2px;">${escapeHtml(o.address || "")}, ${escapeHtml(o.city || "")} - ${escapeHtml(o.pincode || "")}</div>
             ${mailHtml}
           </div>
           <div style="text-align:right;">
-            <span style="display:inline-block;background:${statusBg};color:${statusFg};font-weight:800;font-size:10px;padding:3px 9px;border-radius:999px;">${o.payment_status}</span>
-            <div style="font-size:10px;color:#475569;margin-top:4px;font-weight:700;">Order: ${o.order_status}</div>
+            <span style="display:inline-block;background:${statusBg};color:${statusFg};font-weight:800;font-size:10px;padding:3px 9px;border-radius:999px;">${escapeHtml(o.payment_status || "")}</span>
+            <div style="font-size:10px;color:#475569;margin-top:4px;font-weight:700;">Order: ${escapeHtml(o.order_status || "")}</div>
           </div>
         </div>
         <div style="padding:8px 16px;background:#fefce8;border-bottom:1px solid #fef08a;display:flex;justify-content:space-between;font-size:11px;font-weight:800;">
-          <span style="color:#854d0e;">🎉 ${b.offerName}</span>
+          <span style="color:#854d0e;">🎉 ${escapeHtml(b.offerName)}</span>
           <span style="color:#15803d;">Saved ₹${b.discountAmt.toLocaleString("en-IN")}</span>
         </div>
-        <div style="padding:8px 16px;">
-          ${(o.items || []).map(i => `
-            <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px dashed #e2e8f0;padding:8px 0;">
-              <div>
-                <div style="font-weight:700;color:#0f172a;">${i.name} <span style="color:#2874f0;">× ${i.qty}</span></div>
-                <div style="font-size:10px;color:#64748b;">${i.size || "-"} • ${i.sku || "-"}</div>
-              </div>
-              <b style="color:#0f172a;">₹${i.price * i.qty}</b>
-            </div>
-          `).join("")}
-        </div>
+        <div style="padding:8px 16px;">${itemsHtml}</div>
         <div style="padding:10px 16px;background:#f8fafc;border-top:1px solid #e2e8f0;font-size:11px;line-height:1.7;">
           <div style="display:flex;justify-content:space-between;"><span>Subtotal (MRP)</span><b>₹${b.mrpSubtotal.toLocaleString("en-IN")}</b></div>
           <div style="display:flex;justify-content:space-between;color:#15803d;"><span>Offer Discount</span><b>- ₹${b.discountAmt.toLocaleString("en-IN")}</b></div>
           <div style="display:flex;justify-content:space-between;"><span>Taxable Value</span><b>₹${b.taxableAmt.toLocaleString("en-IN")}</b></div>
-          <div style="display:flex;justify-content:space-between;"><span>CGST (9%) + SGST (9%)</span><b>₹${b.totalGst.toLocaleString("en-IN")}</b></div>
-          <div style="display:flex;justify-content:space-between;"><span>Shipment Charge</span><b>FREE</b></div>
+          <div style="display:flex;justify-content:space-between;"><span>CGST (9%)</span><b style="color:#2874f0;">₹${b.cgstAmt.toLocaleString("en-IN")}</b></div>
+          <div style="display:flex;justify-content:space-between;"><span>SGST (9%)</span><b style="color:#2874f0;">₹${b.sgstAmt.toLocaleString("en-IN")}</b></div>
+          <div style="display:flex;justify-content:space-between;"><span>Shipment Charge</span><b style="color:#2874f0;">FREE</b></div>
         </div>
-        <div style="background:#eff6ff;border-top:2px solid #2874f0;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;">
+        <div style="background:#eff6ff;border-top:2px solid #2874f0;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
           <span style="font-weight:800;color:#1e3a8a;font-size:13px;">Grand Total (Incl. 18% GST)</span>
           <span style="font-weight:800;color:#2874f0;font-size:16px;">₹${b.netAmount.toLocaleString("en-IN")}</span>
         </div>
