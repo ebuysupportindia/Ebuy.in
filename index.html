@@ -39,6 +39,20 @@
   <!-- Custom Non-URL Toast Popup (replaces native browser alert) -->
   <div id="ebuy-toast" class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[70] hidden px-6 py-4 rounded-2xl bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white text-sm font-extrabold shadow-2xl border border-blue-200/50 max-w-[92vw] text-center"></div>
 
+  <!-- Heavy Discount Myntra-Style Notification Stack -->
+  <div id="ebuy-promo-stack" class="fixed top-3 inset-x-3 z-[75] hidden max-w-md mx-auto">
+    <div class="bg-[#fff1ed] border border-rose-200 rounded-2xl shadow-2xl overflow-hidden text-slate-900">
+      <div class="px-4 py-2.5 flex items-center justify-between bg-white/90 border-b border-rose-100">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-6 h-6 rounded-full bg-rose-600 text-white text-xs font-extrabold flex items-center justify-center shrink-0">e</span>
+          <span class="text-xs font-extrabold text-slate-900 truncate">eBuy.in &bull; Heavy Deals</span>
+        </div>
+        <button type="button" onclick="dismissPromoStack()" class="text-slate-500 hover:text-slate-900 text-xs font-bold px-1.5 py-0.5">&#9650;</button>
+      </div>
+      <div id="ebuy-promo-items" class="divide-y divide-rose-100/90"></div>
+    </div>
+  </div>
+
   <!-- Top Flipkart-Style Header -->
   <header class="sticky top-0 z-30 bg-gradient-to-b from-[#2874f0] via-[#4d8ff7] to-[#dcebff] px-3 pt-2.5 pb-3 shadow-xs">
     <div class="max-w-6xl mx-auto space-y-2.5">
@@ -561,6 +575,7 @@
     const REVIEWS_STORAGE_KEY = "ebuy_order_reviews";
     const ADMIN_CUSTOMER_REVIEWS_KEY = "ebuy_customer_reviews_v1";
     const ADMIN_CATALOG_META_KEY = "ebuy_catalog_meta_v1";
+    const HEAVY_DEAL_ALERT_KEY = "ebuy_heavy_deal_alert_v1";
     const SVG_STROKE = `stroke="#0f172a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`;
     const CATEGORY_ICONS = {
       All: `<svg viewBox="0 0 36 36" class="w-7 h-7" fill="none"><rect x="8" y="11" width="20" height="18" rx="3.5" ${SVG_STROKE}/><path d="M12.5 14.5C13.5 18 22.5 18 23.5 14.5" fill="#ffe500" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round"/><path d="M14.5 11V8.5a3.5 3.5 0 0 1 7 0V11" ${SVG_STROKE}/></svg>`,
@@ -602,6 +617,7 @@
     let upiWatchTimer = null;
     let upiCountdownInterval = null;
     let toastTimers = [];
+    let promoHideTimer = null;
 
     function readJsonSafe(key, fallback) {
       try {
@@ -820,6 +836,72 @@
       };
 
       pulse(1);
+    }
+
+    function buildHeavyDiscountDigestCards() {
+      const heavy = allProducts
+        .map(p => ({ ...p, _disc: getProductDiscount(p) }))
+        .filter(p => p._disc >= 50)
+        .sort((a, b) => b._disc - a._disc);
+
+      const groupByTier = (minD, maxD, labelPrefix, fallbackSub) => {
+        const items = heavy.filter(p => p._disc >= minD && p._disc <= maxD);
+        if (!items.length) return null;
+        const names = [...new Set(items.map(i => i.category || i.name).filter(Boolean))].slice(0, 2).join(" & ");
+        const topDisc = Math.max(...items.map(i => i._disc));
+        return {
+          minDisc: minD,
+          headline: labelPrefix,
+          subline: `${topDisc >= 70 ? "Up To" : "Min."} ${minD}% Off | ${names || fallbackSub}`,
+          timeLabel: "now"
+        };
+      };
+
+      const cards = [
+        groupByTier(70, 100, "Found: The deal of the...", "Flash Clearance"),
+        groupByTier(60, 69, "Secret savings unlocke...", "Top Brands"),
+        groupByTier(50, 59, "Style goals, budget win...", "Best Sellers")
+      ].filter(Boolean);
+
+      if (cards.length) return cards.slice(0, 3);
+
+      return [
+        { minDisc: 50, headline: "Found: The deal of the...", subline: "Min. 55% Off | Top Picks & Deals", timeLabel: "now" },
+        { minDisc: 20, headline: "Secret savings unlocke...", subline: "Min. 50% Off | Daily Essentials", timeLabel: "now" },
+        { minDisc: 1, headline: "Style goals, budget win...", subline: "Up To 80% Off | Deals 365", timeLabel: "now" }
+      ];
+    }
+
+    function dismissPromoStack() {
+      clearTimeout(promoHideTimer);
+      document.getElementById("ebuy-promo-stack")?.classList.add("hidden");
+    }
+
+    function openHeavyDiscountDigest(minDisc = 50) {
+      dismissPromoStack();
+      openDiscountPage(minDisc);
+    }
+
+    function showHeavyDiscountStack(autoDismissMs = 7000) {
+      const stack = document.getElementById("ebuy-promo-stack");
+      const list = document.getElementById("ebuy-promo-items");
+      if (!stack || !list) return;
+      const cards = buildHeavyDiscountDigestCards();
+      list.innerHTML = cards.map(c => `
+        <button type="button" onclick="openHeavyDiscountDigest(${c.minDisc})"
+          class="w-full text-left px-4 py-3 hover:bg-rose-100/60 active:bg-rose-100 transition-colors flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="text-xs font-extrabold text-slate-900 truncate">
+              ${c.headline} <span class="font-medium text-slate-600">&bull; Shop Now... &bull; ${c.timeLabel}</span>
+            </div>
+            <div class="text-[13px] font-semibold text-slate-800 truncate mt-0.5">${c.subline}</div>
+          </div>
+          <span class="text-slate-600 text-xs font-bold shrink-0">&#8964;</span>
+        </button>
+      `).join("");
+      stack.classList.remove("hidden");
+      clearTimeout(promoHideTimer);
+      promoHideTimer = setTimeout(() => stack.classList.add("hidden"), autoDismissMs);
     }
 
     function autoSaveProfileFromCheckout() {
@@ -1361,6 +1443,27 @@
       renderCategories();
       renderSpotlight();
       applyProductFilters();
+      maybeNotifyHeavyDiscounts();
+    }
+
+    async function maybeNotifyHeavyDiscounts() {
+      const heavy = allProducts
+        .map(p => ({ ...p, _disc: getProductDiscount(p) }))
+        .filter(p => p._disc >= 50)
+        .sort((a, b) => b._disc - a._disc);
+      if (!heavy.length) return;
+
+      const sig = heavy.slice(0, 6).map(p => `${p.id}:${p._disc}`).join("|");
+      const prev = readJsonSafe(HEAVY_DEAL_ALERT_KEY, null);
+      const now = Date.now();
+      if (prev && prev.sig === sig && (now - (prev.at || 0)) < 6 * 60 * 60 * 1000) return;
+      localStorage.setItem(HEAVY_DEAL_ALERT_KEY, JSON.stringify({ sig, at: now }));
+
+      const topCard = buildHeavyDiscountDigestCards()[0];
+      showHeavyDiscountStack(8000);
+      if ("Notification" in window && Notification.permission === "granted") {
+        showOfferPush(`${topCard.headline} • Shop Now`, topCard.subline);
+      }
     }
 
     function renderCategories() {
@@ -2365,9 +2468,11 @@
     }
 
     async function triggerSampleOfferNotification() {
+      showHeavyDiscountStack(9000);
       if (!("Notification" in window)) return;
       if (Notification.permission !== "granted" && (await Notification.requestPermission()) !== "granted") return;
-      showOfferPush("eBuy.in Flash Deal", "Up to 80% off live!");
+      const topCard = buildHeavyDiscountDigestCards()[0];
+      showOfferPush(`${topCard.headline} • Shop Now`, topCard.subline);
     }
 
     initStore();
