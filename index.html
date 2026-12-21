@@ -1603,23 +1603,6 @@
       };
     }
 
-    function resolveInvoiceItemImage(item) {
-      const direct = item?.image_url || item?.image || item?.img || item?.photo || item?.thumbnail || "";
-      if (typeof direct === "string" && /^(https?:\/\/|data:image\/|blob:)/i.test(direct.trim())) {
-        return direct.trim();
-      }
-      const key = String(item?.article || item?.sku || "").trim().toLowerCase();
-      const name = String(item?.name || "").trim().toLowerCase();
-      const matched = allProducts.find((p) => {
-        const pKey = String(p?.article || p?.sku || "").trim().toLowerCase();
-        const pName = String(p?.name || "").trim().toLowerCase();
-        if (key && pKey && pKey === key && p?.image_url) return true;
-        if (name && pName && (pName === name || name.includes(pName) || pName.includes(name)) && p?.image_url) return true;
-        return false;
-      });
-      return matched?.image_url ? String(matched.image_url).trim() : FALLBACK_IMG;
-    }
-
     async function sendEmailInvoiceToCustomer(orderObj) {
       const invoiceTemplateId = SUPABASE_CONFIG?.EMAILJS_TEMPLATE_ID || "template_1zjlrpo";
       if (typeof emailjs === "undefined" || !SUPABASE_CONFIG?.EMAILJS_PUBLIC_KEY || !SUPABASE_CONFIG?.EMAILJS_SERVICE_ID || !invoiceTemplateId) {
@@ -1906,30 +1889,22 @@
           <span style="color:#15803d;">Saved ₹${b.discountAmt.toLocaleString("en-IN")}</span>
         </div>
         <div style="padding:8px 16px;">
-          ${(o.items || []).map(i => {
-            const imgSrc = resolveInvoiceItemImage(i);
-            const artText = i.article || i.sku || "-";
-            return `
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px dashed #e2e8f0;padding:8px 0;">
-              <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-                <img src="${imgSrc}" alt="${i.name || "Product"}" width="48" height="48" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" style="display:block;width:48px;height:48px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;flex-shrink:0;background:#fff;" />
-                <div style="min-width:0;">
-                  <div style="font-weight:700;color:#0f172a;">${i.name} <span style="color:#2874f0;">× ${i.qty}</span></div>
-                  <div style="font-size:10px;color:#64748b;">${i.size || "-"} • ${artText}</div>
-                </div>
+          ${(o.items || []).map(i => `
+            <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px dashed #e2e8f0;padding:8px 0;">
+              <div>
+                <div style="font-weight:700;color:#0f172a;">${i.name} <span style="color:#2874f0;">× ${i.qty}</span></div>
+                <div style="font-size:10px;color:#64748b;">${i.size || "-"} • ${i.sku || "-"}</div>
               </div>
-              <b style="color:#0f172a;white-space:nowrap;">₹${i.price * i.qty}</b>
+              <b style="color:#0f172a;">₹${i.price * i.qty}</b>
             </div>
-          `;
-          }).join("")}
+          `).join("")}
         </div>
         <div style="padding:10px 16px;background:#f8fafc;border-top:1px solid #e2e8f0;font-size:11px;line-height:1.7;">
           <div style="display:flex;justify-content:space-between;"><span>Subtotal (MRP)</span><b>₹${b.mrpSubtotal.toLocaleString("en-IN")}</b></div>
           <div style="display:flex;justify-content:space-between;color:#15803d;"><span>Offer Discount</span><b>- ₹${b.discountAmt.toLocaleString("en-IN")}</b></div>
           <div style="display:flex;justify-content:space-between;"><span>Taxable Value</span><b>₹${b.taxableAmt.toLocaleString("en-IN")}</b></div>
-          <div style="display:flex;justify-content:space-between;"><span>CGST (9%)</span><b style="color:#2874f0;">₹${b.cgstAmt.toLocaleString("en-IN")}</b></div>
-          <div style="display:flex;justify-content:space-between;"><span>SGST (9%)</span><b style="color:#2874f0;">₹${b.sgstAmt.toLocaleString("en-IN")}</b></div>
-          <div style="display:flex;justify-content:space-between;"><span style="color:#2874f0;font-weight:700;">Shipment Charge</span><b style="color:#2874f0;">FREE</b></div>
+          <div style="display:flex;justify-content:space-between;"><span>CGST (9%) + SGST (9%)</span><b>₹${b.totalGst.toLocaleString("en-IN")}</b></div>
+          <div style="display:flex;justify-content:space-between;color:#2874f0;"><span>Delivery</span><b>FREE</b></div>
         </div>
         <div style="background:#eff6ff;border-top:2px solid #2874f0;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;">
           <span style="font-weight:800;color:#1e3a8a;font-size:13px;">Grand Total (Incl. 18% GST)</span>
@@ -2003,6 +1978,15 @@
       }
     }
 
+    function parseOrderMetadata(meta) {
+      if (!meta) return {};
+      if (typeof meta === "object") return meta;
+      if (typeof meta === "string") {
+        try { return JSON.parse(meta); } catch (_e) { return {}; }
+      }
+      return {};
+    }
+
     async function submitOrderCancellation() {
       const orderNumber = pendingCancelOrderNumber;
       const o = cachedOrdersList.find(x => x.order_number === orderNumber);
@@ -2016,17 +2000,36 @@
       if (btn) { btn.disabled = true; btn.textContent = "Cancelling..."; }
 
       try {
-        const { error } = await db.from("orders").update({
+        const nextPayStatus = o.payment_status === "Paid" ? "Refund Pending" : "Cancelled";
+        const nextMeta = {
+          ...parseOrderMetadata(o.metadata),
+          cancel_reason: reason,
+          cancelled_by: "customer"
+        };
+
+        let { error } = await db.from("orders").update({
           order_status: "Cancelled",
-          payment_status: o.payment_status === "Paid" ? "Refund Pending" : "Cancelled",
-          current_location: `Cancelled (${reason})`
+          payment_status: nextPayStatus,
+          cancel_reason: reason,
+          current_location: `Cancelled (${reason})`,
+          metadata: nextMeta
         }).eq("order_number", orderNumber);
+
+        if (error && /cancel_reason|metadata|column/i.test(error.message || "")) {
+          const retry = await db.from("orders").update({
+            order_status: "Cancelled",
+            payment_status: nextPayStatus,
+            current_location: `Cancelled (${reason})`
+          }).eq("order_number", orderNumber);
+          error = retry.error;
+        }
+
         if (error) return showEbuyToast(error.message, "error");
 
         await sendEmailInvoiceToCustomer({
           ...o,
           order_status: "Cancelled",
-          payment_status: o.payment_status === "Paid" ? "Refund Pending" : "Cancelled"
+          payment_status: nextPayStatus
         });
         closeCancelReasonModal();
         showEbuyToast("Order Cancelled");
