@@ -1260,27 +1260,12 @@
       return matched?.image_url ? String(matched.image_url).trim() : FALLBACK_IMG;
     }
 
-    function getDisplayPaymentStatus(o) {
-      const method = String(o?.payment_method || "").trim().toUpperCase();
-      const rawStatus = String(o?.payment_status || "").trim();
-      const isDelivered = /delivered/i.test(o?.order_status || "");
-      const isRefundOrCancel = /cancel|refund/i.test(rawStatus) || /cancel/i.test(o?.order_status || "");
-
-      if (isRefundOrCancel) return rawStatus || "Cancelled";
-      if (isDelivered) {
-        if (method === "COD") return "COD Paid";
-        if (method === "UPI") return "UPI Paid";
-      }
-      return rawStatus || "Pending";
-    }
-
     function downloadOrderInvoice(orderNumber) {
       const o = adminOrders.find((x) => String(x.order_number) === String(orderNumber));
       if (!o) return showAdminToast("Order not found", true);
 
-      const displayPayStatus = getDisplayPaymentStatus(o);
-      const isPaid = /paid|verified/i.test(displayPayStatus);
-      const isRefundOrCancel = /cancel|refund/i.test(displayPayStatus) || /cancel/i.test(o.order_status || "");
+      const isPaid = /paid|verified/i.test(o.payment_status || "");
+      const isRefundOrCancel = /cancel|refund/i.test(o.payment_status || "") || /cancel/i.test(o.order_status || "");
       const statusBg = isRefundOrCancel ? "#fee2e2" : isPaid ? "#dcfce7" : "#fef3c7";
       const statusFg = isRefundOrCancel ? "#b91c1c" : isPaid ? "#15803d" : "#b45309";
       const b = computeInvoiceBreakdown(o);
@@ -1328,7 +1313,7 @@
             <div style="color:#475569;margin-top:2px;">${escapeHtml(cleanAddressText(o))}</div>
           </div>
           <div style="text-align:right;">
-            <span style="display:inline-block;background:${statusBg};color:${statusFg};font-weight:800;font-size:10px;padding:3px 9px;border-radius:999px;">${escapeHtml(displayPayStatus)}</span>
+            <span style="display:inline-block;background:${statusBg};color:${statusFg};font-weight:800;font-size:10px;padding:3px 9px;border-radius:999px;">${escapeHtml(o.payment_status || "")}</span>
             <div style="font-size:10px;color:#475569;margin-top:4px;font-weight:700;">Order: ${escapeHtml(o.order_status || "")}</div>
           </div>
         </div>
@@ -1473,8 +1458,6 @@
              </div>`
           : "";
 
-        const displayPayStatus = getDisplayPaymentStatus(o);
-
         return `
           <div class="border border-slate-200 rounded-2xl p-4 bg-white shadow-2xs text-xs space-y-2">
             <div class="flex justify-between items-center flex-wrap gap-2">
@@ -1494,7 +1477,7 @@
             ${cancelReasonHtml}
 
             <div class="flex items-center justify-between flex-wrap gap-2 pt-1 text-[11px]">
-              <span>Payment: <b>${escapeHtml(displayPayStatus)}</b> (${escapeHtml(o.payment_method)}) • Total: <b class="text-slate-900">₹${Number(o.total_amount || 0).toLocaleString("en-IN")}</b></span>
+              <span>Payment: <b>${escapeHtml(o.payment_method)}</b> (${escapeHtml(o.payment_status)}) • Total: <b class="text-slate-900">₹${Number(o.total_amount || 0).toLocaleString("en-IN")}</b></span>
               <div class="flex items-center gap-3 shrink-0">
                 <button type="button" onclick="copyText('${escapeHtml(o.phone || "")}', 'Phone Copied')" class="text-[#2874f0] font-bold hover:underline">Copy Phone</button>
                 <button type="button" onclick="copyOrderAddress('${escapeHtml(o.order_number)}')" class="text-emerald-700 font-bold hover:underline">Copy Address</button>
@@ -1566,11 +1549,8 @@
       }
 
       const patch = { order_status: status };
-      const methodUpper = String(orderObj?.payment_method || "").trim().toUpperCase();
-      if (status === "Delivered" && orderObj) {
-        if (methodUpper === "COD") patch.payment_status = "COD Paid";
-        else if (methodUpper === "UPI") patch.payment_status = "UPI Paid";
-        else patch.payment_status = "Paid";
+      if (status === "Delivered" && orderObj && /cod/i.test(orderObj.payment_method || "") && /pending/i.test(orderObj.payment_status || "")) {
+        patch.payment_status = "Paid";
       } else if (status === "Cancelled" && orderObj) {
         patch.payment_status = /paid/i.test(orderObj.payment_status || "") ? "Refund Pending" : "Cancelled";
         patch.cancel_reason = cancelReason;
