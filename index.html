@@ -22,7 +22,8 @@
     #picked-coords-label,
     #picked-map-link-wrap,
     #merchant-upi-card,
-    #store-upi-display {
+    #store-upi-display,
+    #upi-utr-section {
       display: none !important;
     }
     @keyframes hurrayPop {
@@ -373,7 +374,7 @@
                   </a>
                 </div>
 
-                <div class="pt-1 border-t border-blue-200/70 space-y-1.5">
+                <div id="upi-utr-section" class="hidden pt-1 border-t border-blue-200/70 space-y-1.5" style="display:none !important;">
                   <label class="font-semibold text-slate-700 block">UPI UTR / Transaction Ref (Verify Required for UPI)</label>
                   <div class="flex gap-2">
                     <input id="upi-ref-input" type="text" inputmode="numeric" maxlength="12" oninput="onUpiRefInput()" placeholder="Enter 12-digit UPI UTR" class="flex-1 min-w-0 px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs outline-none focus:border-[#2874f0]" />
@@ -399,6 +400,29 @@
           </button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- UPI Payment Confirmation / Auto-Cancel Modal -->
+  <div id="upi-confirm-modal" class="fixed inset-0 z-[60] hidden flex items-center justify-center p-3 sm:p-4">
+    <div class="absolute inset-0 bg-slate-950/65 backdrop-blur-[1px]"></div>
+    <div class="relative bg-white w-full max-w-sm rounded-2xl p-5 shadow-2xl z-10 space-y-3 border border-blue-200">
+      <div class="flex items-center justify-between">
+        <span class="px-2.5 py-0.5 rounded-full bg-blue-100 text-[#1d4ed8] text-[10px] font-extrabold uppercase">UPI Payment Status</span>
+        <span id="upi-confirm-timer" class="text-xs font-extrabold text-rose-600">03:00</span>
+      </div>
+      <h3 class="text-base font-extrabold text-slate-900">Kya UPI payment successful ho gaya?</h3>
+      <p class="text-xs text-slate-600 leading-relaxed">
+        Order <strong id="upi-confirm-order-no" class="text-[#2874f0]"></strong> (<strong id="upi-confirm-amount"></strong>). Payment successful hote hi order confirm hoga; payment nahi hua to order auto-cancel ho jayega.
+      </p>
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button type="button" onclick="confirmPendingUpiOrder()" class="bg-[#2874f0] hover:bg-blue-700 text-white font-extrabold py-2.5 rounded-xl text-xs">
+          Payment Successful
+        </button>
+        <button type="button" onclick="cancelPendingUpiOrder('Payment not completed')" class="bg-red-600 hover:bg-red-700 text-white font-extrabold py-2.5 rounded-xl text-xs">
+          Not Paid / Cancel
+        </button>
+      </div>
     </div>
   </div>
 
@@ -570,6 +594,9 @@
     let pendingOtpMeta = { name: "", phone: "" };
     let otpCooldownTimer = null;
     let pendingCancelOrderNumber = "";
+    let pendingUpiOrder = null;
+    let upiWatchTimer = null;
+    let upiCountdownInterval = null;
     let toastTimers = [];
 
     function showEbuyToast(msg, tone = "dark", repeat = 1) {
@@ -631,7 +658,7 @@
       if (sortEl) sortEl.value = "newest";
       renderCategories();
       applyProductFilters();
-      ["auth-modal", "cart-modal", "checkout-modal", "orders-modal", "cancel-reason-modal", "invoice-modal", "discount-modal", "mobile-accessories-modal"].forEach(id => {
+      ["auth-modal", "cart-modal", "checkout-modal", "upi-confirm-modal", "orders-modal", "cancel-reason-modal", "invoice-modal", "discount-modal", "mobile-accessories-modal"].forEach(id => {
         document.getElementById(id)?.classList.add("hidden");
       });
       syncBodyScrollLock();
@@ -810,7 +837,7 @@
     }
 
     function forceHideCheckoutMeta() {
-      ["google-map-canvas", "picked-coords-row", "merchant-upi-card"].forEach((id) => {
+      ["google-map-canvas", "picked-coords-row", "merchant-upi-card", "upi-utr-section"].forEach((id) => {
         const el = document.getElementById(id);
         if (el) {
           el.classList.add("hidden");
@@ -820,7 +847,7 @@
     }
 
     function syncBodyScrollLock() {
-      const anyOpen = ["auth-modal", "cart-modal", "checkout-modal", "orders-modal", "cancel-reason-modal", "invoice-modal", "discount-modal", "mobile-accessories-modal"]
+      const anyOpen = ["auth-modal", "cart-modal", "checkout-modal", "upi-confirm-modal", "orders-modal", "cancel-reason-modal", "invoice-modal", "discount-modal", "mobile-accessories-modal"]
         .some(id => !document.getElementById(id)?.classList.contains("hidden"));
       document.body.classList.toggle("overflow-hidden", anyOpen);
     }
@@ -1521,6 +1548,7 @@
     function toggleUpiBox() {
       const isUpi = document.getElementById("cust-payment").value === "UPI";
       document.getElementById("upi-box").classList.toggle("hidden", !isUpi);
+      forceHideCheckoutMeta();
       syncCheckoutSubmitGate();
     }
 
@@ -1631,6 +1659,102 @@
       window.location.href = `upi://pay?pa=${encodeURIComponent(SUPABASE_CONFIG.UPI_ID || "store@upi")}&pn=${encodeURIComponent(SUPABASE_CONFIG.UPI_NAME || "eBuy.in")}&am=${total}&cu=INR`;
     }
 
+    function clearUpiWatchers() {
+      clearTimeout(upiWatchTimer);
+      clearInterval(upiCountdownInterval);
+      upiWatchTimer = null;
+      upiCountdownInterval = null;
+    }
+
+    function openUpiConfirmModal(orderPayload) {
+      pendingUpiOrder = orderPayload;
+      document.getElementById("upi-confirm-order-no").textContent = orderPayload.order_number;
+      document.getElementById("upi-confirm-amount").textContent = `₹${Number(orderPayload.total_amount).toLocaleString("en-IN")}`;
+      document.getElementById("upi-confirm-modal").classList.remove("hidden");
+      syncBodyScrollLock();
+
+      clearUpiWatchers();
+      let leftSec = 180;
+      const timerEl = document.getElementById("upi-confirm-timer");
+      const paint = () => {
+        const m = String(Math.floor(leftSec / 60)).padStart(2, "0");
+        const s = String(leftSec % 60).padStart(2, "0");
+        if (timerEl) timerEl.textContent = `${m}:${s}`;
+      };
+      paint();
+      upiCountdownInterval = setInterval(() => {
+        leftSec -= 1;
+        paint();
+        if (leftSec <= 0) clearInterval(upiCountdownInterval);
+      }, 1000);
+
+      upiWatchTimer = setTimeout(() => {
+        cancelPendingUpiOrder("UPI timeout - payment not received");
+      }, 180000);
+    }
+
+    async function confirmPendingUpiOrder() {
+      const orderPayload = pendingUpiOrder;
+      if (!orderPayload) return;
+      clearUpiWatchers();
+      document.getElementById("upi-confirm-modal").classList.add("hidden");
+      syncBodyScrollLock();
+
+      const confirmed = {
+        ...orderPayload,
+        payment_status: "Paid",
+        order_status: "Placed",
+        tracking_history: [
+          ...(orderPayload.tracking_history || []),
+          { status: "Paid & Confirmed", location: orderPayload.current_location, gps: orderPayload.gps_coords, time: new Date().toLocaleString() }
+        ]
+      };
+
+      if (db) {
+        await db.from("orders").update({
+          payment_status: "Paid",
+          order_status: "Placed",
+          tracking_history: confirmed.tracking_history
+        }).eq("order_number", confirmed.order_number).catch(() => {});
+      }
+
+      const mailRes = await sendEmailInvoiceToCustomer(confirmed);
+      pendingUpiOrder = null;
+      showEbuyInvoiceModal(
+        confirmed,
+        mailRes.sent
+          ? `Emailed to ${confirmed.customer_email} (Bcc: ${ADMIN_INVOICE_EMAIL})`
+          : `Mail notice: ${mailRes.reason || "Check EmailJS"}`
+      );
+      showEbuyToast("Order Successfully", "success", 1);
+    }
+
+    async function cancelPendingUpiOrder(reason = "Payment not completed") {
+      const orderPayload = pendingUpiOrder;
+      if (!orderPayload) return;
+      clearUpiWatchers();
+      document.getElementById("upi-confirm-modal").classList.add("hidden");
+      syncBodyScrollLock();
+
+      const cancelled = {
+        ...orderPayload,
+        payment_status: "Cancelled",
+        order_status: "Cancelled",
+        current_location: `Cancelled (${reason})`
+      };
+
+      if (db) {
+        await db.from("orders").update({
+          payment_status: "Cancelled",
+          order_status: "Cancelled",
+          current_location: cancelled.current_location
+        }).eq("order_number", cancelled.order_number).catch(() => {});
+      }
+
+      pendingUpiOrder = null;
+      showEbuyToast("Payment nahi hua — Order Cancel", "error", 1);
+    }
+
     function buildOrderPayload(method, payStatus, upiRef) {
       const name = document.getElementById("cust-name").value.trim();
       const email = document.getElementById("cust-email").value.trim();
@@ -1685,31 +1809,33 @@
       }
 
       const method = document.getElementById("cust-payment").value;
-      const utr = document.getElementById("upi-ref-input").value.replace(/\D/g, "");
-      const isUtrValid = /^\d{12}$/.test(utr);
-      const isUpiPaid = upiVerifiedPaid && isUtrValid && utr === verifiedUpiRef;
-
-      if (method === "UPI" && !isUpiPaid) {
-        const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
-        const upiId = SUPABASE_CONFIG?.UPI_ID || "8882489089-2@axl";
-        const upiName = SUPABASE_CONFIG?.UPI_NAME || "eBuy.in";
-        window.location.href = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(upiName)}&am=${total}&cu=INR`;
-        return;
-      }
-
       const submitBtn = document.getElementById("place-order-btn");
       if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Placing Order..."; }
 
       try {
-        const payStatus = method === "COD" ? "COD Pending" : "Paid";
-        const payload = buildOrderPayload(method, payStatus, method === "UPI" ? utr : null);
+        if (method === "UPI") {
+          const payload = buildOrderPayload("UPI", "Pending Payment", null);
+          payload.order_status = "Pending Payment";
+          const { error } = await db.from("orders").insert([payload]);
+          if (error) return showEbuyToast(error.message, "error");
+
+          cart = [];
+          saveCart();
+          closeCheckout();
+
+          const upiId = SUPABASE_CONFIG?.UPI_ID || "8882489089-2@axl";
+          const upiName = SUPABASE_CONFIG?.UPI_NAME || "eBuy.in";
+          openUpiConfirmModal(payload);
+          window.location.href = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(upiName)}&am=${payload.total_amount}&cu=INR&tn=${encodeURIComponent(payload.order_number)}`;
+          return;
+        }
+
+        const payload = buildOrderPayload("COD", "COD Pending", null);
         const { error } = await db.from("orders").insert([payload]);
         if (error) return showEbuyToast(error.message, "error");
         const mailRes = await sendEmailInvoiceToCustomer(payload);
         cart = [];
         saveCart();
-        upiVerifiedPaid = false;
-        verifiedUpiRef = "";
         closeCheckout();
         showEbuyInvoiceModal(
           payload,
