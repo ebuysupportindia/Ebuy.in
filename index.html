@@ -651,12 +651,13 @@
       }
 
       if (db) {
-        await db.from("orders")
-          .update({ rating: ratingVal || null, review_comment: commentVal || null })
-          .eq("order_number", orderNumber)
-          .catch(() => {});
+        try {
+          await db.from("orders")
+            .update({ rating: ratingVal || null, review_comment: commentVal || null })
+            .eq("order_number", orderNumber);
+        } catch (_e) {}
       }
-      showEbuyToast("Rating & comment saved!", "success", 1);
+      showEbuyToast("Rating & comment submitted!", "success", 1);
     }
 
     function showEbuyToast(msg, tone = "dark", repeat = 1) {
@@ -2043,7 +2044,7 @@
                 <div class="flex justify-end">
                   <button type="button" onclick="saveOrderReview('${o.order_number}')"
                     class="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold">
-                    Save Rating &amp; Comment
+                    Submit
                   </button>
                 </div>
               </div>
