@@ -6,11 +6,16 @@
   <title>eBuy.in — Store, Orders &amp; Invoice</title>
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#2874f0" />
+  <link rel="preconnect" href="https://cdn.tailwindcss.com" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+  <link rel="preconnect" href="https://unpkg.com" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="config.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
@@ -576,6 +581,8 @@
     const ADMIN_CUSTOMER_REVIEWS_KEY = "ebuy_customer_reviews_v1";
     const ADMIN_CATALOG_META_KEY = "ebuy_catalog_meta_v1";
     const HEAVY_DEAL_ALERT_KEY = "ebuy_heavy_deal_alert_v1";
+    const PRODUCTS_CACHE_KEY = "ebuy_products_cache_v1";
+    const PRODUCTS_CACHE_TTL_MS = 3 * 60 * 1000;
     const SVG_STROKE = `stroke="#0f172a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`;
     const CATEGORY_ICONS = {
       All: `<svg viewBox="0 0 36 36" class="w-7 h-7" fill="none"><rect x="8" y="11" width="20" height="18" rx="3.5" ${SVG_STROKE}/><path d="M12.5 14.5C13.5 18 22.5 18 23.5 14.5" fill="#ffe500" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round"/><path d="M14.5 11V8.5a3.5 3.5 0 0 1 7 0V11" ${SVG_STROKE}/></svg>`,
@@ -627,6 +634,24 @@
       } catch (_e) {
         return fallback;
       }
+    }
+
+    function readProductsCache() {
+      try {
+        const raw = sessionStorage.getItem(PRODUCTS_CACHE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !Array.isArray(parsed.data)) return null;
+        return { data: parsed.data, ts: Number(parsed.ts || 0) };
+      } catch (_e) {
+        return null;
+      }
+    }
+
+    function writeProductsCache(data) {
+      try {
+        sessionStorage.setItem(PRODUCTS_CACHE_KEY, JSON.stringify({ ts: Date.now(), data }));
+      } catch (_e) {}
     }
 
     function getAdminProductMerch(p) {
@@ -1264,18 +1289,39 @@
         auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
       });
 
+      const cached = readProductsCache();
+      const hasFreshCache = cached && (Date.now() - cached.ts < PRODUCTS_CACHE_TTL_MS);
+      if (cached) {
+        allProducts = cached.data;
+        renderCategories();
+        renderSpotlight();
+        applyProductFilters();
+      }
+
+      // Run session, EmailJS init, and catalog fetch in parallel
+      const sessionPromise = db.auth.getSession().then(({ data: { session } }) => {
+        handleSessionUpdate(session?.user || null);
+      }).catch(() => {});
+
       db.auth.onAuthStateChange((_event, session) => {
         handleSessionUpdate(session?.user || null);
       });
 
-      const { data: { session } } = await db.auth.getSession();
-      handleSessionUpdate(session?.user || null);
-
-      if (typeof emailjs !== "undefined" && typeof SUPABASE_CONFIG !== "undefined" && SUPABASE_CONFIG.EMAILJS_PUBLIC_KEY) {
-        emailjs.init({ publicKey: SUPABASE_CONFIG.EMAILJS_PUBLIC_KEY });
+      if (typeof SUPABASE_CONFIG !== "undefined" && SUPABASE_CONFIG.EMAILJS_PUBLIC_KEY) {
+        const initEmailJs = () => {
+          if (typeof emailjs !== "undefined") {
+            emailjs.init({ publicKey: SUPABASE_CONFIG.EMAILJS_PUBLIC_KEY });
+          }
+        };
+        if (typeof emailjs !== "undefined") initEmailJs();
+        else window.addEventListener("load", initEmailJs, { once: true });
       }
 
-      loadProducts();
+      if (!hasFreshCache) {
+        await Promise.all([sessionPromise, loadProducts(!cached)]);
+      } else {
+        loadProducts(false);
+      }
     }
 
     function handleSessionUpdate(user) {
@@ -1462,11 +1508,12 @@
       syncAddressHeader();
     }
 
-    async function loadProducts() {
-      showStatus("Loading products...", "Fetching catalog...");
+    async function loadProducts(showLoadingBanner = true) {
+      if (showLoadingBanner) showStatus("Loading products...", "Fetching catalog...");
       const { data, error } = await db.from("products").select("*").eq("in_stock", true).order("created_at", { ascending: false });
       if (error) return showStatus("Error", error.message);
       allProducts = data || [];
+      writeProductsCache(allProducts);
       hideStatus();
       renderCategories();
       renderSpotlight();
