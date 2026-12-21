@@ -557,13 +557,15 @@
     function extractOrderItemsSummary(order) {
       const items = Array.isArray(order?.items) ? order.items : [];
       if (!items.length) {
-        return [{ article: "-", size: "-", qty: 1, name: "Item" }];
+        return [{ article: "-", size: "-", mrp: 0, qty: 1, name: "Item", image: FALLBACK_IMG }];
       }
       return items.map((i) => ({
         article: String(i?.article || i?.sku || i?.uan_code || "-").trim() || "-",
         size: String(i?.size || "-").trim() || "-",
+        mrp: Number(i?.mrp || i?.price || 0) || 0,
         qty: Number(i?.qty || 1) || 1,
-        name: String(i?.name || "Item").trim()
+        name: String(i?.name || "Item").trim(),
+        image: resolveAdminInvoiceItemImage(i)
       }));
     }
 
@@ -590,9 +592,12 @@
       const seqNum = orderAlertSeq;
       const customerName = String(order?.customer_name || "Customer").trim();
       const mobile = String(order?.phone || "N/A").trim();
+      const addressText = cleanAddressText(order || {}) || "N/A";
       const items = extractOrderItemsSummary(order);
+      const primaryImage = items[0]?.image || FALLBACK_IMG;
       const articlesText = items.map(x => x.article).join(", ");
       const sizesText = items.map(x => x.size).join(", ");
+      const totalMrp = items.reduce((s, x) => s + x.mrp * x.qty, 0);
       const totalQty = items.reduce((s, x) => s + x.qty, 0);
 
       playOrderChime(2);
@@ -610,13 +615,20 @@
             </div>
             <button type="button" onclick="this.closest('.order-toast-enter')?.remove()" class="text-white/80 hover:text-white text-base leading-none">&times;</button>
           </div>
-          <div class="p-3.5 text-xs space-y-1">
-            <div><span class="text-slate-400">Customer Name:</span> <b class="text-white">${escapeHtml(customerName)}</b></div>
-            <div><span class="text-slate-400">Mobile Number:</span> <b class="text-emerald-300">${escapeHtml(mobile)}</b></div>
-            <div><span class="text-slate-400">Article Number:</span> <b class="text-amber-300">${escapeHtml(articlesText)}</b></div>
-            <div class="flex items-center justify-between gap-2 pt-0.5">
-              <span><span class="text-slate-400">Size:</span> <b class="text-white">${escapeHtml(sizesText)}</b></span>
-              <span><span class="text-slate-400">Qty:</span> <b class="text-[#ffe500]">${totalQty}</b></span>
+          <div class="p-3.5 text-xs flex items-start gap-3">
+            <img src="${escapeHtml(primaryImage)}" alt="${escapeHtml(items[0]?.name || "Product")}"
+              onerror="this.onerror=null;this.src='${FALLBACK_IMG}';"
+              class="w-16 h-16 rounded-xl object-cover bg-white border border-white/20 shrink-0" />
+            <div class="min-w-0 flex-1 space-y-0.5">
+              <div><span class="text-slate-400">Customer:</span> <b class="text-white">${escapeHtml(customerName)}</b></div>
+              <div><span class="text-slate-400">Mobile:</span> <b class="text-emerald-300">${escapeHtml(mobile)}</b></div>
+              <div class="truncate"><span class="text-slate-400">Article:</span> <b class="text-amber-300">${escapeHtml(articlesText)}</b></div>
+              <div class="flex items-center justify-between gap-2 flex-wrap pt-0.5">
+                <span><span class="text-slate-400">Size:</span> <b class="text-white">${escapeHtml(sizesText)}</b></span>
+                <span><span class="text-slate-400">MRP:</span> <b class="text-amber-200">₹${totalMrp.toLocaleString("en-IN")}</b></span>
+                <span><span class="text-slate-400">Qty:</span> <b class="text-[#ffe500]">${totalQty}</b></span>
+              </div>
+              <div class="text-[11px] text-slate-300 pt-0.5 leading-snug"><span class="text-slate-400">Address:</span> ${escapeHtml(addressText)}</div>
             </div>
           </div>
         `;
@@ -629,26 +641,40 @@
         }, 16000);
       }
 
-      // 2) System / Mobile Browser Notification (Myntra style)
+      // 2) System / Mobile Browser Notification (Myntra style with product image & full details)
       if ("Notification" in window && Notification.permission === "granted") {
         try {
           const bodyLines = [
-            `Customer: ${customerName}`,
-            `Mobile: ${mobile}`,
-            `Article: ${articlesText}`,
-            `Size: ${sizesText} | Qty: ${totalQty}`
+            `Customer: ${customerName} (${mobile})`,
+            `Article: ${articlesText} | Size: ${sizesText}`,
+            `MRP: ₹${totalMrp.toLocaleString("en-IN")} | Qty: ${totalQty}`,
+            `Address: ${addressText}`
           ].join("\n");
-          const n = new Notification(`${seqNum} order received — eBuy.in`, {
+          const notifOpts = {
             body: bodyLines,
+            icon: primaryImage,
             tag: `ebuy-order-${orderKey}`,
             renotify: true
-          });
+          };
+          if (primaryImage && /^https?:\/\//i.test(primaryImage)) {
+            notifOpts.image = primaryImage;
+          }
+          const n = new Notification(`${seqNum} order received — eBuy.in`, notifOpts);
           n.onclick = () => {
             window.focus();
             switchAdminTab("orders");
             n.close();
           };
-        } catch (_e) {}
+        } catch (_e) {
+          try {
+            new Notification(`${seqNum} order received — eBuy.in`, {
+              body: `${customerName} (${mobile}) • Art: ${articlesText} • Size: ${sizesText} • MRP: ₹${totalMrp.toLocaleString("en-IN")} • Qty: ${totalQty} • ${addressText}`,
+              icon: primaryImage,
+              tag: `ebuy-order-${orderKey}`,
+              renotify: true
+            });
+          } catch (_e2) {}
+        }
       }
     }
 
@@ -659,7 +685,10 @@
         order_number: "EBUY-DEMO",
         customer_name: "Rahul Sharma",
         phone: "9876543210",
-        items: [{ article: "VHSFBCUBV06441040F", size: "L", qty: 1, name: "Demo Shirt" }]
+        address: "House 12, Laxmi Nagar",
+        city: "New Delhi",
+        pincode: "110092",
+        items: [{ article: "VHSFBCUBV06441040F", size: "L", mrp: 1999, qty: 1, name: "Demo Shirt", image_url: FALLBACK_IMG }]
       };
       triggerNewOrderNotification(sample, true);
     }
