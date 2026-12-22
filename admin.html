@@ -219,9 +219,12 @@
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <div>
             <h3 class="text-base font-extrabold">Orders &amp; Dispatch</h3>
-            <p class="text-[11px] text-slate-500">Live summary, customer ratings &amp; comments, status badges, search &amp; quick copy</p>
+            <p class="text-[11px] text-slate-500">Live summary, auto rider assign, customer ratings &amp; comments, status badges, search &amp; quick copy</p>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" onclick="autoAssignAllUnassignedRiders()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">
+              Auto Assign Riders
+            </button>
             <button type="button" onclick="triggerTestOrderAlert()" class="px-3 py-1.5 rounded-xl bg-[#ffe500] hover:bg-amber-300 text-slate-950 text-xs font-extrabold">
               Test Alert
             </button>
@@ -235,7 +238,7 @@
 
         <div id="admin-orders-controls" class="flex flex-wrap gap-2">
           <input id="admin-order-search" type="search" oninput="renderAdminOrders()"
-            placeholder="Search order #, name, phone, email, address, pin, review..."
+            placeholder="Search order #, name, phone, email, address, pin, rider..."
             class="flex-1 min-w-[180px] px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white outline-none focus:border-[#2874f0]" />
           <select id="admin-order-status" onchange="renderAdminOrders()" class="px-3 py-2 border border-slate-300 rounded-xl text-xs font-bold bg-white">
             <option value="ALL">All Status</option>
@@ -252,6 +255,48 @@
     </section>
 
   </main>
+
+  <!-- ASSIGN RIDER MODAL -->
+  <div id="assign-rider-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+    <div onclick="closeAssignRiderModal()" class="absolute inset-0 bg-slate-950/65 backdrop-blur-[1px]"></div>
+    <div class="relative bg-white w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl z-10 border border-blue-100">
+      <div class="px-5 py-3.5 bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="font-extrabold text-sm">eBuy.in</span>
+          <span class="px-2 py-0.5 rounded-full bg-[#ffe500] text-slate-950 text-[9px] font-extrabold">ASSIGN RIDER</span>
+        </div>
+        <button type="button" onclick="closeAssignRiderModal()" class="text-xl leading-none text-white/80 hover:text-white">&times;</button>
+      </div>
+      <form onsubmit="saveManualRiderAssignment(event)" class="p-5 space-y-3 text-xs">
+        <input type="hidden" id="ar-order-no" />
+        <div id="ar-order-label" class="font-extrabold text-slate-900 text-sm"></div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Rider Name *</label>
+          <input id="ar-name" type="text" required placeholder="e.g. Rohit Kumar"
+            class="w-full px-3.5 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" />
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Rider Phone *</label>
+          <input id="ar-phone" type="tel" required placeholder="e.g. 9811122334"
+            class="w-full px-3.5 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" />
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Vehicle / Bike No</label>
+          <input id="ar-vehicle" type="text" placeholder="e.g. DL 5S AB 4321"
+            class="w-full px-3.5 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" />
+        </div>
+        <div class="flex gap-2 pt-1">
+          <button type="submit" class="flex-1 bg-[#2874f0] hover:bg-blue-700 text-white font-extrabold py-2.5 rounded-xl">
+            Save Rider
+          </button>
+          <button type="button" onclick="autoAssignRiderForOrder(document.getElementById('ar-order-no').value, true)"
+            class="px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold rounded-xl">
+            Auto Pick
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <!-- CANCEL REASON MODAL -->
   <div id="cancel-reason-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
@@ -453,6 +498,8 @@
     const SESSION_KEY = "ebuy_admin_unlocked_at";
     const STYLE_OVERRIDES_KEY = "ebuy_admin_product_styles";
     const CANCEL_META_KEY = "ebuy_admin_cancel_meta";
+    const RIDER_META_KEY = "ebuy_admin_rider_meta_v1";
+    const RIDER_CURSOR_KEY = "ebuy_admin_rider_cursor_v1";
     const CATALOG_META_KEY = "ebuy_catalog_meta_v1";
     const CUSTOMER_REVIEWS_KEY = "ebuy_customer_reviews_v1";
     const ORDERS_CACHE_KEY = "ebuy_admin_orders_cache_v1";
@@ -463,11 +510,19 @@
     const CACHE_TTL_MS = 5 * 60 * 1000;
     const ORDER_SELECT_COLS = "id,order_number,customer_name,phone,customer_email,address,city,pincode,payment_method,payment_status,order_status,total_amount,items,created_at,expected_delivery_at,cancel_reason,cancellation_reason,notes,metadata,stock_deducted";
 
+    const DEFAULT_RIDER_POOL = [
+      { rider_name: "Rohit Kumar", rider_phone: "9811122334", rider_vehicle: "DL 5S AB 4321" },
+      { rider_name: "Aman Verma", rider_phone: "9810456781", rider_vehicle: "DL 7S CD 8821" },
+      { rider_name: "Sandeep Yadav", rider_phone: "9958123904", rider_vehicle: "DL 13S EF 1920" },
+      { rider_name: "Vikas Sharma", rider_phone: "9717340012", rider_vehicle: "DL 8S GH 7745" }
+    ];
+
     let db = null;
     let adminProducts = [];
     let adminOrders = [];
     let productStyleOverrides = JSON.parse(localStorage.getItem(STYLE_OVERRIDES_KEY) || "{}");
     let cancelMetaMap = JSON.parse(localStorage.getItem(CANCEL_META_KEY) || "{}");
+    let riderMetaMap = JSON.parse(localStorage.getItem(RIDER_META_KEY) || "{}");
     let catalogMetaMap = JSON.parse(localStorage.getItem(CATALOG_META_KEY) || "{}");
     let customerReviewsMap = JSON.parse(localStorage.getItem(CUSTOMER_REVIEWS_KEY) || "{}");
     let alertSoundEnabled = localStorage.getItem(ALERT_SOUND_KEY) !== "0";
@@ -484,6 +539,124 @@
     let isUnlocked = false;
     let cancelReasonResolver = null;
     let activeInvoiceOrder = null;
+
+    function getRiderPool() {
+      const cfgPool = (typeof SUPABASE_CONFIG !== "undefined" && Array.isArray(SUPABASE_CONFIG.DELIVERY_RIDERS) && SUPABASE_CONFIG.DELIVERY_RIDERS.length)
+        ? SUPABASE_CONFIG.DELIVERY_RIDERS
+        : DEFAULT_RIDER_POOL;
+      return cfgPool.map((r, idx) => ({
+        rider_name: String(r.rider_name || r.name || `Rider ${idx + 1}`).trim(),
+        rider_phone: String(r.rider_phone || r.phone || "").trim(),
+        rider_vehicle: String(r.rider_vehicle || r.vehicle || "Bike").trim()
+      }));
+    }
+
+    function getOrderRider(o) {
+      const meta = parseMetadataObject(o);
+      const local = riderMetaMap[String(o?.order_number || "")] || {};
+      return {
+        rider_name: String(o?.rider_name ?? meta?.rider_name ?? local?.rider_name ?? "").trim(),
+        rider_phone: String(o?.rider_phone ?? meta?.rider_phone ?? local?.rider_phone ?? "").trim(),
+        rider_vehicle: String(o?.rider_vehicle ?? meta?.rider_vehicle ?? local?.rider_vehicle ?? "").trim()
+      };
+    }
+
+    function pickNextAutoRider() {
+      const pool = getRiderPool();
+      const cursor = Number(localStorage.getItem(RIDER_CURSOR_KEY) || "0") || 0;
+      const rider = pool[cursor % pool.length];
+      localStorage.setItem(RIDER_CURSOR_KEY, String((cursor + 1) % pool.length));
+      return rider;
+    }
+
+    async function persistOrderRider(orderNumber, rider) {
+      const key = String(orderNumber || "");
+      riderMetaMap[key] = { ...rider, assigned_at: Date.now() };
+      localStorage.setItem(RIDER_META_KEY, JSON.stringify(riderMetaMap));
+
+      const orderObj = adminOrders.find((o) => String(o.order_number) === key);
+      if (orderObj) {
+        orderObj.rider_name = rider.rider_name;
+        orderObj.rider_phone = rider.rider_phone;
+        orderObj.rider_vehicle = rider.rider_vehicle;
+        const mergedMeta = { ...parseMetadataObject(orderObj), ...rider };
+        orderObj.metadata = mergedMeta;
+      }
+      writeCache(ORDERS_CACHE_KEY, adminOrders);
+
+      if (!db || !key) return;
+      try {
+        let { error } = await db
+          .from("orders")
+          .update({
+            rider_name: rider.rider_name,
+            rider_phone: rider.rider_phone,
+            rider_vehicle: rider.rider_vehicle
+          })
+          .eq("order_number", key);
+        if (error && /column|rider_/i.test(error.message || "")) {
+          const mergedMeta = { ...(orderObj ? parseMetadataObject(orderObj) : {}), ...rider };
+          await db.from("orders").update({ metadata: mergedMeta }).eq("order_number", key);
+        }
+      } catch (_e) {}
+    }
+
+    async function autoAssignRiderForOrder(orderNumber, silent = false) {
+      if (!isUnlocked) return lockAdminPanel();
+      const rider = pickNextAutoRider();
+      await persistOrderRider(orderNumber, rider);
+      closeAssignRiderModal();
+      renderAdminOrders();
+      if (!silent) showAdminToast(`Rider assigned: ${rider.rider_name}`);
+    }
+
+    async function autoAssignAllUnassignedRiders() {
+      if (!isUnlocked) return lockAdminPanel();
+      const targets = adminOrders.filter((o) => {
+        if (o.order_status === "Cancelled") return false;
+        const r = getOrderRider(o);
+        return !r.rider_name;
+      });
+      if (!targets.length) return showAdminToast("Sab active orders mein rider already assigned hai.");
+      for (const o of targets) {
+        const rider = pickNextAutoRider();
+        await persistOrderRider(o.order_number, rider);
+      }
+      renderAdminOrders();
+      showAdminToast(`${targets.length} orders ko auto rider assign ho gaya!`);
+    }
+
+    function openAssignRiderModal(orderNumber) {
+      if (!isUnlocked) return lockAdminPanel();
+      const o = adminOrders.find((x) => String(x.order_number) === String(orderNumber));
+      if (!o) return showAdminToast("Order not found", true);
+      const r = getOrderRider(o);
+      document.getElementById("ar-order-no").value = o.order_number;
+      document.getElementById("ar-order-label").textContent = `Order: ${o.order_number}`;
+      document.getElementById("ar-name").value = r.rider_name;
+      document.getElementById("ar-phone").value = r.rider_phone;
+      document.getElementById("ar-vehicle").value = r.rider_vehicle;
+      document.getElementById("assign-rider-modal").classList.remove("hidden");
+    }
+
+    function closeAssignRiderModal() {
+      document.getElementById("assign-rider-modal")?.classList.add("hidden");
+    }
+
+    async function saveManualRiderAssignment(e) {
+      e.preventDefault();
+      if (!isUnlocked) return lockAdminPanel();
+      const orderNumber = document.getElementById("ar-order-no").value;
+      const rider = {
+        rider_name: document.getElementById("ar-name").value.trim(),
+        rider_phone: document.getElementById("ar-phone").value.trim(),
+        rider_vehicle: document.getElementById("ar-vehicle").value.trim() || "Bike"
+      };
+      await persistOrderRider(orderNumber, rider);
+      closeAssignRiderModal();
+      renderAdminOrders();
+      showAdminToast(`Rider updated: ${rider.rider_name}`);
+    }
 
     function orderAlertKey(orderObj) {
       const key = String(orderObj?.order_number || orderObj?.id || "");
@@ -649,7 +822,7 @@
       triggerOrderReceivedAlert(sample, { playSound: true, notify: true });
     }
 
-    function handleIncomingOrder(newOrder, source = "realtime") {
+    async function handleIncomingOrder(newOrder, source = "realtime") {
       if (!newOrder) return;
       const key = String(newOrder.order_number || newOrder.id || "");
       const status = String(newOrder.order_status || "");
@@ -662,7 +835,11 @@
       }
 
       adminOrders = [newOrder, ...adminOrders.filter(o => String(o.order_number) !== String(newOrder.order_number))];
-      writeCache(ORDERS_CACHE_KEY, adminOrders);
+      if (status !== "Cancelled" && !getOrderRider(newOrder).rider_name) {
+        await persistOrderRider(newOrder.order_number, pickNextAutoRider());
+      } else {
+        writeCache(ORDERS_CACHE_KEY, adminOrders);
+      }
       if (isUnlocked) renderAdminOrders();
 
       if (source === "realtime" || status === "Placed" || status === "Pending Payment") {
@@ -1105,6 +1282,7 @@
       }
       sessionStorage.removeItem(SESSION_KEY);
       resolveCancelReasonModal(null);
+      closeAssignRiderModal();
       closeEditProductModal();
       closeAdminInvoiceModal();
       switchAdminTab("orders");
@@ -1461,6 +1639,7 @@
       const b = computeInvoiceBreakdown(o);
       const items = Array.isArray(o.items) ? o.items : [];
       const estStr = formatExpectedDate(o.expected_delivery_at);
+      const rider = getOrderRider(o);
       const itemsHtml = items.map((i) => `
         <div class="flex items-start justify-between gap-3 py-2.5 border-b border-dashed border-slate-200">
           <div class="flex items-start gap-2.5 min-w-0">
@@ -1482,6 +1661,7 @@
             <div class="font-extrabold text-slate-900">${escapeHtml(o.customer_name || "")} • ${escapeHtml(o.phone || "N/A")}</div>
             <div class="text-[11px] text-slate-600">${escapeHtml(cleanAddressText(o))}</div>
             ${estStr ? `<div class="text-[10px] font-bold text-[#1d4ed8] mt-0.5">Est. Delivery: ${escapeHtml(estStr)}</div>` : ""}
+            ${rider.rider_name ? `<div class="text-[10px] font-bold text-emerald-700 mt-0.5">Rider: ${escapeHtml(rider.rider_name)}${rider.rider_phone ? ` (${escapeHtml(rider.rider_phone)})` : ""}${rider.rider_vehicle ? ` • ${escapeHtml(rider.rider_vehicle)}` : ""}</div>` : ""}
           </div>
           <div class="px-4">${itemsHtml}</div>
           <div class="px-4 py-3 bg-blue-50 border-t-2 border-[#2874f0] flex items-center justify-between">
@@ -1554,7 +1734,8 @@
       if (!adminOrders.length) { cardsBox.innerHTML = `<p class="text-xs text-slate-500">No orders yet.</p>`; return; }
       const filtered = adminOrders.filter(o => {
         const statusOk = statusFilter === "ALL" || o.order_status === statusFilter;
-        const hay = [o.order_number, o.customer_name, o.phone, o.customer_email, o.address, o.city, o.pincode, o.payment_method, o.payment_status, getOrderCancelReason(o)].join(" ").toLowerCase();
+        const rider = getOrderRider(o);
+        const hay = [o.order_number, o.customer_name, o.phone, o.customer_email, o.address, o.city, o.pincode, o.payment_method, o.payment_status, getOrderCancelReason(o), rider.rider_name, rider.rider_phone, rider.rider_vehicle].join(" ").toLowerCase();
         return statusOk && (!q || hay.includes(q));
       });
       cardsBox.innerHTML = filtered.length ? filtered.map((o) => {
@@ -1563,6 +1744,19 @@
         const cancelReason = getOrderCancelReason(o);
         const estStr = formatExpectedDate(o.expected_delivery_at);
         const estInputVal = toDateInputValue(o.expected_delivery_at);
+        const rider = getOrderRider(o);
+        const riderHtml = `
+          <div class="px-3 py-1.5 rounded-xl bg-emerald-50/90 border border-emerald-200 text-[11px] flex items-center justify-between gap-2 flex-wrap">
+            <div class="text-emerald-900 font-bold">
+              Rider: ${rider.rider_name
+                ? `<b>${escapeHtml(rider.rider_name)}</b>${rider.rider_phone ? ` • ${escapeHtml(rider.rider_phone)}` : ""}${rider.rider_vehicle ? ` • ${escapeHtml(rider.rider_vehicle)}` : ""}`
+                : `<span class="text-amber-700">Not Assigned</span>`}
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="autoAssignRiderForOrder('${escapeHtml(o.order_number)}')" class="px-2 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-extrabold">Auto Assign</button>
+              <button type="button" onclick="openAssignRiderModal('${escapeHtml(o.order_number)}')" class="text-[10px] font-extrabold text-[#1d4ed8] underline">Edit</button>
+            </div>
+          </div>`;
         const cancelReasonHtml = o.order_status === "Cancelled"
           ? `<div class="px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold flex items-center justify-between gap-2 flex-wrap"><span>${getOrderCancelledBy(o) === "admin" ? "Admin Reason" : "Customer Reason"}: ${escapeHtml(cancelReason || "Not provided")}</span><button type="button" onclick="editCancelReason('${escapeHtml(o.order_number)}')" class="text-[10px] font-extrabold underline">Edit Reason</button></div>` : "";
         return `
@@ -1586,6 +1780,7 @@
             </div>
             <div class="font-semibold text-slate-900">${escapeHtml(o.customer_name)} • <span class="text-slate-600">${escapeHtml(o.phone || "")}</span> • <span class="text-slate-600">${escapeHtml(o.customer_email || "")}</span></div>
             <div class="text-slate-600">${escapeHtml(cleanAddressText(o))}</div>
+            ${riderHtml}
             ${cancelReasonHtml}
             <div class="flex items-center justify-between flex-wrap gap-2 pt-1 text-[11px]">
               <span>Payment: <b>${escapeHtml(o.payment_method)}</b> (${escapeHtml(o.payment_status)}) • Total: <b class="text-slate-900">₹${Number(o.total_amount || 0).toLocaleString("en-IN")}</b></span>
@@ -1644,6 +1839,10 @@
           if (!error) await persistCancelReason(orderNumber, cancelReason, "admin");
         }
         if (error) throw error;
+        if (status !== "Cancelled" && orderObj && !getOrderRider(orderObj).rider_name) {
+          await persistOrderRider(orderNumber, pickNextAutoRider());
+          renderAdminOrders();
+        }
         showAdminToast(`${orderNumber} → ${status}`);
       } catch (err) {
         showAdminToast("Status update failed: " + (err?.message || "Error"), true);
