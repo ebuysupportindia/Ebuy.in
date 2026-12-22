@@ -57,7 +57,7 @@
             <span class="whitespace-nowrap"><span class="text-[#94a3b8]">MRP:</span> <b id="alert-item-mrp" class="text-[#ffe500] font-extrabold">₹4,002</b></span>
             <span class="whitespace-nowrap"><span class="text-[#94a3b8]">Qty:</span> <b id="alert-item-qty" class="text-white font-bold">1</b></span>
           </div>
-          <div class="text-[11px] text-[#cbd5e1] leading-[1.35] pt-0.5 line-clamp-2">
+          <div class="text-[11px] text-[#cbd5e1] leading-[1.35] pt-0.5 break-words">
             <span class="text-[#94a3b8]">Address:</span> <span id="alert-cust-addr">House: 336, Street: shani marg, Nearby: Janta cycle, पूर्वी स्कूल ब्लॉक, Delhi, Delhi, Delhi - 110092</span>
           </div>
         </div>
@@ -460,6 +460,7 @@
     const ALERT_SOUND_KEY = "ebuy_admin_alert_sound_v1";
     const SEEN_ORDERS_KEY = "ebuy_admin_seen_orders_v1";
     const CACHE_TTL_MS = 5 * 60 * 1000;
+    const ORDER_SELECT_COLS = "id,order_number,customer_name,phone,customer_email,address,city,pincode,payment_method,payment_status,order_status,total_amount,items,created_at,expected_delivery_at,cancel_reason,cancellation_reason,notes,metadata,stock_deducted";
 
     let db = null;
     let adminProducts = [];
@@ -471,6 +472,8 @@
     let alertSoundEnabled = localStorage.getItem(ALERT_SOUND_KEY) !== "0";
     let seenOrderSet = new Set(JSON.parse(localStorage.getItem(SEEN_ORDERS_KEY) || "[]"));
     let ordersRealtimeChannel = null;
+    let ordersPollTimer = null;
+    let realtimeRetryTimer = null;
     let alertHideTimer = null;
     let soundRepeatTimers = [];
     let audioCtx = null;
@@ -633,25 +636,75 @@
       triggerOrderReceivedAlert(sample, { playSound: true, notify: true });
     }
 
-    function subscribeOrdersRealtime() {
-      if (!db || ordersRealtimeChannel) return;
-      ordersRealtimeChannel = db
-        .channel("ebuy-admin-orders-realtime")
-        .on("postgres_changes", { event: "INSERT", schema: "public", table: "orders" }, (payload) => {
-          const newOrder = payload?.new;
-          if (!newOrder) return;
-          const key = String(newOrder.order_number || newOrder.id || "");
-          if (key && seenOrderSet.has(key)) return;
-          if (key) {
-            seenOrderSet.add(key);
-            localStorage.setItem(SEEN_ORDERS_KEY, JSON.stringify([...seenOrderSet].slice(-250)));
+    function handleIncomingOrder(newOrder) {
+      if (!newOrder) return;
+      const key = String(newOrder.order_number || newOrder.id || "");
+      if (key && seenOrderSet.has(key)) return;
+      if (key) {
+        seenOrderSet.add(key);
+        localStorage.setItem(SEEN_ORDERS_KEY, JSON.stringify([...seenOrderSet].slice(-250)));
+      }
+      adminOrders = [newOrder, ...adminOrders.filter(o => String(o.order_number) !== String(newOrder.order_number))];
+      writeCache(ORDERS_CACHE_KEY, adminOrders);
+      if (isUnlocked) renderAdminOrders();
+      triggerOrderReceivedAlert(newOrder, { playSound: true, notify: true });
+    }
+
+    function startOrdersSyncFallback() {
+      if (ordersPollTimer) clearInterval(ordersPollTimer);
+      ordersPollTimer = setInterval(async () => {
+        if (!isUnlocked || !db) return;
+        try {
+          const { data, error } = await db
+            .from("orders")
+            .select(ORDER_SELECT_COLS)
+            .order("created_at", { ascending: false })
+            .limit(15);
+          if (error || !Array.isArray(data) || !data.length) return;
+
+          const latest = data[0];
+          const latestKey = String(latest.order_number || latest.id || "");
+          const isBrandNew = latestKey && !seenOrderSet.has(latestKey);
+
+          const prevTop = String(adminOrders[0]?.order_number || "");
+          if (latestKey !== prevTop || data.length !== adminOrders.length) {
+            adminOrders = data;
+            writeCache(ORDERS_CACHE_KEY, adminOrders);
+            renderAdminOrders();
           }
-          adminOrders = [newOrder, ...adminOrders.filter(o => String(o.order_number) !== String(newOrder.order_number))];
-          writeCache(ORDERS_CACHE_KEY, adminOrders);
-          if (isUnlocked) renderAdminOrders();
-          triggerOrderReceivedAlert(newOrder, { playSound: true, notify: true });
+
+          if (isBrandNew) {
+            handleIncomingOrder(latest);
+          }
+        } catch (_e) {}
+      }, 5000);
+    }
+
+    function stopOrdersSyncFallback() {
+      if (ordersPollTimer) { clearInterval(ordersPollTimer); ordersPollTimer = null; }
+      if (realtimeRetryTimer) { clearTimeout(realtimeRetryTimer); realtimeRetryTimer = null; }
+    }
+
+    function subscribeOrdersRealtime() {
+      if (!db || !isUnlocked) return;
+      startOrdersSyncFallback();
+
+      if (ordersRealtimeChannel) {
+        try { db.removeChannel(ordersRealtimeChannel); } catch (_e) {}
+        ordersRealtimeChannel = null;
+      }
+
+      ordersRealtimeChannel = db
+        .channel("ebuy-admin-orders-realtime-" + Date.now())
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "orders" }, (payload) => {
+          handleIncomingOrder(payload?.new);
         })
-        .subscribe();
+        .subscribe((status) => {
+          if ((status === "CHANNEL_ERROR" || status === "TIMED_OUT") && isUnlocked) {
+            clearTimeout(realtimeRetryTimer);
+            realtimeRetryTimer = setTimeout(() => subscribeOrdersRealtime(), 4000);
+          }
+        });
     }
 
     function readCache(key) {
@@ -679,6 +732,13 @@
         try { return JSON.parse(o.metadata); } catch (_e) { return {}; }
       }
       return {};
+    }
+
+    function formatExpectedDate(val) {
+      if (!val) return "";
+      const d = new Date(val);
+      if (Number.isNaN(d.getTime())) return "";
+      return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
     }
 
     function getProductMerchMeta(p) {
@@ -937,7 +997,7 @@
       ["mousemove", "mousedown", "keydown", "scroll", "touchstart", "click"].forEach((evt) => {
         window.addEventListener(evt, () => { resetInactivityTimer(); unlockAudioContext(); }, { passive: true });
       });
-      const clearOnLeave = () => { stopSessionWatch(); sessionStorage.removeItem(SESSION_KEY); };
+      const clearOnLeave = () => { stopSessionWatch(); stopOrdersSyncFallback(); sessionStorage.removeItem(SESSION_KEY); };
       window.addEventListener("pagehide", clearOnLeave);
       window.addEventListener("beforeunload", clearOnLeave);
     }
@@ -971,6 +1031,11 @@
     function lockAdminPanel(reasonMsg = "Continue karne ke liye Admin PIN enter karein.") {
       isUnlocked = false;
       stopSessionWatch();
+      stopOrdersSyncFallback();
+      if (ordersRealtimeChannel && db) {
+        try { db.removeChannel(ordersRealtimeChannel); } catch (_e) {}
+        ordersRealtimeChannel = null;
+      }
       sessionStorage.removeItem(SESSION_KEY);
       resolveCancelReasonModal(null);
       closeEditProductModal();
@@ -1000,7 +1065,6 @@
       });
       switchAdminTab("orders");
       bindActivityEvents();
-      subscribeOrdersRealtime();
       lockAdminPanel("Admin panel open karne ke liye PIN enter karein.");
     }
 
@@ -1329,6 +1393,7 @@
     function buildIndexStyleInvoiceHtml(o) {
       const b = computeInvoiceBreakdown(o);
       const items = Array.isArray(o.items) ? o.items : [];
+      const estStr = formatExpectedDate(o.expected_delivery_at);
       const itemsHtml = items.map((i) => `
         <div class="flex items-start justify-between gap-3 py-2.5 border-b border-dashed border-slate-200">
           <div class="flex items-start gap-2.5 min-w-0">
@@ -1349,6 +1414,7 @@
           <div class="px-4 py-3 bg-blue-50/80 border-b border-blue-100 text-xs">
             <div class="font-extrabold text-slate-900">${escapeHtml(o.customer_name || "")} • ${escapeHtml(o.phone || "N/A")}</div>
             <div class="text-[11px] text-slate-600">${escapeHtml(cleanAddressText(o))}</div>
+            ${estStr ? `<div class="text-[10px] font-bold text-[#1d4ed8] mt-0.5">Est. Delivery: ${escapeHtml(estStr)}</div>` : ""}
           </div>
           <div class="px-4">${itemsHtml}</div>
           <div class="px-4 py-3 bg-blue-50 border-t-2 border-[#2874f0] flex items-center justify-between">
@@ -1401,7 +1467,7 @@
       const prevText = refreshBtn ? refreshBtn.textContent : "Refresh";
       if (refreshBtn) { refreshBtn.disabled = true; refreshBtn.textContent = "Syncing..."; }
       try {
-        const { data, error } = await db.from("orders").select("id,order_number,customer_name,phone,customer_email,address,city,pincode,payment_method,payment_status,order_status,total_amount,items,created_at,cancel_reason,cancellation_reason,notes,metadata,stock_deducted").order("created_at", { ascending: false }).limit(200);
+        const { data, error } = await db.from("orders").select(ORDER_SELECT_COLS).order("created_at", { ascending: false }).limit(200);
         adminOrders = error ? ((await db.from("orders").select("*").order("created_at", { ascending: false }).limit(200)).data || []) : (data || []);
         adminOrders.forEach(o => { if (o?.order_number) seenOrderSet.add(String(o.order_number)); });
         localStorage.setItem(SEEN_ORDERS_KEY, JSON.stringify([...seenOrderSet].slice(-250)));
@@ -1428,12 +1494,17 @@
         const items = Array.isArray(o.items) ? o.items : [];
         const itemsHtml = items.length ? `<div class="mt-2 pt-2 border-t border-slate-200 space-y-1">${items.map(i => `<div class="flex justify-between text-[11px] text-slate-700"><span>${escapeHtml(i.name || "Item")} × ${Number(i.qty || 1)}</span><b>₹${Number((i.price || 0) * (i.qty || 1)).toLocaleString("en-IN")}</b></div>`).join("")}</div>` : "";
         const cancelReason = getOrderCancelReason(o);
+        const estStr = formatExpectedDate(o.expected_delivery_at);
         const cancelReasonHtml = o.order_status === "Cancelled"
           ? `<div class="px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold flex items-center justify-between gap-2 flex-wrap"><span>${getOrderCancelledBy(o) === "admin" ? "Admin Reason" : "Customer Reason"}: ${escapeHtml(cancelReason || "Not provided")}</span><button type="button" onclick="editCancelReason('${escapeHtml(o.order_number)}')" class="text-[10px] font-extrabold underline">Edit Reason</button></div>` : "";
         return `
           <div class="border border-slate-200 rounded-2xl p-4 bg-white shadow-2xs text-xs space-y-2">
             <div class="flex justify-between items-center flex-wrap gap-2">
-              <div class="flex items-center gap-2"><b class="text-sm text-[#2874f0]">${escapeHtml(o.order_number)}</b><span class="px-2.5 py-0.5 rounded-full border text-[10px] font-extrabold ${statusBadgeClass(o.order_status)}">${escapeHtml(o.order_status)}</span></div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <b class="text-sm text-[#2874f0]">${escapeHtml(o.order_number)}</b>
+                <span class="px-2.5 py-0.5 rounded-full border text-[10px] font-extrabold ${statusBadgeClass(o.order_status)}">${escapeHtml(o.order_status)}</span>
+                ${estStr ? `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold">Est: ${escapeHtml(estStr)}</span>` : ""}
+              </div>
               <select onchange="updateOrderStatus('${escapeHtml(o.order_number)}', this.value, this)" class="px-2.5 py-1.5 border border-slate-300 rounded-xl bg-slate-50 font-bold text-xs">
                 ${["Placed", "Packed", "Shipped", "Delivered", "Cancelled"].map(st => `<option value="${st}" ${o.order_status === st ? "selected" : ""}>${st}</option>`).join("")}
               </select>
