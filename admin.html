@@ -557,25 +557,30 @@
 
     async function showSystemOrderNotification(orderObj, firstItem) {
       if (!("Notification" in window)) return;
+      if (Notification.permission === "default") {
+        await Notification.requestPermission().catch(() => {});
+      }
+      if (Notification.permission !== "granted") return;
+
+      const title = `Yay! You have a new order • ${orderObj.order_number || "eBuy.in"}`;
+      const body = `${orderObj.customer_name || "Customer"} (${orderObj.phone || ""}) • ₹${Number(orderObj.total_amount || 0).toLocaleString("en-IN")}${firstItem?.name ? ` • ${firstItem.name}` : ""}`;
+      const icon = resolveAdminInvoiceItemImage(firstItem || {}) || FALLBACK_IMG;
+
       try {
-        if (Notification.permission === "default") {
-          await Notification.requestPermission();
-        }
-        if (Notification.permission !== "granted") return;
-
-        const orderNo = orderObj?.order_number || "eBuy.in";
-        const title = `New Order • ${orderNo}`;
-        const body = `${orderObj?.customer_name || "Customer"} (${orderObj?.phone || ""}) • ₹${Number(orderObj?.total_amount || 0).toLocaleString("en-IN")}${firstItem?.name ? ` • ${firstItem.name}` : ""}`;
-        const tag = `ebuy-order-${orderNo}`;
-
         if ("serviceWorker" in navigator) {
-          const reg = await navigator.serviceWorker.getRegistration().catch(() => null);
+          const reg = await navigator.serviceWorker.getRegistration();
           if (reg?.showNotification) {
-            await reg.showNotification(title, { body, tag, renotify: true });
+            await reg.showNotification(title, {
+              body,
+              icon,
+              tag: `ebuy-order-${orderObj.order_number || Date.now()}`,
+              renotify: true,
+              requireInteraction: true
+            });
             return;
           }
         }
-        new Notification(title, { body, tag });
+        new Notification(title, { body, icon });
       } catch (_e) {}
     }
 
