@@ -736,6 +736,45 @@
       return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
     }
 
+    function toDateInputValue(val) {
+      if (!val) return "";
+      const d = new Date(val);
+      if (Number.isNaN(d.getTime())) return "";
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const dd = String(d.getDate()).padStart(2, "0");
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    async function updateEstimatedDeliveryDate(orderNumber, dateStr, inputEl) {
+      if (!isUnlocked) return lockAdminPanel();
+      const orderObj = adminOrders.find((o) => String(o.order_number) === String(orderNumber));
+      if (!orderObj) return;
+      const prevVal = orderObj.expected_delivery_at || "";
+      const nextIso = dateStr ? new Date(`${dateStr}T18:00:00`).toISOString() : null;
+
+      orderObj.expected_delivery_at = nextIso;
+      writeCache(ORDERS_CACHE_KEY, adminOrders);
+      renderAdminOrders();
+
+      if (inputEl) inputEl.disabled = true;
+      try {
+        const { error } = await db
+          .from("orders")
+          .update({ expected_delivery_at: nextIso })
+          .eq("order_number", orderNumber);
+        if (error) throw error;
+        showAdminToast(nextIso ? `Est. delivery saved (${formatExpectedDate(nextIso)})` : "Est. delivery cleared");
+      } catch (err) {
+        orderObj.expected_delivery_at = prevVal;
+        writeCache(ORDERS_CACHE_KEY, adminOrders);
+        renderAdminOrders();
+        showAdminToast("Delivery date save failed: " + (err?.message || "Error"), true);
+      } finally {
+        if (inputEl) inputEl.disabled = false;
+      }
+    }
+
     function getProductMerchMeta(p) {
       const meta = parseMetadataObject(p);
       const local = catalogMetaMap[String(p.id)] || {};
@@ -1490,6 +1529,7 @@
         const itemsHtml = items.length ? `<div class="mt-2 pt-2 border-t border-slate-200 space-y-1">${items.map(i => `<div class="flex justify-between text-[11px] text-slate-700"><span>${escapeHtml(i.name || "Item")} × ${Number(i.qty || 1)}</span><b>₹${Number((i.price || 0) * (i.qty || 1)).toLocaleString("en-IN")}</b></div>`).join("")}</div>` : "";
         const cancelReason = getOrderCancelReason(o);
         const estStr = formatExpectedDate(o.expected_delivery_at);
+        const estInputVal = toDateInputValue(o.expected_delivery_at);
         const cancelReasonHtml = o.order_status === "Cancelled"
           ? `<div class="px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold flex items-center justify-between gap-2 flex-wrap"><span>${getOrderCancelledBy(o) === "admin" ? "Admin Reason" : "Customer Reason"}: ${escapeHtml(cancelReason || "Not provided")}</span><button type="button" onclick="editCancelReason('${escapeHtml(o.order_number)}')" class="text-[10px] font-extrabold underline">Edit Reason</button></div>` : "";
         return `
@@ -1500,9 +1540,16 @@
                 <span class="px-2.5 py-0.5 rounded-full border text-[10px] font-extrabold ${statusBadgeClass(o.order_status)}">${escapeHtml(o.order_status)}</span>
                 ${estStr ? `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold">Est: ${escapeHtml(estStr)}</span>` : ""}
               </div>
-              <select onchange="updateOrderStatus('${escapeHtml(o.order_number)}', this.value, this)" class="px-2.5 py-1.5 border border-slate-300 rounded-xl bg-slate-50 font-bold text-xs">
-                ${["Placed", "Packed", "Shipped", "Delivered", "Cancelled"].map(st => `<option value="${st}" ${o.order_status === st ? "selected" : ""}>${st}</option>`).join("")}
-              </select>
+              <div class="flex items-center gap-2 flex-wrap">
+                <label class="inline-flex items-center gap-1.5 px-2.5 py-1 border border-blue-200 rounded-xl bg-blue-50/70 text-[10px] font-extrabold text-[#1d4ed8]">
+                  <span>Est. Delivery</span>
+                  <input type="date" value="${escapeHtml(estInputVal)}" onchange="updateEstimatedDeliveryDate('${escapeHtml(o.order_number)}', this.value, this)"
+                    class="bg-white border border-slate-300 rounded-lg px-1.5 py-0.5 text-[11px] font-bold text-slate-900 outline-none focus:border-[#2874f0]" />
+                </label>
+                <select onchange="updateOrderStatus('${escapeHtml(o.order_number)}', this.value, this)" class="px-2.5 py-1.5 border border-slate-300 rounded-xl bg-slate-50 font-bold text-xs">
+                  ${["Placed", "Packed", "Shipped", "Delivered", "Cancelled"].map(st => `<option value="${st}" ${o.order_status === st ? "selected" : ""}>${st}</option>`).join("")}
+                </select>
+              </div>
             </div>
             <div class="font-semibold text-slate-900">${escapeHtml(o.customer_name)} • <span class="text-slate-600">${escapeHtml(o.phone || "")}</span> • <span class="text-slate-600">${escapeHtml(o.customer_email || "")}</span></div>
             <div class="text-slate-600">${escapeHtml(cleanAddressText(o))}</div>
