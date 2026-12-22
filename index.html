@@ -44,17 +44,17 @@
   <!-- Custom Non-URL Toast Popup (replaces native browser alert) -->
   <div id="ebuy-toast" class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[70] hidden px-6 py-4 rounded-2xl bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white text-sm font-extrabold shadow-2xl border border-blue-200/50 max-w-[92vw] text-center"></div>
 
-  <!-- Heavy Discount Myntra-Style Notification Stack -->
-  <div id="ebuy-promo-stack" class="fixed top-3 inset-x-3 z-[75] hidden max-w-md mx-auto">
-    <div class="bg-[#fff1ed] border border-rose-200 rounded-2xl shadow-2xl overflow-hidden text-slate-900">
-      <div class="px-4 py-2.5 flex items-center justify-between bg-white/90 border-b border-rose-100">
-        <div class="flex items-center gap-2 min-w-0">
-          <span class="w-6 h-6 rounded-full bg-rose-600 text-white text-xs font-extrabold flex items-center justify-center shrink-0">e</span>
-          <span class="text-xs font-extrabold text-slate-900 truncate">eBuy.in &bull; Heavy Deals</span>
+  <!-- Heavy Discount Flipkart-Style Notification Stack (Bigger + Stays Longer) -->
+  <div id="ebuy-promo-stack" class="fixed top-3 inset-x-2.5 z-[75] hidden max-w-lg mx-auto">
+    <div class="bg-[#eff6ff] border-2 border-[#2874f0] rounded-2xl shadow-2xl overflow-hidden text-slate-900">
+      <div class="px-5 py-3.5 flex items-center justify-between bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] border-b border-blue-700/40">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="w-8 h-8 rounded-full bg-[#ffe500] text-slate-900 text-sm font-extrabold flex items-center justify-center shrink-0 shadow-sm">e</span>
+          <span class="text-sm font-extrabold text-white truncate">eBuy.in &bull; Heavy Deals</span>
         </div>
-        <button type="button" onclick="dismissPromoStack()" class="text-slate-500 hover:text-slate-900 text-xs font-bold px-1.5 py-0.5">&#9650;</button>
+        <button type="button" onclick="dismissPromoStack()" class="text-white/90 hover:text-[#ffe500] text-sm font-extrabold px-2 py-1">&#9650;</button>
       </div>
-      <div id="ebuy-promo-items" class="divide-y divide-rose-100/90"></div>
+      <div id="ebuy-promo-items" class="divide-y divide-blue-200"></div>
     </div>
   </div>
 
@@ -990,26 +990,28 @@
       openDiscountPage(minDisc);
     }
 
-    function showHeavyDiscountStack(autoDismissMs = 7000) {
+    function showHeavyDiscountStack(autoDismissMs = 25000) {
       const stack = document.getElementById("ebuy-promo-stack");
       const list = document.getElementById("ebuy-promo-items");
       if (!stack || !list) return;
       const cards = buildHeavyDiscountDigestCards();
       list.innerHTML = cards.map(c => `
         <button type="button" onclick="openHeavyDiscountDigest(${c.minDisc})"
-          class="w-full text-left px-4 py-3 hover:bg-rose-100/60 active:bg-rose-100 transition-colors flex items-center justify-between gap-3">
+          class="w-full text-left px-5 py-4 hover:bg-[#dbeafe]/70 active:bg-[#dbeafe] transition-colors flex items-center justify-between gap-3">
           <div class="min-w-0">
-            <div class="text-xs font-extrabold text-slate-900 truncate">
-              ${c.headline} <span class="font-medium text-slate-600">&bull; Shop Now... &bull; ${c.timeLabel}</span>
+            <div class="text-sm font-extrabold text-[#1d4ed8] truncate">
+              ${c.headline} <span class="font-semibold text-slate-600">&bull; Shop Now... &bull; ${c.timeLabel}</span>
             </div>
-            <div class="text-[13px] font-semibold text-slate-800 truncate mt-0.5">${c.subline}</div>
+            <div class="text-[15px] font-bold text-slate-900 truncate mt-1">${c.subline}</div>
           </div>
-          <span class="text-slate-600 text-xs font-bold shrink-0">&#8964;</span>
+          <span class="text-[#2874f0] text-sm font-extrabold shrink-0">&#8964;</span>
         </button>
       `).join("");
       stack.classList.remove("hidden");
       clearTimeout(promoHideTimer);
-      promoHideTimer = setTimeout(() => stack.classList.add("hidden"), autoDismissMs);
+      if (autoDismissMs > 0) {
+        promoHideTimer = setTimeout(() => stack.classList.add("hidden"), autoDismissMs);
+      }
     }
 
     function autoSaveProfileFromCheckout() {
@@ -1589,7 +1591,7 @@
       localStorage.setItem(HEAVY_DEAL_ALERT_KEY, JSON.stringify({ sig, at: now }));
 
       const topCard = buildHeavyDiscountDigestCards()[0];
-      showHeavyDiscountStack(8000);
+      showHeavyDiscountStack(25000);
       if ("Notification" in window && Notification.permission === "granted") {
         showOfferPush(`${topCard.headline} • Shop Now`, topCard.subline);
       }
@@ -2676,7 +2678,7 @@
     }
 
     async function triggerSampleOfferNotification() {
-      showHeavyDiscountStack(9000);
+      showHeavyDiscountStack(25000);
       if (!("Notification" in window)) return;
       if (Notification.permission !== "granted" && (await Notification.requestPermission()) !== "granted") return;
       const topCard = buildHeavyDiscountDigestCards()[0];
