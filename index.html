@@ -37,11 +37,6 @@
       100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
     }
     .hurray-pop { animation: hurrayPop 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
-    @keyframes ebuyNotifSlide {
-      0% { transform: translateY(-120%); opacity: 0; }
-      100% { transform: translateY(0); opacity: 1; }
-    }
-    .ebuy-notif-slide { animation: ebuyNotifSlide 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
   </style>
 </head>
 <body class="text-slate-900 pb-24">
@@ -49,17 +44,17 @@
   <!-- Custom Non-URL Toast Popup (replaces native browser alert) -->
   <div id="ebuy-toast" class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[70] hidden px-6 py-4 rounded-2xl bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white text-sm font-extrabold shadow-2xl border border-blue-200/50 max-w-[92vw] text-center"></div>
 
-  <!-- Heavy Discount Notification Stack (Sticky until dismissed) -->
-  <div id="ebuy-promo-stack" class="fixed top-2 inset-x-3 z-[75] hidden max-w-md mx-auto">
-    <div class="bg-[#fff1ed] border border-rose-200 rounded-2xl shadow-2xl overflow-hidden text-slate-900">
-      <div class="px-4 py-2.5 flex items-center justify-between bg-white/95 border-b border-rose-100">
-        <div class="flex items-center gap-2 min-w-0">
-          <span class="w-6 h-6 rounded-full bg-[#eab308] text-slate-950 text-xs font-extrabold flex items-center justify-center shrink-0 border border-amber-300" aria-label="eBuy.in logo">e</span>
-          <span class="text-xs font-extrabold text-slate-900 truncate">eBuy.in &bull; Heavy Deals</span>
+  <!-- Dil Se Specials Notification Stack (80% OFF Red Banner Theme) -->
+  <div id="ebuy-promo-stack" class="fixed top-3 inset-x-2.5 z-[75] hidden max-w-lg mx-auto">
+    <div class="bg-[#fef2f2] border-2 border-[#dc2626] rounded-2xl shadow-2xl overflow-hidden text-slate-900">
+      <div class="px-5 py-3.5 flex items-center justify-between bg-gradient-to-r from-[#b91c1c] via-[#dc2626] to-[#ef4444] border-b border-red-900/30">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="w-8 h-8 rounded-full bg-[#fde047] text-red-950 text-sm font-extrabold flex items-center justify-center shrink-0 shadow-sm">&#9829;</span>
+          <span class="text-sm font-extrabold text-white truncate">eBuy.in &bull; Dil Se Specials</span>
         </div>
-        <button type="button" onclick="dismissPromoStack()" class="text-slate-500 hover:text-slate-900 text-xs font-bold px-1.5 py-0.5">&#9650;</button>
+        <button type="button" onclick="dismissPromoStack()" class="text-white/90 hover:text-[#fde047] text-sm font-extrabold px-2 py-1">&#9650;</button>
       </div>
-      <div id="ebuy-promo-items" class="divide-y divide-rose-100/90"></div>
+      <div id="ebuy-promo-items" class="divide-y divide-red-200"></div>
     </div>
   </div>
 
@@ -971,17 +966,17 @@
       };
 
       const cards = [
-        groupByTier(70, 100, "Found: The deal of the...", "Flash Clearance"),
-        groupByTier(60, 69, "Secret savings unlocke...", "Top Brands"),
-        groupByTier(50, 59, "Style goals, budget win...", "Best Sellers")
+        groupByTier(70, 100, "Dil se picked for you...", "Flash Clearance"),
+        groupByTier(60, 69, "Pyar bhare savings...", "Top Brands"),
+        groupByTier(50, 59, "Dil khush ho jayega...", "Best Sellers")
       ].filter(Boolean);
 
       if (cards.length) return cards.slice(0, 3);
 
       return [
-        { minDisc: 50, headline: "Found: The deal of the...", subline: "Min. 55% Off | Top Picks & Deals", timeLabel: "now" },
-        { minDisc: 20, headline: "Secret savings unlocke...", subline: "Min. 50% Off | Daily Essentials", timeLabel: "now" },
-        { minDisc: 1, headline: "Style goals, budget win...", subline: "Up To 80% Off | Deals 365", timeLabel: "now" }
+        { minDisc: 50, headline: "Dil se picked for you...", subline: "Min. 55% Off | Top Picks & Specials", timeLabel: "now" },
+        { minDisc: 20, headline: "Pyar bhare savings...", subline: "Min. 50% Off | Daily Essentials", timeLabel: "now" },
+        { minDisc: 1, headline: "Dil khush ho jayega...", subline: "Up To 80% Off | Deals 365", timeLabel: "now" }
       ];
     }
 
@@ -995,28 +990,28 @@
       openDiscountPage(minDisc);
     }
 
-    function showHeavyDiscountStack() {
+    function showHeavyDiscountStack(autoDismissMs = 25000) {
       const stack = document.getElementById("ebuy-promo-stack");
       const list = document.getElementById("ebuy-promo-items");
       if (!stack || !list) return;
       const cards = buildHeavyDiscountDigestCards();
       list.innerHTML = cards.map(c => `
         <button type="button" onclick="openHeavyDiscountDigest(${c.minDisc})"
-          class="w-full text-left px-4 py-3 hover:bg-rose-100/60 active:bg-rose-100 transition-colors flex items-center justify-between gap-3">
+          class="w-full text-left px-5 py-4 hover:bg-[#fee2e2] active:bg-[#fecaca] transition-colors flex items-center justify-between gap-3">
           <div class="min-w-0">
-            <div class="text-xs font-extrabold text-slate-900 truncate">
-              ${c.headline} <span class="font-medium text-slate-600">&bull; Shop Now... &bull; ${c.timeLabel}</span>
+            <div class="text-sm font-extrabold text-[#b91c1c] truncate">
+              ${c.headline} <span class="font-semibold text-slate-600">&bull; Shop Now... &bull; ${c.timeLabel}</span>
             </div>
-            <div class="text-[13px] font-semibold text-slate-800 truncate mt-0.5">${c.subline}</div>
+            <div class="text-[15px] font-bold text-slate-900 truncate mt-1">${c.subline}</div>
           </div>
-          <span class="text-slate-600 text-xs font-bold shrink-0">&#8964;</span>
+          <span class="text-[#dc2626] text-sm font-extrabold shrink-0">&#9829;</span>
         </button>
       `).join("");
-      clearTimeout(promoHideTimer);
       stack.classList.remove("hidden");
-      stack.classList.remove("ebuy-notif-slide");
-      void stack.offsetWidth;
-      stack.classList.add("ebuy-notif-slide");
+      clearTimeout(promoHideTimer);
+      if (autoDismissMs > 0) {
+        promoHideTimer = setTimeout(() => stack.classList.add("hidden"), autoDismissMs);
+      }
     }
 
     function autoSaveProfileFromCheckout() {
@@ -1592,11 +1587,11 @@
       const sig = heavy.slice(0, 6).map(p => `${p.id}:${p._disc}`).join("|");
       const prev = readJsonSafe(HEAVY_DEAL_ALERT_KEY, null);
       const now = Date.now();
-      if (prev && prev.sig === sig && (now - (prev.at || 0)) < 6 * 60 * 60 * 1000) return;
+      if (prev && prev.sig === sig && (now - (prev.at || 0)) < 10 * 60 * 1000) return;
       localStorage.setItem(HEAVY_DEAL_ALERT_KEY, JSON.stringify({ sig, at: now }));
 
       const topCard = buildHeavyDiscountDigestCards()[0];
-      showHeavyDiscountStack();
+      showHeavyDiscountStack(25000);
       if ("Notification" in window && Notification.permission === "granted") {
         showOfferPush(`${topCard.headline} • Shop Now`, topCard.subline);
       }
@@ -2683,7 +2678,7 @@
     }
 
     async function triggerSampleOfferNotification() {
-      showHeavyDiscountStack();
+      showHeavyDiscountStack(25000);
       if (!("Notification" in window)) return;
       if (Notification.permission !== "granted" && (await Notification.requestPermission()) !== "granted") return;
       const topCard = buildHeavyDiscountDigestCards()[0];
@@ -2691,6 +2686,13 @@
     }
 
     initStore();
+
+    const HEAVY_DEAL_INTERVAL_MS = 10 * 60 * 1000; // 10 minutes
+    setInterval(() => {
+      if (document.visibilityState === "visible" && db) {
+        loadProducts(false);
+      }
+    }, HEAVY_DEAL_INTERVAL_MS);
   </script>
 </body>
 </html>
