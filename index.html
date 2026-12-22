@@ -1587,7 +1587,7 @@
       const sig = heavy.slice(0, 6).map(p => `${p.id}:${p._disc}`).join("|");
       const prev = readJsonSafe(HEAVY_DEAL_ALERT_KEY, null);
       const now = Date.now();
-      if (prev && prev.sig === sig && (now - (prev.at || 0)) < 30 * 60 * 1000) return;
+      if (prev && prev.sig === sig && (now - (prev.at || 0)) < 10 * 60 * 1000) return;
       localStorage.setItem(HEAVY_DEAL_ALERT_KEY, JSON.stringify({ sig, at: now }));
 
       const topCard = buildHeavyDiscountDigestCards()[0];
@@ -2687,7 +2687,7 @@
 
     initStore();
 
-    const HEAVY_DEAL_INTERVAL_MS = 30 * 60 * 1000; // 30 minutes
+    const HEAVY_DEAL_INTERVAL_MS = 10 * 60 * 1000; // 10 minutes
     setInterval(() => {
       if (document.visibilityState === "visible" && db) {
         loadProducts(false);
