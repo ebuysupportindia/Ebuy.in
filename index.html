@@ -627,6 +627,27 @@
     let promoHideTimer = null;
     let ordersRequestSeq = 0;
 
+    function getExpectedDeliveryDate(orderObj) {
+      if (orderObj?.expected_delivery_at) {
+        const parsed = new Date(orderObj.expected_delivery_at);
+        if (!Number.isNaN(parsed.getTime())) return parsed;
+      }
+      const base = orderObj?.created_at ? new Date(orderObj.created_at) : new Date();
+      const safeBase = Number.isNaN(base.getTime()) ? new Date() : base;
+      return new Date(safeBase.getTime() + 24 * 60 * 60 * 1000);
+    }
+
+    function formatExpectedDeliveryLabel(orderObj) {
+      const dt = getExpectedDeliveryDate(orderObj);
+      return dt.toLocaleString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit"
+      });
+    }
+
     function readJsonSafe(key, fallback) {
       try {
         const raw = localStorage.getItem(key);
@@ -2008,6 +2029,7 @@
         return `<table width="100%" cellpadding="0" cellspacing="0" style="border-bottom:1px solid #e2e8f0;padding:8px 0;"><tr><td width="72" valign="middle" style="padding-right:10px;"><img src="${imgSrc}" alt="${i.name}" width="64" height="64" style="display:block;width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;" /></td><td valign="middle" style="font-size:12px;line-height:1.45;color:#0f172a;"><strong>${i.name}</strong>${itemDisc > 0 ? ` <span style="background:#dcfce7;color:#15803d;font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;">${itemDisc}% OFF</span>` : ""}<br/><span style="color:#64748b;">Article: ${articleCode} &bull; UAN: ${uanCode} &bull; Size: ${sizeLabel} &bull; Qty: ${i.qty}</span><br/><span>&#8377;${itemPrice}${itemMrp > itemPrice ? ` <s style="color:#94a3b8;">&#8377;${itemMrp}</s>` : ""} &times; ${i.qty} = <strong>&#8377;${itemPrice * i.qty}</strong></span></td></tr></table>`;
       }).join("");
 
+      const expectedDeliveryLabel = formatExpectedDeliveryLabel(orderObj);
       const params = {
         to_email: orderObj.customer_email,
         reply_to: orderObj.customer_email,
@@ -2018,6 +2040,7 @@
         gstin_number: b.gstin,
         order_number: orderObj.order_number,
         offer_name: b.offerName,
+        expected_delivery: expectedDeliveryLabel,
         subtotal_amount: `₹${b.mrpSubtotal.toLocaleString("en-IN")}`,
         discount_amount: `₹${b.discountAmt.toLocaleString("en-IN")}`,
         taxable_amount: `₹${b.taxableAmt.toLocaleString("en-IN")}`,
@@ -2169,6 +2192,7 @@
       syncAddressHeader();
       const gps = pickedLatLng ? `${pickedLatLng.lat}, ${pickedLatLng.lng}` : null;
       const exactLoc = currentExactLocation || `${address}, ${city} - ${pincode}`;
+      const expectedDeliveryIso = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
       return {
         order_number: generateRandomOrderNumber(),
         customer_email: email,
@@ -2183,6 +2207,7 @@
         upi_ref: upiRef || null,
         payment_status: payStatus,
         order_status: "Placed",
+        expected_delivery_at: expectedDeliveryIso,
         current_location: exactLoc,
         gps_coords: gps,
         tracking_history: [{ status: "Placed", location: exactLoc, gps, time: new Date().toLocaleString() }]
@@ -2314,14 +2339,14 @@
           `;
           }).join("")}
 
-          <div style="padding:8px 0 6px;display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:10px;color:#475569;">
-            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:6px 8px;">
+          <div style="padding:8px 0 6px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;font-size:10px;color:#475569;">
+            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:6px 8px;min-width:0;overflow:hidden;">
               <div style="font-weight:800;color:#0f172a;font-size:9.5px;text-transform:uppercase;">HSN / Tax Info</div>
-              <div style="margin-top:2px;">SAC/HSN: 9997 &bull; GST: 18%</div>
+              <div style="margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">SAC/HSN: 9997 &bull; GST: 18%</div>
             </div>
-            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:6px 8px;">
+            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:6px 8px;min-width:0;overflow:hidden;">
               <div style="font-weight:800;color:#0f172a;font-size:9.5px;text-transform:uppercase;">Dispatch Status</div>
-              <div style="margin-top:2px;">Standard Insured Delivery</div>
+              <div style="margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">+1 Day: ${formatExpectedDeliveryLabel(o)}</div>
             </div>
           </div>
         </div>
@@ -2391,6 +2416,7 @@
               <span class="px-2 py-0.5 rounded-full font-bold ${o.order_status === "Cancelled" ? "bg-red-100 text-red-700" : "bg-blue-100 text-blue-700"}">${o.order_status}</span>
             </div>
             <div>Payment: <b>${o.payment_status}</b> (${o.payment_method}) &bull; Total: <b>&#8377;${o.total_amount}</b></div>
+            <div>Est. Delivery (+1 Day): <b>${formatExpectedDeliveryLabel(o)}</b></div>
             ${o.order_status === "Cancelled" ? `
               <div class="px-3 py-2 rounded-xl bg-red-50 border border-red-200 text-red-800 text-[11px] font-semibold">
                 Cancel Reason: <span class="font-bold">${cancelReason || "Not provided"}</span>
