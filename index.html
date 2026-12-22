@@ -627,9 +627,29 @@
     let promoHideTimer = null;
     let ordersRequestSeq = 0;
 
+    function getAdminExpectedDeliveryRaw(orderObj) {
+      const meta = parseOrderMetadata(orderObj?.metadata);
+      return (
+        orderObj?.expected_delivery_at ||
+        orderObj?.expected_delivery_date ||
+        orderObj?.expected_delivery ||
+        meta?.expected_delivery_at ||
+        meta?.expected_delivery_date ||
+        meta?.expected_delivery ||
+        ""
+      );
+    }
+
     function getExpectedDeliveryDate(orderObj) {
-      if (orderObj?.expected_delivery_at) {
-        const parsed = new Date(orderObj.expected_delivery_at);
+      const raw = getAdminExpectedDeliveryRaw(orderObj);
+      if (raw) {
+        const str = String(raw).trim();
+        const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (isoMatch) {
+          const dt = new Date(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3]));
+          if (!Number.isNaN(dt.getTime())) return dt;
+        }
+        const parsed = new Date(str);
         if (!Number.isNaN(parsed.getTime())) return parsed;
       }
       const base = orderObj?.created_at ? new Date(orderObj.created_at) : new Date();
@@ -638,6 +658,22 @@
     }
 
     function formatExpectedDeliveryLabel(orderObj) {
+      const raw = getAdminExpectedDeliveryRaw(orderObj);
+      if (raw) {
+        const str = String(raw).trim();
+        const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        const dt = isoMatch
+          ? new Date(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3]))
+          : new Date(str);
+        if (!Number.isNaN(dt.getTime())) {
+          return dt.toLocaleDateString("en-IN", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric"
+          });
+        }
+        return str;
+      }
       const dt = getExpectedDeliveryDate(orderObj);
       return dt.toLocaleDateString("en-IN", {
         day: "2-digit",
@@ -2275,6 +2311,7 @@
       const statusBg = isRefundOrCancel ? "#fee2e2" : isPaid ? "#dcfce7" : "#fef3c7";
       const statusFg = isRefundOrCancel ? "#b91c1c" : isPaid ? "#15803d" : "#b45309";
       const b = computeInvoiceBreakdown(o);
+      const expectedDeliveryLabel = formatExpectedDeliveryLabel(o);
       const fullAddr = `${o.address || ""}, ${o.city || ""} - ${o.pincode || ""}`;
       const escapedAddrForCopy = fullAddr.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
       const mailHtml = mailText
@@ -2344,6 +2381,7 @@
             </div>
             <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:6px 8px;min-width:0;overflow:hidden;">
               <div style="font-weight:800;color:#0f172a;font-size:9.5px;text-transform:uppercase;">Expected Delivery</div>
+              <div style="margin-top:2px;font-weight:800;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${expectedDeliveryLabel}</div>
             </div>
           </div>
         </div>
@@ -2579,7 +2617,7 @@
       body.innerHTML = `<p class="text-xs font-semibold text-slate-500 py-6 text-center">Searching order ${num}...</p>`;
       const { data, error } = await db
         .from("orders")
-        .select("id,order_number,customer_email,customer_name,phone,address,city,pincode,items,total_amount,payment_method,payment_status,order_status,current_location,gps_coords,cancel_reason,metadata,tracking_history,created_at,expected_delivery_at")
+        .select("*")
         .eq("order_number", num)
         .limit(5);
       if (seq !== ordersRequestSeq) return;
@@ -2608,10 +2646,9 @@
       }
 
       const email = currentUser?.email || savedCustomer?.email;
-      const selectCols = "id,order_number,customer_email,customer_name,phone,address,city,pincode,items,total_amount,payment_method,payment_status,order_status,current_location,gps_coords,cancel_reason,metadata,tracking_history,created_at,expected_delivery_at";
       const q = email
-        ? db.from("orders").select(selectCols).eq("customer_email", email).order("created_at", { ascending: false }).limit(25)
-        : db.from("orders").select(selectCols).order("created_at", { ascending: false }).limit(20);
+        ? db.from("orders").select("*").eq("customer_email", email).order("created_at", { ascending: false }).limit(25)
+        : db.from("orders").select("*").order("created_at", { ascending: false }).limit(20);
 
       const { data, error } = await q;
       if (seq !== ordersRequestSeq) return;
