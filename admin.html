@@ -11,7 +11,31 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="config.js"></script>
+  <script>
+    const SUPABASE_CONFIG = {
+      URL: "https://hedhbrgajkbdbqwazzuc.supabase.co",
+      ANON_KEY: "sb_publishable_16anTkJH__E7qoSqbBlCAQ_t_Jcm1C_",
+      STORE_NAME: "eBuy.in",
+      STORE_EMAIL: "ebuysupportindia@gmail.com",
+      STORE_ADDRESS: "eBuy.in Fulfillment Center, Delhi, India",
+      GSTIN: "07AABCE1234F1Z5",
+      GST_RATE: 18,
+      UPI_ID: "8882489089-2@axl",
+      UPI_NAME: "eBuy.in",
+      ADMIN_PIN: "406234",
+      GOOGLE_MAPS_API_KEY: "YOUR_GOOGLE_MAPS_API_KEY",
+      EMAILJS_PUBLIC_KEY: "yPZ6yDTR6gr7vwkMz",
+      EMAILJS_SERVICE_ID: "service_0dj7orj",
+      EMAILJS_TEMPLATE_ID: "template_1zjlrpo",
+      EMAILJS_OTP_TEMPLATE_ID: "template_y8s0n3t",
+      DELIVERY_RIDERS: [
+        { rider_name: "Rohit Kumar", rider_phone: "9811122334", rider_vehicle: "DL 5S AB 4321" },
+        { rider_name: "Aman Verma", rider_phone: "9810456781", rider_vehicle: "DL 7S CD 8821" },
+        { rider_name: "Sandeep Yadav", rider_phone: "9958123904", rider_vehicle: "DL 13S EF 1920" },
+        { rider_name: "Vikas Sharma", rider_phone: "9717340012", rider_vehicle: "DL 8S GH 7745" }
+      ]
+    };
+  </script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
     body {
