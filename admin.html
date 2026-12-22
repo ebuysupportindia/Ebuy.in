@@ -29,13 +29,13 @@
 </head>
 <body class="text-slate-900 pb-14">
 
-  <!-- ORDER RECEIVED ALERT BANNER (Screenshot exact match + dynamic seq + 3x sound) -->
+  <!-- ORDER RECEIVED ALERT BANNER (Screenshot exact match + 3x sound) -->
   <div id="order-alert-banner" class="fixed top-2.5 inset-x-2.5 z-[80] hidden max-w-[440px] mx-auto">
     <div class="rounded-[14px] overflow-hidden shadow-[0_18px_45px_rgba(2,6,23,0.65)] border-[2px] border-[#1d63ed] bg-[#050a18] text-white">
       <div class="bg-[#1d63ed] px-3.5 py-2 flex items-center justify-between gap-2">
         <div class="flex items-center gap-2.5 min-w-0">
-          <span id="alert-order-seq" class="px-2 py-0.5 rounded-[4px] bg-[#ffe500] text-[#050a18] text-[10.5px] font-black tracking-tight shrink-0">
-            #1 ORDER RECEIVED
+          <span class="px-2 py-0.5 rounded-[4px] bg-[#ffe500] text-[#050a18] text-[10.5px] font-black tracking-tight shrink-0">
+            #3 ORDER RECEIVED
           </span>
           <span id="alert-order-no" class="text-[12.5px] font-extrabold tracking-wide text-white truncate">EBUY-139996</span>
         </div>
@@ -459,7 +459,6 @@
     const PRODUCTS_CACHE_KEY = "ebuy_admin_products_cache_v1";
     const ALERT_SOUND_KEY = "ebuy_admin_alert_sound_v1";
     const SEEN_ORDERS_KEY = "ebuy_admin_seen_orders_v1";
-    const ALERT_SEQ_KEY = "ebuy_admin_alert_seq_v1";
     const CACHE_TTL_MS = 5 * 60 * 1000;
     const ORDER_SELECT_COLS = "id,order_number,customer_name,phone,customer_email,address,city,pincode,payment_method,payment_status,order_status,total_amount,items,created_at,expected_delivery_at,cancel_reason,cancellation_reason,notes,metadata,stock_deducted";
 
@@ -484,12 +483,6 @@
     let isUnlocked = false;
     let cancelReasonResolver = null;
     let activeInvoiceOrder = null;
-
-    function nextAlertSeq() {
-      const n = Number(localStorage.getItem(ALERT_SEQ_KEY) || "0") + 1;
-      localStorage.setItem(ALERT_SEQ_KEY, String(n));
-      return n;
-    }
 
     function unlockAudioContext() {
       try {
@@ -587,22 +580,16 @@
     }
 
     function triggerOrderReceivedAlert(orderObj, options = {}) {
-      const items = Array.isArray(orderObj?.items) ? orderObj.items : [];
-      const firstItem = items.length ? items[0] : {};
-      const seq = Number(options.seq) || nextAlertSeq();
-      const articles = items.map(i => i?.article || i?.sku || i?.name).filter(Boolean);
-      const totalQty = items.reduce((s, i) => s + Number(i?.qty || 1), 0) || 1;
-      const totalMrp = items.reduce((s, i) => s + Number(i?.mrp || i?.price || 0) * Number(i?.qty || 1), 0) || Number(orderObj?.total_amount || 0);
-
-      document.getElementById("alert-order-seq").textContent = `#${seq} ORDER RECEIVED`;
+      const firstItem = Array.isArray(orderObj?.items) && orderObj.items.length ? orderObj.items[0] : {};
       document.getElementById("alert-order-no").textContent = orderObj?.order_number || "EBUY-139996";
       document.getElementById("alert-cust-name").textContent = orderObj?.customer_name || "Anjoo Kumari";
       document.getElementById("alert-cust-phone").textContent = orderObj?.phone || "8882489089";
       document.getElementById("alert-item-article").textContent =
-        articles.length ? articles.join(" / ") : "VXDNCELF782402076 / VXDNCELF782402";
+        firstItem?.article || firstItem?.sku || firstItem?.name || "VXDNCELF782402076 / VXDNCELF782402";
       document.getElementById("alert-item-size").textContent = firstItem?.size || "-";
-      document.getElementById("alert-item-mrp").textContent = `₹${Number(totalMrp || 4002).toLocaleString("en-IN")}`;
-      document.getElementById("alert-item-qty").textContent = String(totalQty);
+      document.getElementById("alert-item-mrp").textContent =
+        `₹${Number(firstItem?.mrp || orderObj?.total_amount || 4002).toLocaleString("en-IN")}`;
+      document.getElementById("alert-item-qty").textContent = String(firstItem?.qty || 1);
       document.getElementById("alert-cust-addr").textContent = cleanAddressText(orderObj || {});
 
       const imgEl = document.getElementById("alert-item-img");
@@ -641,7 +628,7 @@
         total_amount: 4002,
         items: [{ name: "VX Casual Jeans", article: "VXDNCELF782402076 / VXDNCELF782402", size: "-", mrp: 4002, qty: 1 }]
       };
-      triggerOrderReceivedAlert(sample, { seq: 3, playSound: true, notify: true });
+      triggerOrderReceivedAlert(sample, { playSound: true, notify: true });
     }
 
     function handleIncomingOrder(newOrder) {
