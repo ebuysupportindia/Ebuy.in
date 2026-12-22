@@ -38,11 +38,11 @@
     }
     .hurray-pop { animation: hurrayPop 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 
-    /* Promo Notification Slide Down / Up Animation */
+    /* Myntra-style Notification Slide Down / Slide Up */
     #ebuy-promo-stack {
-      transform: translateY(-130%);
+      transform: translateY(-135%);
       opacity: 0;
-      transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
+      transition: transform 0.36s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease;
       pointer-events: none;
     }
     #ebuy-promo-stack.promo-open {
@@ -70,14 +70,6 @@
       <div id="ebuy-promo-items" class="divide-y divide-red-200"></div>
     </div>
   </div>
-
-  <!-- Small Pull-Down Handle (appears after notification slides up) -->
-  <button id="ebuy-promo-handle" type="button" onclick="expandPromoStack()" aria-label="Show offer notifications"
-    class="fixed top-1 left-1/2 -translate-x-1/2 z-[74] hidden px-3.5 py-1 rounded-full bg-[#dc2626]/95 hover:bg-[#b91c1c] text-white text-[10px] font-extrabold shadow-lg flex items-center gap-1.5 border border-yellow-300/70 transition-all active:scale-95">
-    <span class="w-4 h-4 rounded-full bg-[#fde047] text-[#1d4ed8] text-[10px] font-black flex items-center justify-center italic leading-none">e</span>
-    <span>Offers</span>
-    <span class="text-[9px]">&#9660;</span>
-  </button>
 
   <!-- Top Flipkart-Style Header -->
   <header class="sticky top-0 z-30 bg-gradient-to-b from-[#2874f0] via-[#4d8ff7] to-[#dcebff] px-3 pt-2.5 pb-3 shadow-xs">
@@ -1005,18 +997,16 @@
 
     function dismissPromoStack() {
       clearTimeout(promoHideTimer);
-      const stack = document.getElementById("ebuy-promo-stack");
-      const handle = document.getElementById("ebuy-promo-handle");
-      stack?.classList.remove("promo-open");
-      if (hasPromoDigest) handle?.classList.remove("hidden");
+      document.getElementById("ebuy-promo-stack")?.classList.remove("promo-open");
     }
 
-    function expandPromoStack(autoDismissMs = 10000) {
+    function expandPromoStack(autoDismissMs = 5000) {
       if (!hasPromoDigest) return;
       const stack = document.getElementById("ebuy-promo-stack");
-      const handle = document.getElementById("ebuy-promo-handle");
-      handle?.classList.add("hidden");
-      stack?.classList.add("promo-open");
+      if (!stack) return;
+      requestAnimationFrame(() => {
+        stack.classList.add("promo-open");
+      });
       clearTimeout(promoHideTimer);
       if (autoDismissMs > 0) {
         promoHideTimer = setTimeout(() => dismissPromoStack(), autoDismissMs);
@@ -1046,9 +1036,11 @@
         </button>
       `).join("");
       hasPromoDigest = true;
-      document.getElementById("ebuy-promo-handle")?.classList.add("hidden");
+      stack.classList.remove("promo-open");
       requestAnimationFrame(() => {
-        stack.classList.add("promo-open");
+        requestAnimationFrame(() => {
+          stack.classList.add("promo-open");
+        });
       });
       clearTimeout(promoHideTimer);
       if (autoDismissMs > 0) {
@@ -1056,7 +1048,7 @@
       }
     }
 
-    // Swipe down near top edge to slide notification back down, swipe up on notification to hide
+    // Swipe down from top to slide notification back down; swipe up to slide up
     (function setupPromoSwipeGestures() {
       document.addEventListener("touchstart", (e) => {
         if (!e.touches || !e.touches.length) return;
@@ -1070,8 +1062,8 @@
         const stack = document.getElementById("ebuy-promo-stack");
         const isOpen = stack?.classList.contains("promo-open");
 
-        if (!isOpen && promoTouchStartY < 90 && deltaY > 38) {
-          expandPromoStack(10000);
+        if (!isOpen && promoTouchStartY < 96 && deltaY > 42) {
+          expandPromoStack(5000);
         } else if (isOpen && deltaY < -35) {
           dismissPromoStack();
         }
