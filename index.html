@@ -728,7 +728,11 @@
           <span class="bg-[#ffe500] text-slate-900 text-[10px] font-extrabold px-2 py-0.5 rounded-full">GST TAX INVOICE</span>
           <span class="text-xs font-extrabold tracking-wide">eBuy.in</span>
         </div>
-        <button onclick="continueToShopping()" class="text-xl font-bold text-white/90 hover:text-white leading-none px-1">&times;</button>
+        <div class="flex items-center gap-1.5">
+          <button type="button" onclick="printInvoiceModal()" class="px-2 py-0.5 rounded-md bg-white/15 hover:bg-white/25 text-[10px] font-extrabold">Print</button>
+          <button type="button" onclick="shareInvoiceSummary()" class="px-2 py-0.5 rounded-md bg-white/15 hover:bg-white/25 text-[10px] font-extrabold">Share</button>
+          <button onclick="continueToShopping()" class="text-xl font-bold text-white/90 hover:text-white leading-none px-1">&times;</button>
+        </div>
       </div>
       <div class="p-2.5 sm:p-3 flex-1 min-h-0 flex flex-col gap-2.5 overflow-y-auto">
         <div id="invoice-printable-area" class="border border-blue-100 rounded-xl overflow-hidden bg-white text-[11px] leading-tight shadow-xs shrink-0"></div>
@@ -870,6 +874,7 @@
     let hasPromoDigest = false;
     let promoTouchStartY = 0;
     let ordersRequestSeq = 0;
+    let activeInvoiceOrder = null;
 
     let appliedCoupon = null;
     let appliedGiftVoucher = null; // { code, remainingBalance, amountUsed, expiresAt }
@@ -1610,8 +1615,11 @@
     }
 
     function getItemSize(item, index = 0) {
-      const raw = String(item?.size || "").trim();
-      if (raw) return raw;
+      const raw = String(item?.size || "").trim().toUpperCase();
+      const validSizes = ["XS", "S", "M", "L", "XL", "XXL", "XXXL", "FREE SIZE", "STANDARD"];
+      if (raw && validSizes.includes(raw)) {
+        return raw === "FREE SIZE" ? "Free Size" : raw === "STANDARD" ? "Standard" : raw;
+      }
       const sizes = ["S", "M", "L", "XL", "XXL", "Free Size"];
       return sizes[index % sizes.length];
     }
@@ -1628,12 +1636,41 @@
 
     function getItemArticleCode(item, index = 0) {
       const raw = String(item?.article || item?.article_code || item?.articleCode || item?.sku || "").trim();
-      if (raw) return raw;
+      if (raw) {
+        const parts = [...new Set(raw.split("/").map(s => s.trim()).filter(Boolean))];
+        return parts.join(" / ");
+      }
       const seed = String(item?.id || item?.name || `art-${index}`)
         .replace(/[^a-zA-Z0-9]/g, "")
         .toUpperCase()
         .slice(0, 8) || "ART";
       return `ART-${seed}-${index + 1}`;
+    }
+
+    function formatSmartInvoiceAddress(orderObj) {
+      const rawAddr = String(orderObj?.address || "").trim();
+      const city = String(orderObj?.city || "").trim();
+      const pincode = String(orderObj?.pincode || "").trim();
+      const parts = rawAddr
+        .split(",")
+        .map(p => p.trim())
+        .filter(Boolean);
+
+      const seen = new Set();
+      const cleaned = [];
+      for (const part of parts) {
+        const norm = part.toLowerCase().replace(/[^a-z0-9\u0900-\u097f]/g, "");
+        if (!norm) continue;
+        if (city && norm === city.toLowerCase().replace(/[^a-z0-9\u0900-\u097f]/g, "")) continue;
+        if (seen.has(norm)) continue;
+        seen.add(norm);
+        cleaned.push(part);
+      }
+
+      const addrBody = cleaned.join(", ");
+      const cityPart = city ? `, ${city}` : "";
+      const pinPart = pincode ? ` - ${pincode}` : "";
+      return `${addrBody}${cityPart}${pinPart}`.replace(/^,\s*/, "");
     }
 
     function getDisplayPaymentStatus(o) {
@@ -2965,9 +3002,12 @@
     function computeInvoiceBreakdown(orderObj) {
       const items = orderObj.items || [];
       const mrpSubtotal = items.reduce((s, i) => s + Number(i.mrp || i.price || 0) * Number(i.qty || 1), 0);
-      const netAmount = Number(orderObj.total_amount || items.reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 1), 0));
-      const discountAmt = Math.max(0, mrpSubtotal - netAmount);
-      const gstRate = Number(syncedStoreFees.gst_rate ?? 18);
+      const itemsSubtotal = items.reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 1), 0);
+      const netAmount = Number(orderObj.total_amount || itemsSubtotal);
+      const discountAmt = Math.max(0, mrpSubtotal - itemsSubtotal);
+      const fees = { ...FALLBACK_STORE_FEES, ...(syncedStoreFees || {}) };
+      const platformFee = Math.max(0, Math.round(netAmount - itemsSubtotal + Number(orderObj.coupon_discount || 0) + Number(orderObj.gift_voucher_discount || 0)));
+      const gstRate = Number(fees.gst_rate ?? 18);
       const taxableAmt = Math.round((netAmount / (1 + gstRate / 100)) * 100) / 100;
       const totalGst = Math.max(0, Math.round((netAmount - taxableAmt) * 100) / 100);
       const halfGst = Math.round((totalGst / 2) * 100) / 100;
@@ -2979,6 +3019,8 @@
 
       return {
         mrpSubtotal,
+        itemsSubtotal,
+        platformFee,
         netAmount,
         discountAmt,
         gstRate,
@@ -2989,7 +3031,7 @@
         totalGst,
         hasOffer,
         offerName: offerParts.length ? offerParts.join(" + ") : (hasOffer ? "Offer Applied: eBuy Instant Deal" : "No Coupon Applied"),
-        savedLabel: hasOffer ? `You Saved &#8377;${discountAmt.toLocaleString("en-IN")}` : "Saved &#8377;0",
+        savedLabel: hasOffer ? `You Saved &#8377;${(discountAmt + Number(orderObj.coupon_discount || 0) + Number(orderObj.gift_voucher_discount || 0)).toLocaleString("en-IN")}` : "Saved &#8377;0",
         gstin: SUPABASE_CONFIG.GSTIN || "07AABCE1234F1Z5"
       };
     }
@@ -3038,7 +3080,7 @@
         total_amount: `₹${b.netAmount.toLocaleString("en-IN")}`,
         payment_method: orderObj.payment_method,
         payment_status: orderObj.payment_status,
-        delivery_address: `${orderObj.address}, ${orderObj.city} - ${orderObj.pincode}`,
+        delivery_address: `${formatSmartInvoiceAddress(orderObj)}`,
         gps_coords: orderObj.gps_coords || "N/A",
         items_html: itemsHtml
       };
@@ -3327,7 +3369,30 @@
       showEbuyToast("Address copied!");
     }
 
+    function printInvoiceModal() {
+      const area = document.getElementById("invoice-printable-area");
+      if (!area) return;
+      const win = window.open("", "_blank", "width=480,height=720");
+      if (!win) return;
+      win.document.write(`<!DOCTYPE html><html><head><title>eBuy.in Invoice</title><style>body{font-family:Inter,Arial,sans-serif;margin:12px;background:#fff;}</style></head><body>${area.innerHTML}</body></html>`);
+      win.document.close();
+      win.focus();
+      setTimeout(() => { win.print(); win.close(); }, 250);
+    }
+
+    function shareInvoiceSummary() {
+      const o = activeInvoiceOrder;
+      if (!o) return;
+      const text = `eBuy.in GST Invoice ${o.order_number} | Total: ₹${Number(o.total_amount || 0).toLocaleString("en-IN")} | Status: ${o.order_status} (${o.payment_method})`;
+      if (navigator.share) {
+        navigator.share({ title: `eBuy.in Invoice ${o.order_number}`, text }).catch(() => {});
+      } else {
+        navigator.clipboard?.writeText(text).catch(() => {});
+      }
+    }
+
     function showEbuyInvoiceModal(o, mailText) {
+      activeInvoiceOrder = o;
       const displayPayStatus = getDisplayPaymentStatus(o);
       const isPaid = /paid|verified/i.test(displayPayStatus);
       const isRefundOrCancel = /cancel|refund/i.test(displayPayStatus) || /cancel/i.test(o.order_status || "");
@@ -3335,13 +3400,16 @@
       const statusFg = isRefundOrCancel ? "#b91c1c" : isPaid ? "#15803d" : "#b45309";
       const b = computeInvoiceBreakdown(o);
       const expectedDeliveryLabel = formatExpectedDeliveryLabel(o);
-      const fullAddr = `${o.address || ""}, ${o.city || ""} - ${o.pincode || ""}`;
+      const fullAddr = formatSmartInvoiceAddress(o);
       const escapedAddrForCopy = fullAddr.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
       const mailHtml = mailText
         ? `<div style="color:#64748b;font-size:10px;margin-top:4px;line-height:1.35;word-break:break-word;">${mailText}</div>`
         : "";
       const riderLine = o.rider_name
         ? `<div style="font-size:10px;color:#334155;font-weight:700;">Rider: ${o.rider_name}${o.rider_phone ? ` (${o.rider_phone})` : ""}</div>`
+        : "";
+      const payNoteLine = String(o.payment_method || "").toUpperCase() === "COD" && !isRefundOrCancel && !isPaid
+        ? `<div style="font-size:9.5px;color:#92400e;font-weight:700;">Payable on Delivery: &#8377;${b.netAmount.toLocaleString("en-IN")}</div>`
         : "";
 
       document.getElementById("invoice-printable-area").innerHTML = `
@@ -3368,6 +3436,7 @@
           </div>
           <div style="text-align:right;flex-shrink:0;display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
             <span style="display:inline-block;background:${statusBg};color:${statusFg};font-weight:800;font-size:10px;padding:3px 9px;border-radius:999px;">${displayPayStatus}</span>
+            ${payNoteLine}
             <div style="font-size:10.5px;color:#0f172a;font-weight:700;">Order: ${o.order_status}</div>
             ${riderLine}
           </div>
@@ -3418,6 +3487,7 @@
           <div style="display:flex;justify-content:space-between;color:#15803d;"><span>Offer Discount</span><b>- &#8377;${b.discountAmt.toLocaleString("en-IN")}</b></div>
           ${o.coupon_code ? `<div style="display:flex;justify-content:space-between;color:#15803d;"><span>Coupon (${o.coupon_code})</span><b>- &#8377;${Number(o.coupon_discount || 0).toLocaleString("en-IN")}</b></div>` : ""}
           ${o.gift_voucher_code ? `<div style="display:flex;justify-content:space-between;color:#1d4ed8;"><span>Gift Voucher (${o.gift_voucher_code})</span><b>- &#8377;${Number(o.gift_voucher_discount || 0).toLocaleString("en-IN")}</b></div>` : ""}
+          <div style="display:flex;justify-content:space-between;"><span>Platform Fee</span><b>${b.platformFee > 0 ? `&#8377;${b.platformFee.toLocaleString("en-IN")}` : "FREE"}</b></div>
           <div style="display:flex;justify-content:space-between;"><span>Taxable Value</span><b>&#8377;${b.taxableAmt.toLocaleString("en-IN")}</b></div>
           <div style="display:flex;justify-content:space-between;"><span>CGST (${b.gstHalf}%) + SGST (${b.gstHalf}%)</span><b style="color:#2874f0;">&#8377;${b.totalGst.toLocaleString("en-IN")}</b></div>
           <div style="display:flex;justify-content:space-between;"><span>Shipment Charge</span><b style="color:#15803d;">FREE</b></div>
