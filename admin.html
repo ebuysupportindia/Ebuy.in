@@ -153,6 +153,9 @@
       <button id="tab-products" onclick="switchAdminTab('products')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-white border border-slate-300 text-slate-700 shadow-2xs">
         Products Catalog
       </button>
+      <button id="tab-coupons-fees" onclick="switchAdminTab('coupons-fees')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-white border border-slate-300 text-slate-700 shadow-2xs">
+        Coupons &amp; Fees
+      </button>
     </div>
 
     <!-- PRODUCTS TAB -->
@@ -234,6 +237,146 @@
             class="px-3 py-1.5 border border-slate-300 rounded-xl text-xs outline-none focus:border-[#2874f0]" />
         </div>
         <div id="admin-products-list" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3"></div>
+      </div>
+    </section>
+
+    <!-- COUPONS & FEES TAB -->
+    <section id="section-coupons-fees" class="hidden space-y-5">
+      <!-- Checkout Fees & Charges Config -->
+      <div class="bg-white border border-slate-200 rounded-3xl p-5 shadow-xs space-y-4">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div>
+            <div class="inline-flex items-center gap-2">
+              <h3 class="text-base font-extrabold text-slate-900">Checkout Fees &amp; Billing Charges</h3>
+              <span class="px-2.5 py-0.5 rounded-full bg-blue-50 text-[#2874f0] text-[10px] font-extrabold">LIVE SYNC WITH INDEX.HTML</span>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-0.5">
+              Yahan jo bhi fee/charge update karenge, customer ko <b>index.html</b> ke Secure Checkout (Price Details) mein turant dikhega.
+            </p>
+          </div>
+          <button type="button" onclick="resetFeesToDefault()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold">
+            Reset Default
+          </button>
+        </div>
+
+        <form id="fees-config-form" onsubmit="saveFeesConfig(event)" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 text-xs">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Platform Fee (₹)</label>
+            <input id="fee-platform" type="number" min="0" step="1" required value="23"
+              class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm font-bold outline-none focus:border-[#2874f0]" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Handling Fee (₹, 0 = FREE)</label>
+            <input id="fee-handling" type="number" min="0" step="1" required value="0"
+              class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm font-bold outline-none focus:border-[#2874f0]" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Delivery Charge (₹, 0 = FREE)</label>
+            <input id="fee-delivery" type="number" min="0" step="1" required value="0"
+              class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm font-bold outline-none focus:border-[#2874f0]" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Free Delivery Above (₹)</label>
+            <input id="fee-free-delivery-above" type="number" min="0" step="1" value="499"
+              class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm font-bold outline-none focus:border-[#2874f0]" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">COD Extra Fee (₹)</label>
+            <input id="fee-cod" type="number" min="0" step="1" value="0"
+              class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm font-bold outline-none focus:border-[#2874f0]" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">GST Rate (%)</label>
+            <input id="fee-gst" type="number" min="0" max="40" step="0.5" value="18"
+              class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm font-bold outline-none focus:border-[#2874f0]" />
+          </div>
+          <div class="sm:col-span-2 md:col-span-3 flex items-center justify-between gap-3 flex-wrap pt-1">
+            <label class="inline-flex items-center gap-2 font-extrabold text-slate-800 cursor-pointer">
+              <input id="fee-show-zero-as-free" type="checkbox" checked class="rounded accent-[#2874f0]" />
+              <span>0 ₹ fees ko customer checkout mein "FREE" dikhayein</span>
+            </label>
+            <button type="submit" id="save-fees-btn" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] hover:opacity-95 text-white font-extrabold text-xs shadow-xs">
+              Save Fees &amp; Sync
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Create Coupon Card -->
+      <div class="bg-white border border-slate-200 rounded-3xl p-5 shadow-xs space-y-4">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div>
+            <h3 class="text-base font-extrabold text-slate-900">Create / Edit Coupon Code</h3>
+            <p class="text-[11px] text-slate-500 mt-0.5">
+              Yahan coupon create karein — customer ko <b>index.html</b> ke billing/checkout screen mein coupon chips &amp; apply box mein mil jayega.
+            </p>
+          </div>
+          <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">CHECKOUT COUPONS</span>
+        </div>
+
+        <form id="coupon-form" onsubmit="saveCoupon(event)" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Coupon Code *</label>
+            <input id="c-code" type="text" required placeholder="e.g. SAVE100"
+              class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm font-extrabold uppercase outline-none focus:border-[#2874f0]" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Discount Type *</label>
+            <select id="c-type" onchange="syncCouponTypeHint()" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm font-bold bg-white outline-none focus:border-[#2874f0]">
+              <option value="flat">Flat Off (₹)</option>
+              <option value="percent">Percent Off (%)</option>
+            </select>
+          </div>
+          <div>
+            <label id="c-value-label" class="block font-bold text-slate-700 mb-1">Discount Value (₹) *</label>
+            <input id="c-value" type="number" min="1" step="0.01" required placeholder="e.g. 100"
+              class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm font-bold outline-none focus:border-[#2874f0]" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Min Order Amount (₹)</label>
+            <input id="c-min-order" type="number" min="0" step="1" value="0" placeholder="e.g. 400"
+              class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm font-bold outline-none focus:border-[#2874f0]" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Max Discount Cap (₹, optional)</label>
+            <input id="c-max-discount" type="number" min="0" step="1" placeholder="e.g. 500"
+              class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm font-bold outline-none focus:border-[#2874f0]" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block font-bold text-slate-700 mb-1">Subtitle / Offer Note (Checkout chip par dikhega)</label>
+            <input id="c-subtitle" type="text" placeholder="e.g. ₹100 off • Min ₹400"
+              class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
+          </div>
+          <div class="flex flex-col justify-end gap-1.5">
+            <label class="inline-flex items-center gap-2 font-bold text-slate-800 cursor-pointer">
+              <input id="c-first-order" type="checkbox" class="rounded accent-[#2874f0]" />
+              <span>1st order only</span>
+            </label>
+            <label class="inline-flex items-center gap-2 font-bold text-slate-800 cursor-pointer">
+              <input id="c-active" type="checkbox" checked class="rounded accent-[#2874f0]" />
+              <span>Active</span>
+            </label>
+          </div>
+          <div class="sm:col-span-2 md:col-span-4 flex gap-2 pt-1">
+            <button type="submit" id="save-coupon-btn" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] hover:opacity-95 text-white font-extrabold text-xs shadow-xs">
+              + Save Coupon
+            </button>
+            <button type="button" onclick="resetCouponForm()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs">
+              Clear
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Coupons List -->
+      <div class="bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 space-y-3 shadow-xs">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <h3 class="text-base font-extrabold">Active &amp; Saved Coupons (<span id="admin-coupon-count" class="text-[#2874f0]">0</span>)</h3>
+          <button type="button" onclick="loadCouponsAndFees(true)" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold">
+            Sync Supabase
+          </button>
+        </div>
+        <div id="admin-coupons-list" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3"></div>
       </div>
     </section>
 
@@ -531,8 +674,25 @@
     const ALERT_SOUND_KEY = "ebuy_admin_alert_sound_v1";
     const SEEN_ORDERS_KEY = "ebuy_admin_seen_orders_v1";
     const ALERT_SEQ_KEY = "ebuy_admin_alert_seq_v1";
+    const COUPONS_KEY = "ebuy_store_coupons_v1";
+    const FEES_KEY = "ebuy_store_fees_v1";
     const CACHE_TTL_MS = 5 * 60 * 1000;
     const ORDER_SELECT_COLS = "id,order_number,customer_name,phone,customer_email,address,city,pincode,payment_method,payment_status,order_status,total_amount,items,created_at,expected_delivery_at,cancel_reason,cancellation_reason,notes,metadata,stock_deducted";
+
+    const DEFAULT_FEES = {
+      platform_fee: 23,
+      handling_fee: 0,
+      delivery_fee: 0,
+      free_delivery_above: 499,
+      cod_fee: 0,
+      gst_rate: 18,
+      show_zero_as_free: true
+    };
+
+    const DEFAULT_COUPONS = [
+      { code: "FIRST200", type: "flat", value: 200, min_order: 0, max_discount: 200, subtitle: "₹200 off • 1st order only", first_order_only: true, active: true },
+      { code: "EXTRA50", type: "flat", value: 50, min_order: 400, max_discount: 50, subtitle: "₹50 off • Min ₹400", first_order_only: false, active: true }
+    ];
 
     const DEFAULT_RIDER_POOL = [
       { rider_name: "Rohit Kumar", rider_phone: "9811122334", rider_vehicle: "DL 5S AB 4321" },
@@ -544,6 +704,8 @@
     let db = null;
     let adminProducts = [];
     let adminOrders = [];
+    let adminCoupons = [];
+    let adminFees = { ...DEFAULT_FEES };
     let productStyleOverrides = JSON.parse(localStorage.getItem(STYLE_OVERRIDES_KEY) || "{}");
     let cancelMetaMap = JSON.parse(localStorage.getItem(CANCEL_META_KEY) || "{}");
     let riderMetaMap = JSON.parse(localStorage.getItem(RIDER_META_KEY) || "{}");
@@ -564,6 +726,220 @@
     let cancelReasonResolver = null;
     let activeInvoiceOrder = null;
 
+    /* ---------------- COUPONS & FEES ---------------- */
+    function readLocalCoupons() {
+      try {
+        const raw = localStorage.getItem(COUPONS_KEY);
+        if (!raw) return [...DEFAULT_COUPONS];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [...DEFAULT_COUPONS];
+      } catch (_e) { return [...DEFAULT_COUPONS]; }
+    }
+
+    function readLocalFees() {
+      try {
+        const raw = localStorage.getItem(FEES_KEY);
+        if (!raw) return { ...DEFAULT_FEES };
+        return { ...DEFAULT_FEES, ...(JSON.parse(raw) || {}) };
+      } catch (_e) { return { ...DEFAULT_FEES }; }
+    }
+
+    function syncFeesForm() {
+      const f = adminFees || DEFAULT_FEES;
+      const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = String(v ?? 0); };
+      setVal("fee-platform", f.platform_fee);
+      setVal("fee-handling", f.handling_fee);
+      setVal("fee-delivery", f.delivery_fee);
+      setVal("fee-free-delivery-above", f.free_delivery_above);
+      setVal("fee-cod", f.cod_fee);
+      setVal("fee-gst", f.gst_rate);
+      const chk = document.getElementById("fee-show-zero-as-free");
+      if (chk) chk.checked = f.show_zero_as_free !== false;
+    }
+
+    function resetFeesToDefault() {
+      adminFees = { ...DEFAULT_FEES };
+      syncFeesForm();
+      showAdminToast("Default fees loaded (Save Fees par click karein)");
+    }
+
+    async function saveFeesConfig(e) {
+      e.preventDefault();
+      if (!isUnlocked) return lockAdminPanel();
+      const btn = document.getElementById("save-fees-btn");
+      if (btn) { btn.disabled = true; btn.textContent = "Saving..."; }
+      const nextFees = {
+        platform_fee: Math.max(0, Number(document.getElementById("fee-platform").value || 0)),
+        handling_fee: Math.max(0, Number(document.getElementById("fee-handling").value || 0)),
+        delivery_fee: Math.max(0, Number(document.getElementById("fee-delivery").value || 0)),
+        free_delivery_above: Math.max(0, Number(document.getElementById("fee-free-delivery-above").value || 0)),
+        cod_fee: Math.max(0, Number(document.getElementById("fee-cod").value || 0)),
+        gst_rate: Math.max(0, Math.min(40, Number(document.getElementById("fee-gst").value || 0))),
+        show_zero_as_free: Boolean(document.getElementById("fee-show-zero-as-free").checked),
+        updated_at: new Date().toISOString()
+      };
+      adminFees = nextFees;
+      localStorage.setItem(FEES_KEY, JSON.stringify(nextFees));
+      try {
+        if (db) {
+          await db.from("store_settings").upsert({ key: "checkout_fees", value: nextFees }, { onConflict: "key" });
+        }
+        showAdminToast("Fees saved! Customer checkout synced.");
+      } catch (_err) {
+        showAdminToast("Fees saved locally (index.html synced)");
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "Save Fees & Sync"; }
+      }
+    }
+
+    function syncCouponTypeHint() {
+      const type = document.getElementById("c-type")?.value || "flat";
+      const lbl = document.getElementById("c-value-label");
+      if (lbl) lbl.textContent = type === "percent" ? "Discount Value (%) *" : "Discount Value (₹) *";
+    }
+
+    function resetCouponForm() {
+      document.getElementById("coupon-form")?.reset();
+      document.getElementById("c-active").checked = true;
+      syncCouponTypeHint();
+    }
+
+    function editCoupon(code) {
+      const c = adminCoupons.find(x => String(x.code).toUpperCase() === String(code).toUpperCase());
+      if (!c) return;
+      document.getElementById("c-code").value = c.code;
+      document.getElementById("c-type").value = c.type || "flat";
+      document.getElementById("c-value").value = c.value || 0;
+      document.getElementById("c-min-order").value = c.min_order || 0;
+      document.getElementById("c-max-discount").value = c.max_discount || "";
+      document.getElementById("c-subtitle").value = c.subtitle || "";
+      document.getElementById("c-first-order").checked = Boolean(c.first_order_only);
+      document.getElementById("c-active").checked = c.active !== false;
+      syncCouponTypeHint();
+      document.getElementById("c-code").focus();
+    }
+
+    async function saveCoupon(e) {
+      e.preventDefault();
+      if (!isUnlocked) return lockAdminPanel();
+      const btn = document.getElementById("save-coupon-btn");
+      if (btn) { btn.disabled = true; btn.textContent = "Saving..."; }
+      const code = String(document.getElementById("c-code").value || "").trim().toUpperCase();
+      if (!code) { if (btn) { btn.disabled = false; btn.textContent = "+ Save Coupon"; } return; }
+      const type = document.getElementById("c-type").value === "percent" ? "percent" : "flat";
+      const value = Math.max(0.01, Number(document.getElementById("c-value").value || 0));
+      const minOrder = Math.max(0, Number(document.getElementById("c-min-order").value || 0));
+      const maxDiscountRaw = document.getElementById("c-max-discount").value;
+      const maxDiscount = maxDiscountRaw !== "" ? Math.max(0, Number(maxDiscountRaw)) : (type === "flat" ? value : 0);
+      const firstOrderOnly = Boolean(document.getElementById("c-first-order").checked);
+      const active = Boolean(document.getElementById("c-active").checked);
+      const defaultSub = type === "percent"
+        ? `${value}% off${minOrder > 0 ? ` • Min ₹${minOrder}` : ""}`
+        : `₹${value} off${firstOrderOnly ? " • 1st order only" : minOrder > 0 ? ` • Min ₹${minOrder}` : ""}`;
+      const subtitle = String(document.getElementById("c-subtitle").value || "").trim() || defaultSub;
+
+      const couponObj = { code, type, value, min_order: minOrder, max_discount: maxDiscount, subtitle, first_order_only: firstOrderOnly, active };
+      const idx = adminCoupons.findIndex(x => String(x.code).toUpperCase() === code);
+      if (idx >= 0) adminCoupons[idx] = couponObj;
+      else adminCoupons.unshift(couponObj);
+
+      localStorage.setItem(COUPONS_KEY, JSON.stringify(adminCoupons));
+      renderAdminCoupons();
+      resetCouponForm();
+
+      try {
+        if (db) {
+          await db.from("coupons").upsert(couponObj, { onConflict: "code" });
+        }
+        showAdminToast(`Coupon ${code} saved!`);
+      } catch (_err) {
+        showAdminToast(`Coupon ${code} saved locally (index.html synced)`);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "+ Save Coupon"; }
+      }
+    }
+
+    async function toggleCouponActive(code) {
+      if (!isUnlocked) return lockAdminPanel();
+      const c = adminCoupons.find(x => String(x.code).toUpperCase() === String(code).toUpperCase());
+      if (!c) return;
+      c.active = c.active === false ? true : false;
+      localStorage.setItem(COUPONS_KEY, JSON.stringify(adminCoupons));
+      renderAdminCoupons();
+      try { if (db) await db.from("coupons").upsert(c, { onConflict: "code" }); } catch (_e) {}
+      showAdminToast(`${c.code}: ${c.active ? "Active" : "Paused"}`);
+    }
+
+    async function deleteCoupon(code) {
+      if (!isUnlocked) return lockAdminPanel();
+      if (!confirm(`Delete coupon ${code}?`)) return;
+      adminCoupons = adminCoupons.filter(x => String(x.code).toUpperCase() !== String(code).toUpperCase());
+      localStorage.setItem(COUPONS_KEY, JSON.stringify(adminCoupons));
+      renderAdminCoupons();
+      try { if (db) await db.from("coupons").delete().eq("code", code); } catch (_e) {}
+      showAdminToast(`Coupon ${code} deleted`);
+    }
+
+    function renderAdminCoupons() {
+      const box = document.getElementById("admin-coupons-list");
+      const countEl = document.getElementById("admin-coupon-count");
+      if (countEl) countEl.textContent = String(adminCoupons.length);
+      if (!box) return;
+      if (!adminCoupons.length) {
+        box.innerHTML = `<p class="text-xs text-slate-500 col-span-full">No coupons created yet.</p>`;
+        return;
+      }
+      box.innerHTML = adminCoupons.map(c => {
+        const isActive = c.active !== false;
+        const discText = c.type === "percent" ? `${c.value}% OFF` : `₹${Number(c.value).toLocaleString("en-IN")} OFF`;
+        return `
+          <div class="border border-slate-200 rounded-2xl p-3.5 bg-slate-50/80 flex flex-col justify-between gap-2.5">
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-extrabold text-sm text-[#1d4ed8] tracking-wide">${escapeHtml(c.code)}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${isActive ? "bg-emerald-100 text-emerald-800" : "bg-slate-200 text-slate-600"}">${isActive ? "ACTIVE" : "PAUSED"}</span>
+              </div>
+              <div class="text-xs font-extrabold text-slate-900 mt-1">${escapeHtml(discText)}</div>
+              <div class="text-[11px] text-slate-600 mt-0.5">${escapeHtml(c.subtitle || "")}</div>
+              <div class="text-[10px] text-slate-500 mt-1">Min Order: ₹${Number(c.min_order || 0).toLocaleString("en-IN")}${c.max_discount ? ` • Cap: ₹${Number(c.max_discount).toLocaleString("en-IN")}` : ""}${c.first_order_only ? " • 1st Order" : ""}</div>
+            </div>
+            <div class="flex items-center gap-1.5 pt-1">
+              <button type="button" onclick="editCoupon('${escapeHtml(c.code)}')" class="flex-1 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-extrabold">Edit</button>
+              <button type="button" onclick="toggleCouponActive('${escapeHtml(c.code)}')" class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 text-[11px] font-bold">${isActive ? "Pause" : "Enable"}</button>
+              <button type="button" onclick="deleteCoupon('${escapeHtml(c.code)}')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-[11px] font-bold">Del</button>
+            </div>
+          </div>`;
+      }).join("");
+    }
+
+    async function loadCouponsAndFees(showToast = false) {
+      adminCoupons = readLocalCoupons();
+      adminFees = readLocalFees();
+      renderAdminCoupons();
+      syncFeesForm();
+      if (!db) return;
+      try {
+        const [{ data: cData }, { data: fData }] = await Promise.all([
+          db.from("coupons").select("*").order("code", { ascending: true }),
+          db.from("store_settings").select("*").eq("key", "checkout_fees").maybeSingle()
+        ]);
+        if (Array.isArray(cData) && cData.length) {
+          adminCoupons = cData;
+          localStorage.setItem(COUPONS_KEY, JSON.stringify(adminCoupons));
+          renderAdminCoupons();
+        }
+        if (fData?.value && typeof fData.value === "object") {
+          adminFees = { ...DEFAULT_FEES, ...fData.value };
+          localStorage.setItem(FEES_KEY, JSON.stringify(adminFees));
+          syncFeesForm();
+        }
+        if (showToast) showAdminToast("Coupons & Fees synced!");
+      } catch (_e) {
+        if (showToast) showAdminToast("Local Coupons & Fees loaded");
+      }
+    }
+
+    /* ---------------- EXISTING RIDERS, ALERTS, PRODUCTS, ORDERS ---------------- */
     function getRiderPool() {
       const cfgPool = (typeof SUPABASE_CONFIG !== "undefined" && Array.isArray(SUPABASE_CONFIG.DELIVERY_RIDERS) && SUPABASE_CONFIG.DELIVERY_RIDERS.length)
         ? SUPABASE_CONFIG.DELIVERY_RIDERS
@@ -1283,6 +1659,7 @@
       switchAdminTab("orders");
       startSessionWatch();
       subscribeOrdersRealtime();
+      loadCouponsAndFees(false);
 
       const cachedOrders = readCache(ORDERS_CACHE_KEY);
       const cachedProducts = readCache(PRODUCTS_CACHE_KEY);
@@ -1332,6 +1709,10 @@
       db = window.supabase.createClient(SUPABASE_CONFIG.URL, SUPABASE_CONFIG.ANON_KEY, {
         auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
       });
+      adminCoupons = readLocalCoupons();
+      adminFees = readLocalFees();
+      renderAdminCoupons();
+      syncFeesForm();
       switchAdminTab("orders");
       bindActivityEvents();
       lockAdminPanel("Admin panel open karne ke liye PIN enter karein.");
@@ -1339,15 +1720,19 @@
 
     function switchAdminTab(tab) {
       const isProd = tab === "products";
+      const isCoupons = tab === "coupons-fees";
       document.getElementById("section-products").classList.toggle("hidden", !isProd);
-      document.getElementById("section-orders").classList.toggle("hidden", isProd);
-      document.getElementById("tab-orders").className = !isProd
-        ? "px-4 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white shadow-sm"
-        : "px-4 py-2 rounded-xl text-xs font-extrabold bg-white border border-slate-300 text-slate-700 shadow-2xs";
-      document.getElementById("tab-products").className = isProd
-        ? "px-4 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white shadow-sm"
-        : "px-4 py-2 rounded-xl text-xs font-extrabold bg-white border border-slate-300 text-slate-700 shadow-2xs";
+      document.getElementById("section-coupons-fees").classList.toggle("hidden", !isCoupons);
+      document.getElementById("section-orders").classList.toggle("hidden", isProd || isCoupons);
+
+      const activeCls = "px-4 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white shadow-sm";
+      const idleCls = "px-4 py-2 rounded-xl text-xs font-extrabold bg-white border border-slate-300 text-slate-700 shadow-2xs";
+      document.getElementById("tab-orders").className = (!isProd && !isCoupons) ? activeCls : idleCls;
+      document.getElementById("tab-products").className = isProd ? activeCls : idleCls;
+      document.getElementById("tab-coupons-fees").className = isCoupons ? activeCls : idleCls;
+
       if (isProd && isUnlocked && !adminProducts.length) loadAdminProducts(false);
+      if (isCoupons && isUnlocked) loadCouponsAndFees(false);
     }
 
     function escapeHtml(str) {
@@ -1640,7 +2025,9 @@
       const mrpSubtotal = items.reduce((s, i) => s + Number(i.mrp || i.price || 0) * Number(i.qty || 1), 0);
       const netAmount = Number(o.total_amount || items.reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 1), 0));
       const discountAmt = Math.max(0, mrpSubtotal - netAmount);
-      const taxableAmt = Math.round((netAmount / 1.18) * 100) / 100;
+      const gstRate = Number(adminFees?.gst_rate ?? 18) || 18;
+      const divisor = 1 + gstRate / 100;
+      const taxableAmt = Math.round((netAmount / divisor) * 100) / 100;
       const totalGst = Math.max(0, Math.round((netAmount - taxableAmt) * 100) / 100);
       const halfGst = Math.round((totalGst / 2) * 100) / 100;
       return { mrpSubtotal, netAmount, discountAmt, taxableAmt, totalGst, cgstAmt: halfGst, sgstAmt: Math.round((totalGst - halfGst) * 100) / 100, offerName: discountAmt > 0 ? "eBuy Instant Deal" : "No Coupon Applied", gstin: (typeof SUPABASE_CONFIG !== "undefined" && SUPABASE_CONFIG.GSTIN) ? SUPABASE_CONFIG.GSTIN : "07AABCE1234F1Z5" };
@@ -1689,7 +2076,7 @@
           </div>
           <div class="px-4">${itemsHtml}</div>
           <div class="px-4 py-3 bg-blue-50 border-t-2 border-[#2874f0] flex items-center justify-between">
-            <span class="font-extrabold text-slate-900 text-xs">Grand Total (Incl. 18% GST)</span>
+            <span class="font-extrabold text-slate-900 text-xs">Grand Total (Incl. ${Number(adminFees?.gst_rate ?? 18)}% GST)</span>
             <span class="font-extrabold text-[#2874f0] text-base">₹${b.netAmount.toLocaleString("en-IN")}</span>
           </div>
         </div>`;
