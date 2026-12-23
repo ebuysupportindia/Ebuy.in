@@ -109,7 +109,7 @@
       display: none;
     }
 
-    /* Flipkart-style Gift Voucher Card */
+    /* Flipkart-style Gift Voucher Card (Collapsible Slide-Down) */
     .fk-voucher-card {
       background: linear-gradient(135deg, #eff6ff 0%, #ffffff 58%, #fefce8 100%);
       border: 1.5px solid #93c5fd;
@@ -118,6 +118,24 @@
       background: #ffe500;
       color: #0f172a;
       border: 1px solid #facc15;
+    }
+    .fk-voucher-body {
+      max-height: 0;
+      opacity: 0;
+      overflow: hidden;
+      transition: max-height 0.32s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.22s ease, margin-top 0.22s ease;
+      margin-top: 0;
+    }
+    .fk-voucher-card.is-open .fk-voucher-body {
+      max-height: 280px;
+      opacity: 1;
+      margin-top: 10px;
+    }
+    .fk-voucher-chevron {
+      transition: transform 0.25s ease;
+    }
+    .fk-voucher-card.is-open .fk-voucher-chevron {
+      transform: rotate(180deg);
     }
 
     @keyframes paymentPulse {
@@ -474,33 +492,45 @@
               <p id="coupon-feedback" class="text-[11px] font-semibold text-slate-600"></p>
             </div>
 
-            <!-- Flipkart-Style Gift Voucher Redemption Card -->
-            <div class="fk-voucher-card rounded-2xl p-3.5 space-y-2.5 shadow-2xs">
-              <div class="flex items-center justify-between gap-2">
+            <!-- Flipkart-Style Gift Voucher Redemption Card (Slide Down on Click + Optional PIN) -->
+            <div id="gift-voucher-card" class="fk-voucher-card rounded-2xl p-3.5 shadow-2xs">
+              <button type="button" onclick="toggleGiftVoucherPanel()" aria-expanded="false" id="gift-voucher-toggle-btn"
+                class="w-full flex items-center justify-between gap-2 text-left">
                 <div class="flex items-center gap-2 min-w-0">
                   <span class="px-2 py-0.5 rounded-md bg-[#2874f0] text-white text-[10px] font-extrabold uppercase tracking-wide shrink-0">Gift Card</span>
                   <span class="text-xs font-extrabold text-[#1e3a8a] truncate">Gift Voucher Redemption</span>
                 </div>
-                <span id="voucher-balance-pill" class="fk-voucher-pill px-2.5 py-0.5 rounded-full text-[10px] font-extrabold shrink-0">
-                  eBuy Voucher
-                </span>
-              </div>
-              <div class="flex gap-1.5">
-                <input id="gift-voucher-input" type="text" placeholder="Enter voucher code (e.g. EBUY250)"
-                  oninput="syncGiftVoucherButton()"
-                  onkeydown="if(event.key==='Enter'){event.preventDefault();redeemGiftVoucher();}"
-                  class="flex-1 min-w-0 px-3 py-2 bg-white border border-blue-300 rounded-full text-xs font-bold uppercase outline-none focus:border-[#2874f0]" />
-                <button type="button" onclick="redeemGiftVoucher()" id="gift-voucher-btn"
-                  class="px-4 py-2 bg-[#2874f0] hover:bg-blue-700 text-white font-extrabold rounded-full text-xs shrink-0 inline-flex items-center gap-1">
-                  <span id="gift-voucher-tick" class="hidden">&#10003;</span>
-                  <span id="gift-voucher-label">Redeem</span>
-                </button>
-              </div>
-              <div class="flex items-center justify-between gap-2 text-[11px]">
-                <p id="gift-voucher-feedback" class="font-semibold text-slate-600"></p>
-                <button type="button" id="gift-voucher-clear-btn" onclick="clearGiftVoucher()" class="hidden text-[10px] font-extrabold text-[#2874f0] hover:underline shrink-0">
-                  Remove
-                </button>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <span id="voucher-balance-pill" class="fk-voucher-pill px-2.5 py-0.5 rounded-full text-[10px] font-extrabold">
+                    eBuy Voucher
+                  </span>
+                  <span class="fk-voucher-chevron text-[#1e3a8a] text-xs font-extrabold leading-none">&#9662;</span>
+                </div>
+              </button>
+
+              <div id="gift-voucher-body" class="fk-voucher-body space-y-2.5">
+                <div class="flex gap-1.5">
+                  <input id="gift-voucher-input" type="text" placeholder="Enter voucher code (e.g. EBUY250)"
+                    oninput="syncGiftVoucherButton()"
+                    onkeydown="if(event.key==='Enter'){event.preventDefault();redeemGiftVoucher();}"
+                    class="flex-1 min-w-0 px-3 py-2 bg-white border border-blue-300 rounded-full text-xs font-bold uppercase outline-none focus:border-[#2874f0]" />
+                  <button type="button" onclick="redeemGiftVoucher()" id="gift-voucher-btn"
+                    class="px-4 py-2 bg-[#2874f0] hover:bg-blue-700 text-white font-extrabold rounded-full text-xs shrink-0 inline-flex items-center gap-1">
+                    <span id="gift-voucher-tick" class="hidden">&#10003;</span>
+                    <span id="gift-voucher-label">Redeem</span>
+                  </button>
+                </div>
+                <div>
+                  <input id="gift-voucher-pin-input" type="password" inputmode="text" placeholder="Voucher PIN / Password (if required)"
+                    onkeydown="if(event.key==='Enter'){event.preventDefault();redeemGiftVoucher();}"
+                    class="w-full px-3 py-2 bg-white border border-blue-200 rounded-full text-xs font-semibold outline-none focus:border-[#2874f0]" />
+                </div>
+                <div class="flex items-center justify-between gap-2 text-[11px]">
+                  <p id="gift-voucher-feedback" class="font-semibold text-slate-600"></p>
+                  <button type="button" id="gift-voucher-clear-btn" onclick="clearGiftVoucher()" class="hidden text-[10px] font-extrabold text-[#2874f0] hover:underline shrink-0">
+                    Remove
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -989,7 +1019,28 @@
       return { valid: true, discount, reason: "" };
     }
 
-    // Gift Voucher Redemption Helpers
+    // Gift Voucher Redemption Helpers (Collapsible Slide-Down + Optional PIN)
+    function hashPinSync(pin) {
+      const s = String(pin || "").trim();
+      let h = 2166136261;
+      for (let i = 0; i < s.length; i++) {
+        h ^= s.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return "fnv1a_" + (h >>> 0).toString(16).padStart(8, "0");
+    }
+
+    function toggleGiftVoucherPanel(forceOpen) {
+      const card = document.getElementById("gift-voucher-card");
+      const btn = document.getElementById("gift-voucher-toggle-btn");
+      if (!card) return;
+      const shouldOpen = typeof forceOpen === "boolean"
+        ? forceOpen
+        : !card.classList.contains("is-open");
+      card.classList.toggle("is-open", shouldOpen);
+      if (btn) btn.setAttribute("aria-expanded", String(shouldOpen));
+    }
+
     function syncGiftVoucherButton() {
       const btn = document.getElementById("gift-voucher-btn");
       const tick = document.getElementById("gift-voucher-tick");
@@ -1012,6 +1063,8 @@
       appliedGiftVoucher = null;
       const input = document.getElementById("gift-voucher-input");
       if (input) input.value = "";
+      const pinInput = document.getElementById("gift-voucher-pin-input");
+      if (pinInput) pinInput.value = "";
       const pill = document.getElementById("voucher-balance-pill");
       if (pill) pill.textContent = "eBuy Voucher";
       const fb = document.getElementById("gift-voucher-feedback");
@@ -1021,10 +1074,13 @@
     }
 
     async function redeemGiftVoucher() {
+      toggleGiftVoucherPanel(true);
       const input = document.getElementById("gift-voucher-input");
+      const pinInput = document.getElementById("gift-voucher-pin-input");
       const fb = document.getElementById("gift-voucher-feedback");
       const pill = document.getElementById("voucher-balance-pill");
       const code = String(input?.value || "").trim().toUpperCase();
+      const enteredPin = String(pinInput?.value || "").trim();
 
       if (!code) {
         clearGiftVoucher();
@@ -1067,6 +1123,27 @@
           syncGiftVoucherButton();
           refreshCheckoutPriceSummary();
           return;
+        }
+
+        // Optional PIN / Password verification (only if the voucher has a password set)
+        const storedHash = String(data.pin_hash || "").trim();
+        const requiresPin = Boolean(data.has_pin || storedHash);
+        if (requiresPin) {
+          if (!enteredPin) {
+            appliedGiftVoucher = null;
+            if (fb) { fb.textContent = "Please enter the Voucher PIN / Password."; fb.className = "font-bold text-rose-600"; }
+            pinInput?.focus();
+            syncGiftVoucherButton();
+            refreshCheckoutPriceSummary();
+            return;
+          }
+          if (storedHash && hashPinSync(enteredPin) !== storedHash) {
+            appliedGiftVoucher = null;
+            if (fb) { fb.textContent = "Incorrect Voucher PIN / Password."; fb.className = "font-bold text-rose-600"; }
+            syncGiftVoucherButton();
+            refreshCheckoutPriceSummary();
+            return;
+          }
         }
 
         const remaining = Number(data.remaining_balance || 0);
@@ -2804,6 +2881,7 @@
         refreshCheckoutPriceSummary();
       });
       syncGiftVoucherButton();
+      toggleGiftVoucherPanel(Boolean(appliedGiftVoucher));
       const pricing = computeCheckoutPricing();
       const upiId = SUPABASE_CONFIG.UPI_ID || "store@upi";
       document.getElementById("upi-pay-amount").textContent = `₹${pricing.totalAmount.toLocaleString("en-IN")}`;
