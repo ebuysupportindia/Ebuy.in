@@ -51,24 +51,27 @@
       pointer-events: auto;
     }
 
-    /* Coupon Circle + Scissor Cut Style */
+    /* Coupon Pill/Box Style (Matches Screenshot: Teal Dashed Border + Soft Mint Fill) */
     .coupon-dashed-chip {
       position: relative;
       display: inline-flex;
       align-items: center;
-      gap: 7px;
-      padding: 6px 14px 6px 8px;
-      border-radius: 9999px;
-      border: 1.5px dashed #14b8a6;
-      background: #f0fdfa;
+      justify-content: center;
+      gap: 6px;
+      min-width: 112px;
+      padding: 8px 14px;
+      border-radius: 6px;
+      border: 1.25px dashed #5eead4;
+      background: #e6f7f5;
       color: #0f172a;
       font-size: 11px;
       font-weight: 800;
-      letter-spacing: 0.03em;
-      transition: transform 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+      letter-spacing: 0.04em;
+      transition: transform 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
     }
     .coupon-dashed-chip:hover {
-      background: #ccfbf1;
+      background: #ccf5f0;
+      border-color: #14b8a6;
       transform: translateY(-1px);
     }
     .coupon-dashed-chip.coupon-active {
@@ -86,40 +89,7 @@
       opacity: 0.75;
     }
     .coupon-circle-badge {
-      position: relative;
-      width: 22px;
-      height: 22px;
-      border-radius: 9999px;
-      background: #ccfbf1;
-      color: #0f766e;
-      border: 1.5px dashed #0d9488;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 10px;
-      font-weight: 900;
-      flex-shrink: 0;
-    }
-    .coupon-circle-badge::before {
-      content: "✂";
-      position: absolute;
-      top: -9px;
-      right: -7px;
-      font-size: 9px;
-      line-height: 1;
-      color: #0f766e;
-      background: #ffffff;
-      border-radius: 9999px;
-      padding: 1px;
-    }
-    .coupon-dashed-chip.coupon-active .coupon-circle-badge {
-      background: #ffe500;
-      color: #0f172a;
-      border-style: solid;
-      border-color: #ffe500;
-    }
-    .coupon-dashed-chip.coupon-active .coupon-circle-badge::before {
-      color: #0f172a;
+      display: none;
     }
 
     @keyframes paymentPulse {
