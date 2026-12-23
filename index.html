@@ -360,7 +360,7 @@
         <button onclick="closeCheckout()" class="text-2xl font-bold text-white/80 hover:text-white leading-none px-1">&times;</button>
       </div>
 
-      <form id="checkout-form" oninput="autoSaveProfileFromCheckout()" onsubmit="placeOrder(event)" class="flex-1 flex flex-col min-h-0 overflow-hidden">
+      <form id="checkout-form" novalidate oninput="autoSaveProfileFromCheckout()" onsubmit="placeOrder(event)" class="flex-1 flex flex-col min-h-0 overflow-hidden">
         <div class="flex-1 overflow-y-auto overflow-x-hidden px-4 sm:px-6 py-4 space-y-3.5 md:space-y-0 md:grid md:grid-cols-2 md:gap-5">
           <div class="space-y-3 min-w-0">
             <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500">1. Delivery Details</div>
@@ -438,16 +438,16 @@
           <div class="space-y-3 min-w-0">
             <div class="text-xs font-extrabold uppercase tracking-wider text-[#1d4ed8]">2. Coupons &amp; Payment</div>
 
-            <!-- Coupons Card (Only FIRST200 & EXTRA50) -->
+            <!-- Coupons Card (100% Admin Panel / Supabase Synced) -->
             <div class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2.5 shadow-2xs">
               <div class="flex items-center justify-between gap-2">
                 <span class="text-xs font-extrabold text-slate-900">Coupons &amp; Bank Offers</span>
-                <span id="first200-status-pill" class="px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200 text-[10px] font-extrabold">
-                  FIRST200: 1st Order Only
+                <span id="coupon-sync-status-pill" class="px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200 text-[10px] font-extrabold">
+                  Admin Offers
                 </span>
               </div>
               <div class="flex gap-1.5">
-                <input id="coupon-code-input" type="text" placeholder="Enter coupon (FIRST200 or EXTRA50)"
+                <input id="coupon-code-input" type="text" placeholder="Enter admin coupon code"
                   oninput="syncCouponApplyButton()"
                   onkeydown="if(event.key==='Enter'){event.preventDefault();applyCouponCode();}"
                   class="flex-1 min-w-0 px-3 py-2 border border-slate-300 rounded-full text-xs font-bold uppercase outline-none focus:border-teal-600" />
@@ -457,20 +457,7 @@
                   <span id="coupon-apply-label">Apply</span>
                 </button>
               </div>
-              <div class="flex flex-wrap gap-2.5 pt-1">
-                <button type="button" id="coupon-chip-FIRST200" onclick="quickApplyCoupon('FIRST200')"
-                  class="coupon-dashed-chip">
-                  <span class="coupon-circle-badge">%</span>
-                  <span id="coupon-chip-FIRST200-label">FIRST200</span>
-                  <span id="coupon-chip-FIRST200-cond" class="coupon-cond">₹200 off &bull; 1st order only</span>
-                </button>
-                <button type="button" id="coupon-chip-EXTRA50" onclick="quickApplyCoupon('EXTRA50')"
-                  class="coupon-dashed-chip">
-                  <span class="coupon-circle-badge">%</span>
-                  <span>EXTRA50</span>
-                  <span class="coupon-cond">₹50 off &bull; Min ₹400</span>
-                </button>
-              </div>
+              <div id="admin-coupon-chips" class="flex flex-wrap gap-2.5 pt-1"></div>
               <p id="coupon-feedback" class="text-[11px] font-semibold text-slate-600"></p>
             </div>
 
@@ -515,14 +502,14 @@
                     REQUIRED
                   </span>
                 </div>
-                <select id="cust-payment" required onchange="toggleUpiBox()"
+                <select id="cust-payment" onchange="toggleUpiBox()"
                   class="w-full px-3.5 py-2.5 border-2 border-[#2874f0]/75 rounded-xl text-sm bg-white font-extrabold text-slate-900 shadow-2xs focus:border-[#1d4ed8] focus:ring-2 focus:ring-[#2874f0]/25 outline-none transition">
                   <option value="">-- Choose Payment Mode (UPI / COD) --</option>
                   <option value="UPI">1. UPI Payment (Recommended - Instant Pay)</option>
                   <option value="COD">2. Cash on Delivery (COD)</option>
                 </select>
                 <p id="payment-mode-hint" class="text-[11px] font-bold text-amber-700">
-                  Please select UPI or Cash on Delivery (COD) before placing your order.
+                  Smart check: Tap UPI (Instant) or COD above to continue.
                 </p>
               </div>
 
@@ -741,7 +728,7 @@
     const HEAVY_DEAL_ALERT_KEY = "ebuy_heavy_deal_alert_v1";
     const PRODUCTS_CACHE_KEY = "ebuy_products_cache_v1";
     const PRODUCTS_CACHE_TTL_MS = 3 * 60 * 1000;
-    const FIRST200_USED_STORAGE_KEY = "ebuy_first200_used_users_v1";
+    const COUPON_USAGE_STORAGE_KEY = "ebuy_coupon_usage_v1";
     const STORE_COUPONS_KEY = "ebuy_store_coupons_v1";
     const STORE_FEES_KEY = "ebuy_store_fees_v1";
     const SVG_STROKE = `stroke="#0f172a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`;
@@ -764,10 +751,6 @@
     };
     const DEFAULT_CATEGORY_ICON = `<svg viewBox="0 0 36 36" class="w-7 h-7" fill="none"><rect x="8.5" y="11" width="19" height="17" rx="2.5" ${SVG_STROKE}/><rect x="9.2" y="23.5" width="17.6" height="3.8" rx="1" fill="#ffe500"/><path d="M14 11V9a4 4 0 0 1 8 0v2" ${SVG_STROKE}/></svg>`;
 
-    const FALLBACK_STORE_COUPONS = [
-      { code: "FIRST200", type: "flat", value: 200, min_order: 0, max_discount: 200, subtitle: "₹200 off • 1st order only", first_order_only: true, active: true },
-      { code: "EXTRA50", type: "flat", value: 50, min_order: 400, max_discount: 50, subtitle: "₹50 off • Min ₹400", first_order_only: false, active: true }
-    ];
     const FALLBACK_STORE_FEES = {
       platform_fee: 23,
       handling_fee: 0,
@@ -778,7 +761,8 @@
       show_zero_as_free: true
     };
 
-    let syncedStoreCoupons = [...FALLBACK_STORE_COUPONS];
+    // No hardcoded coupons in index — strictly populated from Admin Panel / Supabase
+    let syncedStoreCoupons = [];
     let syncedStoreFees = { ...FALLBACK_STORE_FEES };
 
     let db = null;
@@ -807,19 +791,63 @@
     let promoTouchStartY = 0;
     let ordersRequestSeq = 0;
 
-    // Coupon State (Only FIRST200 & EXTRA50, synced with Admin Panel/Supabase)
-    let appliedCoupon = null; // { code, label, discount, minSubtotal, firstOrderOnly }
-    let first200UsedUsers = readJsonSafe(FIRST200_USED_STORAGE_KEY, {});
+    let appliedCoupon = null;
+    let couponUsageMap = readJsonSafe(COUPON_USAGE_STORAGE_KEY, {});
+
+    function normalizeAdminCoupon(raw) {
+      if (!raw || typeof raw !== "object") return null;
+      const code = String(raw.code || raw.coupon_code || raw.name || "").trim().toUpperCase();
+      if (!code) return null;
+      const isActive = raw.active !== false && raw.is_active !== false && String(raw.status || "active").toLowerCase() !== "inactive";
+      if (!isActive) return null;
+
+      const rawType = String(raw.type || raw.discount_type || "flat").toLowerCase();
+      const type = rawType.includes("pct") || rawType.includes("percent") ? "percent" : "flat";
+      const value = Number(raw.value ?? raw.discount_value ?? raw.amount ?? raw.discount ?? 0) || 0;
+      const minOrder = Number(raw.min_order ?? raw.min_subtotal ?? raw.min_cart ?? 0) || 0;
+      const maxDiscount = Number(raw.max_discount ?? raw.max_cap ?? (type === "flat" ? value : 0)) || 0;
+      const firstOrderOnly = Boolean(raw.first_order_only ?? raw.firstOrderOnly ?? false);
+      const maxUsesPerUser = Number(raw.max_uses_per_user ?? raw.per_user_limit ?? (firstOrderOnly ? 1 : 0)) || 0;
+
+      const defaultSub = type === "percent"
+        ? `${value}% off${minOrder > 0 ? ` • Min ₹${minOrder}` : ""}`
+        : `₹${value} off${minOrder > 0 ? ` • Min ₹${minOrder}` : firstOrderOnly ? " • 1st order only" : ""}`;
+
+      return {
+        code,
+        type,
+        value,
+        min_order: minOrder,
+        max_discount: maxDiscount,
+        first_order_only: firstOrderOnly,
+        max_uses_per_user: maxUsesPerUser,
+        subtitle: String(raw.subtitle || raw.description || defaultSub).trim(),
+        active: true
+      };
+    }
+
+    function extractCouponsFromPayload(raw) {
+      if (!raw) return [];
+      if (Array.isArray(raw)) return raw;
+      if (typeof raw === "string") {
+        try { return extractCouponsFromPayload(JSON.parse(raw)); } catch (_e) { return []; }
+      }
+      if (typeof raw === "object") {
+        if (Array.isArray(raw.coupons)) return raw.coupons;
+        if (Array.isArray(raw.items)) return raw.items;
+        return Object.entries(raw).map(([k, v]) => (typeof v === "object" ? { code: k, ...v } : null)).filter(Boolean);
+      }
+      return [];
+    }
 
     async function loadSyncedStoreCouponsAndFees(dbClient) {
-      let coupons = FALLBACK_STORE_COUPONS;
+      let coupons = [];
       let fees = { ...FALLBACK_STORE_FEES };
 
       try {
         const rawC = localStorage.getItem(STORE_COUPONS_KEY);
         if (rawC) {
-          const parsedC = JSON.parse(rawC);
-          if (Array.isArray(parsedC) && parsedC.length) coupons = parsedC;
+          coupons = extractCouponsFromPayload(rawC).map(normalizeAdminCoupon).filter(Boolean);
         }
       } catch (_e) {}
 
@@ -834,9 +862,12 @@
             dbClient.from("coupons").select("*").eq("active", true),
             dbClient.from("store_settings").select("*").eq("key", "checkout_fees").maybeSingle()
           ]);
-          if (Array.isArray(cData) && cData.length) {
-            coupons = cData;
-            localStorage.setItem(STORE_COUPONS_KEY, JSON.stringify(coupons));
+          if (Array.isArray(cData)) {
+            const dbCoupons = cData.map(normalizeAdminCoupon).filter(Boolean);
+            if (dbCoupons.length) {
+              coupons = dbCoupons;
+              localStorage.setItem(STORE_COUPONS_KEY, JSON.stringify(dbCoupons));
+            }
           }
           if (fData?.value && typeof fData.value === "object") {
             fees = { ...fees, ...fData.value };
@@ -845,50 +876,14 @@
         } catch (_e) {}
       }
 
-      syncedStoreCoupons = coupons.filter(c => c && c.active !== false);
+      syncedStoreCoupons = coupons;
       syncedStoreFees = { ...FALLBACK_STORE_FEES, ...(fees || {}) };
       return { coupons: syncedStoreCoupons, fees: syncedStoreFees };
     }
 
     function getSyncedCouponRule(code) {
       const target = String(code || "").trim().toUpperCase();
-      const found = (syncedStoreCoupons || []).find(c => String(c?.code || "").trim().toUpperCase() === target);
-      if (found) return found;
-      return FALLBACK_STORE_COUPONS.find(c => c.code === target) || null;
-    }
-
-    function calculateSyncedCouponDiscount(coupon, subtotal, isFirstOrder = false) {
-      if (!coupon || coupon.active === false) return { valid: false, discount: 0, reason: "Invalid coupon" };
-      if (coupon.first_order_only && !isFirstOrder) return { valid: false, discount: 0, reason: "1st order only" };
-      const minOrder = Number(coupon.min_order || 0);
-      if (subtotal < minOrder) return { valid: false, discount: 0, reason: `Min ₹${minOrder}` };
-
-      let discount = coupon.type === "percent"
-        ? (subtotal * Number(coupon.value || 0)) / 100
-        : Number(coupon.value || 0);
-
-      const cap = Number(coupon.max_discount || 0);
-      if (cap > 0) discount = Math.min(discount, cap);
-      discount = Math.max(0, Math.min(subtotal, Math.round(discount)));
-      return { valid: true, discount, reason: "" };
-    }
-
-    function validatePaymentModeSmart(selectEl, errEl) {
-      const val = String(selectEl?.value || "").trim();
-      if (!val) {
-        selectEl?.setCustomValidity("");
-        if (errEl) {
-          errEl.textContent = "Please choose UPI or COD to continue.";
-          errEl.classList.remove("hidden");
-        }
-        selectEl?.classList.add("ring-2", "ring-rose-400");
-        selectEl?.focus();
-        return false;
-      }
-      selectEl?.setCustomValidity("");
-      if (errEl) errEl.classList.add("hidden");
-      selectEl?.classList.remove("ring-2", "ring-rose-400");
-      return true;
+      return (syncedStoreCoupons || []).find(c => String(c?.code || "").trim().toUpperCase() === target) || null;
     }
 
     function getUserCouponKey(emailOverride, phoneOverride) {
@@ -910,23 +905,63 @@
       return "guest:default";
     }
 
-    function hasUserUsedFirst200(emailOverride, phoneOverride) {
+    function getCouponUsageCount(code, emailOverride, phoneOverride) {
+      const c = String(code || "").trim().toUpperCase();
+      if (!c) return 0;
       const key = getUserCouponKey(emailOverride, phoneOverride);
-      if (first200UsedUsers[key]) return true;
-      const email = String(emailOverride || document.getElementById("cust-email")?.value || currentUser?.email || savedCustomer?.email || "").trim().toLowerCase();
-      if (email && first200UsedUsers[`email:${email}`]) return true;
-      const phone = String(phoneOverride || document.getElementById("cust-phone")?.value || savedCustomer?.phone || "").replace(/\D/g, "");
-      if (phone && first200UsedUsers[`phone:${phone}`]) return true;
-      return false;
+      const countByKey = Number(couponUsageMap?.[c]?.[key] || 0);
+      const guestCount = Number(couponUsageMap?.[c]?.["guest:default"] || 0);
+      return Math.max(countByKey, key === "guest:default" ? guestCount : 0);
     }
 
-    function markFirst200Used(emailOverride, phoneOverride) {
-      const email = String(emailOverride || currentUser?.email || savedCustomer?.email || "").trim().toLowerCase();
-      const phone = String(phoneOverride || savedCustomer?.phone || "").replace(/\D/g, "");
-      if (email) first200UsedUsers[`email:${email}`] = new Date().toISOString();
-      if (phone) first200UsedUsers[`phone:${phone}`] = new Date().toISOString();
-      first200UsedUsers["guest:default"] = new Date().toISOString();
-      localStorage.setItem(FIRST200_USED_STORAGE_KEY, JSON.stringify(first200UsedUsers));
+    function markCouponUsed(code, emailOverride, phoneOverride) {
+      const c = String(code || "").trim().toUpperCase();
+      if (!c) return;
+      const key = getUserCouponKey(emailOverride, phoneOverride);
+      couponUsageMap[c] = couponUsageMap[c] || {};
+      couponUsageMap[c][key] = Number(couponUsageMap[c][key] || 0) + 1;
+      couponUsageMap[c]["guest:default"] = Number(couponUsageMap[c]["guest:default"] || 0) + 1;
+      localStorage.setItem(COUPON_USAGE_STORAGE_KEY, JSON.stringify(couponUsageMap));
+    }
+
+    function calculateSyncedCouponDiscount(coupon, subtotal, usageCount = 0) {
+      if (!coupon || coupon.active === false) return { valid: false, discount: 0, reason: "Invalid coupon" };
+      if (coupon.first_order_only && usageCount > 0) return { valid: false, discount: 0, reason: "Already used • 1st order only" };
+      if (coupon.max_uses_per_user > 0 && usageCount >= coupon.max_uses_per_user) {
+        return { valid: false, discount: 0, reason: "Usage limit reached" };
+      }
+      const minOrder = Number(coupon.min_order || 0);
+      if (subtotal < minOrder) return { valid: false, discount: 0, reason: `Min ₹${minOrder}` };
+
+      let discount = coupon.type === "percent"
+        ? (subtotal * Number(coupon.value || 0)) / 100
+        : Number(coupon.value || 0);
+
+      const cap = Number(coupon.max_discount || 0);
+      if (cap > 0) discount = Math.min(discount, cap);
+      discount = Math.max(0, Math.min(subtotal, Math.round(discount)));
+      return { valid: true, discount, reason: "" };
+    }
+
+    function validatePaymentModeSmart(selectEl, errEl) {
+      const val = String(selectEl?.value || "").trim();
+      const card = document.getElementById("payment-method-card");
+      if (!val) {
+        selectEl?.setCustomValidity("");
+        if (errEl) {
+          errEl.textContent = "Smart check: Choose UPI (Instant) or Cash on Delivery (COD) above.";
+          errEl.className = "text-[11px] font-bold text-amber-700";
+          errEl.classList.remove("hidden");
+        }
+        card?.classList.add("payment-mode-alert");
+        selectEl?.classList.add("ring-2", "ring-amber-400");
+        selectEl?.scrollIntoView({ behavior: "smooth", block: "center" });
+        return false;
+      }
+      selectEl?.setCustomValidity("");
+      card?.classList.remove("payment-mode-alert");
+      selectEl?.classList.remove("ring-2", "ring-amber-400", "ring-rose-400");
+      return true;
     }
 
     function getCartItemEtaLabel(idx = 0) {
@@ -945,10 +980,10 @@
       const mrpDiscount = Math.max(0, totalMrp - subtotal);
 
       let couponDiscount = 0;
-      const usedFirst200 = hasUserUsedFirst200();
       if (appliedCoupon && subtotal > 0) {
         const rule = getSyncedCouponRule(appliedCoupon.code);
-        const calc = calculateSyncedCouponDiscount(rule, subtotal, !usedFirst200);
+        const usedCount = getCouponUsageCount(appliedCoupon.code);
+        const calc = calculateSyncedCouponDiscount(rule, subtotal, usedCount);
         if (calc.valid) {
           couponDiscount = calc.discount;
         }
@@ -972,7 +1007,6 @@
         subtotal,
         mrpDiscount,
         couponDiscount,
-        usedFirst200,
         platformFee,
         handlingFee,
         deliveryFee,
@@ -998,41 +1032,44 @@
     }
 
     function syncCouponChipsUi() {
+      const container = document.getElementById("admin-coupon-chips");
+      const pill = document.getElementById("coupon-sync-status-pill");
       const activeCode = appliedCoupon?.code || "";
-      const usedFirst200 = hasUserUsedFirst200();
-      const firstRule = getSyncedCouponRule("FIRST200") || FALLBACK_STORE_COUPONS[0];
-      const extraRule = getSyncedCouponRule("EXTRA50") || FALLBACK_STORE_COUPONS[1];
+      const list = Array.isArray(syncedStoreCoupons) ? syncedStoreCoupons : [];
 
-      const chipFirst = document.getElementById("coupon-chip-FIRST200");
-      const chipFirstLabel = document.getElementById("coupon-chip-FIRST200-label");
-      const chipFirstCond = document.getElementById("coupon-chip-FIRST200-cond");
-      const statusPill = document.getElementById("first200-status-pill");
-
-      if (chipFirst) {
-        chipFirst.classList.toggle("coupon-active", activeCode === "FIRST200");
-        chipFirst.classList.toggle("coupon-used", usedFirst200 && activeCode !== "FIRST200");
-      }
-      if (chipFirstLabel) {
-        chipFirstLabel.textContent = usedFirst200 ? "FIRST200 (Used)" : "FIRST200";
-      }
-      if (chipFirstCond) {
-        chipFirstCond.textContent = usedFirst200
-          ? "Already used • 1st order only"
-          : (firstRule?.subtitle || `₹${Number(firstRule?.value || 200)} off • 1st order only`);
-      }
-      if (statusPill) {
-        statusPill.textContent = usedFirst200 ? "FIRST200 Used" : "FIRST200: 1st Order Only";
-        statusPill.className = usedFirst200
-          ? "px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-extrabold"
-          : "px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200 text-[10px] font-extrabold";
+      if (pill) {
+        pill.textContent = list.length ? `${list.length} Admin Offer${list.length > 1 ? "s" : ""}` : "No Admin Coupon";
+        pill.className = list.length
+          ? "px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200 text-[10px] font-extrabold"
+          : "px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-extrabold";
       }
 
-      const chipExtra = document.getElementById("coupon-chip-EXTRA50");
-      if (chipExtra) {
-        chipExtra.classList.toggle("coupon-active", activeCode === "EXTRA50");
-        const condEl = chipExtra.querySelector(".coupon-cond");
-        if (condEl && extraRule?.subtitle) condEl.textContent = extraRule.subtitle;
+      if (!container) return;
+      if (!list.length) {
+        container.innerHTML = `<div class="w-full text-[11px] text-slate-500 font-semibold py-1">No active coupons published from Admin Panel yet.</div>`;
+        syncCouponApplyButton();
+        return;
       }
+
+      container.innerHTML = list.map((c) => {
+        const usedCount = getCouponUsageCount(c.code);
+        const isUsed = (c.first_order_only && usedCount > 0) || (c.max_uses_per_user > 0 && usedCount >= c.max_uses_per_user);
+        const isActive = activeCode === c.code;
+        const cls = [
+          "coupon-dashed-chip",
+          isActive ? "coupon-active" : "",
+          isUsed && !isActive ? "coupon-used" : ""
+        ].filter(Boolean).join(" ");
+        const condText = isUsed ? "Already used" : c.subtitle;
+        return `
+          <button type="button" id="coupon-chip-${c.code}" onclick="quickApplyCoupon('${c.code.replace(/'/g, "\\'")}')" class="${cls}">
+            <span class="coupon-circle-badge">%</span>
+            <span>${isUsed ? `${c.code} (Used)` : c.code}</span>
+            <span class="coupon-cond">${condText}</span>
+          </button>
+        `;
+      }).join("");
+
       syncCouponApplyButton();
     }
 
@@ -1053,49 +1090,39 @@
       const subtotal = cart.reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 1), 0);
       const rule = getSyncedCouponRule(rawCode);
 
-      if (rawCode === "FIRST200" && rule) {
-        if (hasUserUsedFirst200()) {
-          appliedCoupon = null;
-          if (feedback) {
-            feedback.textContent = "FIRST200 coupon aap pehle hi use kar chuke hain — ab dobara use nahi ho sakta. Try EXTRA50.";
-            feedback.className = "text-[11px] font-bold text-rose-600";
-          }
-        } else {
-          const calc = calculateSyncedCouponDiscount(rule, subtotal, true);
-          appliedCoupon = {
-            code: "FIRST200",
-            label: "FIRST200",
-            discount: calc.discount || Number(rule.value || 200),
-            minSubtotal: Number(rule.min_order || 0),
-            firstOrderOnly: Boolean(rule.first_order_only ?? true)
-          };
-          if (feedback) {
-            feedback.textContent = "✓ Applied FIRST200 (1st order only, 1-time use).";
-            feedback.className = "text-[11px] font-bold text-teal-800";
-          }
+      if (!rule) {
+        appliedCoupon = null;
+        if (feedback) {
+          feedback.textContent = syncedStoreCoupons.length
+            ? `Invalid coupon code. Available: ${syncedStoreCoupons.map(c => c.code).join(", ")}.`
+            : "Coupon not found in Admin Panel.";
+          feedback.className = "text-[11px] font-bold text-rose-600";
         }
-      } else if (rawCode === "EXTRA50" && rule) {
-        const minOrder = Number(rule.min_order ?? 400);
-        if (subtotal < minOrder) {
-          appliedCoupon = null;
-          if (feedback) { feedback.textContent = `EXTRA50 requires minimum order of ₹${minOrder}.`; feedback.className = "text-[11px] font-bold text-rose-600"; }
-        } else {
-          const calc = calculateSyncedCouponDiscount(rule, subtotal, !hasUserUsedFirst200());
-          appliedCoupon = {
-            code: "EXTRA50",
-            label: "EXTRA50",
-            discount: calc.discount || Number(rule.value || 50),
-            minSubtotal: minOrder,
-            firstOrderOnly: Boolean(rule.first_order_only ?? false)
-          };
-          if (feedback) {
-            feedback.textContent = "✓ Applied EXTRA50!";
-            feedback.className = "text-[11px] font-bold text-teal-800";
-          }
+        syncCouponChipsUi();
+        refreshCheckoutPriceSummary();
+        return;
+      }
+
+      const usedCount = getCouponUsageCount(rule.code);
+      const calc = calculateSyncedCouponDiscount(rule, subtotal, usedCount);
+      if (!calc.valid) {
+        appliedCoupon = null;
+        if (feedback) {
+          feedback.textContent = `${rule.code}: ${calc.reason}.`;
+          feedback.className = "text-[11px] font-bold text-rose-600";
         }
       } else {
-        appliedCoupon = null;
-        if (feedback) { feedback.textContent = "Invalid coupon code. Try FIRST200 or EXTRA50."; feedback.className = "text-[11px] font-bold text-rose-600"; }
+        appliedCoupon = {
+          code: rule.code,
+          label: rule.code,
+          discount: calc.discount,
+          minSubtotal: rule.min_order,
+          firstOrderOnly: rule.first_order_only
+        };
+        if (feedback) {
+          feedback.textContent = `✓ Applied ${rule.code} (₹${calc.discount.toLocaleString("en-IN")} off).`;
+          feedback.className = "text-[11px] font-bold text-teal-800";
+        }
       }
 
       syncCouponChipsUi();
@@ -1585,6 +1612,16 @@
         }
       }, { passive: true });
     })();
+
+    // Cross-tab live sync when Admin Panel updates coupons or fees in localStorage
+    window.addEventListener("storage", (e) => {
+      if (e.key === STORE_COUPONS_KEY || e.key === STORE_FEES_KEY || e.key === COUPON_USAGE_STORAGE_KEY) {
+        loadSyncedStoreCouponsAndFees(db).then(() => {
+          syncCouponChipsUi();
+          refreshCheckoutPriceSummary();
+        });
+      }
+    });
 
     function autoSaveProfileFromCheckout() {
       const next = {
@@ -2543,13 +2580,13 @@
           badge.className = "px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold tracking-wide shadow-2xs shrink-0";
         }
         if (hint) {
-          hint.textContent = "Please select UPI or Cash on Delivery (COD) before placing your order.";
+          hint.textContent = "Smart check: Tap UPI (Instant) or Cash on Delivery (COD) above.";
           hint.className = "text-[11px] font-bold text-amber-700";
         }
         return;
       }
 
-      card?.classList.remove("payment-mode-alert", "ring-2", "ring-rose-400");
+      card?.classList.remove("payment-mode-alert", "ring-2", "ring-rose-400", "ring-amber-400");
       if (badge) {
         badge.textContent = method === "UPI" ? "INSTANT UPI" : "COD SELECTED";
         badge.className = method === "UPI"
@@ -2577,7 +2614,7 @@
         });
       }
       document.getElementById("cust-payment").value = "";
-      document.getElementById("payment-method-card")?.classList.remove("payment-mode-alert", "ring-2", "ring-rose-400");
+      document.getElementById("payment-method-card")?.classList.remove("payment-mode-alert", "ring-2", "ring-rose-400", "ring-amber-400");
       document.getElementById("upi-ref-input").value = "";
       upiVerifiedPaid = false;
       verifiedUpiRef = "";
@@ -2776,8 +2813,8 @@
       document.getElementById("upi-confirm-modal").classList.add("hidden");
       syncBodyScrollLock();
 
-      if (orderPayload.coupon_code === "FIRST200") {
-        markFirst200Used(orderPayload.customer_email, orderPayload.phone);
+      if (orderPayload.coupon_code) {
+        markCouponUsed(orderPayload.coupon_code, orderPayload.customer_email, orderPayload.phone);
       }
       appliedCoupon = null;
       syncCouponChipsUi();
@@ -2886,20 +2923,30 @@
       e.preventDefault();
       if (!cart.length) return showEbuyToast("Your cart is empty.", "error");
 
+      const name = (document.getElementById("cust-name")?.value || "").trim();
+      const email = (document.getElementById("cust-email")?.value || "").trim();
+      const phone = (document.getElementById("cust-phone")?.value || "").replace(/\D/g, "");
       const house = (document.getElementById("cust-house")?.value || "").trim();
       const street = (document.getElementById("cust-street")?.value || "").trim();
       const nearby = (document.getElementById("cust-nearby")?.value || "").trim();
-      if (!house || !street || !nearby) {
-        return showEbuyToast("House Number, Street Number, and Nearby are required.", "error");
+      const address = (document.getElementById("cust-address")?.value || "").trim();
+      const city = (document.getElementById("cust-city")?.value || "").trim();
+      const pincode = (document.getElementById("cust-pincode")?.value || "").replace(/\D/g, "");
+
+      if (!name || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return showEbuyToast("Please enter valid customer name and email.", "error");
+      }
+      if (phone.length !== 10) {
+        return showEbuyToast("Please enter a valid 10-digit mobile number.", "error");
+      }
+      if (!house || !street || !nearby || !address || !city || pincode.length !== 6) {
+        return showEbuyToast("Please complete all delivery address fields & 6-digit PIN.", "error");
       }
 
       const paymentSelect = document.getElementById("cust-payment");
       const paymentHint = document.getElementById("payment-mode-hint");
       if (!validatePaymentModeSmart(paymentSelect, paymentHint)) {
-        const card = document.getElementById("payment-method-card");
-        card?.classList.add("payment-mode-alert");
-        card?.scrollIntoView({ behavior: "smooth", block: "center" });
-        return showEbuyToast("Please select a payment mode (UPI or COD) first.", "error");
+        return showEbuyToast("Tap UPI or COD in Select Payment Mode to continue.", "error");
       }
       const method = paymentSelect.value;
 
@@ -2934,8 +2981,8 @@
         const { error } = await db.from("orders").insert([dbPayload]);
         if (error) return showEbuyToast(error.message, "error");
 
-        if (payload.coupon_code === "FIRST200") {
-          markFirst200Used(payload.customer_email, payload.phone);
+        if (payload.coupon_code) {
+          markCouponUsed(payload.coupon_code, payload.customer_email, payload.phone);
         }
         appliedCoupon = null;
         syncCouponChipsUi();
@@ -3344,6 +3391,10 @@
     setInterval(() => {
       if (document.visibilityState === "visible" && db) {
         loadProducts(false);
+        loadSyncedStoreCouponsAndFees(db).then(() => {
+          syncCouponChipsUi();
+          refreshCheckoutPriceSummary();
+        });
       }
     }, HEAVY_DEAL_INTERVAL_MS);
   </script>
