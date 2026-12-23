@@ -146,6 +146,11 @@
       border-color: #f59e0b !important;
       animation: paymentPulse 1.4s ease-in-out infinite;
     }
+    .field-missing-focus {
+      border-color: #dc2626 !important;
+      background-color: #fef2f2 !important;
+      box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.16) !important;
+    }
   </style>
 </head>
 <body class="text-slate-900 pb-24">
@@ -391,7 +396,7 @@
         <button onclick="closeCheckout()" class="text-2xl font-bold text-white/80 hover:text-white leading-none px-1">&times;</button>
       </div>
 
-      <form id="checkout-form" novalidate oninput="autoSaveProfileFromCheckout()" onsubmit="placeOrder(event)" class="flex-1 flex flex-col min-h-0 overflow-hidden">
+      <form id="checkout-form" novalidate oninput="clearFieldMissingHighlight(event); autoSaveProfileFromCheckout();" onsubmit="placeOrder(event)" class="flex-1 flex flex-col min-h-0 overflow-hidden">
         <div class="flex-1 overflow-y-auto overflow-x-hidden px-4 sm:px-6 py-4 space-y-3.5 md:space-y-0 md:grid md:grid-cols-2 md:gap-5">
           <div class="space-y-3 min-w-0">
             <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500">1. Delivery Details</div>
@@ -579,7 +584,7 @@
                     REQUIRED
                   </span>
                 </div>
-                <select id="cust-payment" onchange="toggleUpiBox()"
+                <select id="cust-payment" onchange="clearFieldMissingHighlight({ target: this }); toggleUpiBox();"
                   class="w-full px-3.5 py-2.5 border-2 border-[#2874f0]/75 rounded-xl text-sm bg-white font-extrabold text-slate-900 shadow-2xs focus:border-[#1d4ed8] focus:ring-2 focus:ring-[#2874f0]/25 outline-none transition">
                   <option value="">-- Choose Payment Mode (UPI / COD) --</option>
                   <option value="UPI">1. UPI Payment (Recommended - Instant Pay)</option>
@@ -869,6 +874,25 @@
     let appliedCoupon = null;
     let appliedGiftVoucher = null; // { code, remainingBalance, amountUsed, expiresAt }
     let couponUsageMap = readJsonSafe(COUPON_USAGE_STORAGE_KEY, {});
+
+    function clearFieldMissingHighlight(e) {
+      const target = e?.target;
+      if (!target) return;
+      target.classList.remove("field-missing-focus", "ring-2", "ring-rose-400", "ring-amber-400");
+    }
+
+    function focusMissingCheckoutField(el) {
+      if (!el) return;
+      const form = document.getElementById("checkout-form");
+      form?.querySelectorAll(".field-missing-focus").forEach(n => n.classList.remove("field-missing-focus"));
+      el.classList.add("field-missing-focus");
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      try {
+        el.focus({ preventScroll: true });
+      } catch (_e) {
+        el.focus();
+      }
+    }
 
     function normalizeAdminCoupon(raw) {
       if (!raw || typeof raw !== "object") return null;
@@ -1212,6 +1236,7 @@
         card?.classList.add("payment-mode-alert");
         selectEl?.classList.add("ring-2", "ring-amber-400");
         selectEl?.scrollIntoView({ behavior: "smooth", block: "center" });
+        try { selectEl?.focus({ preventScroll: true }); } catch (_e) { selectEl?.focus(); }
         return false;
       }
       selectEl?.setCustomValidity("");
@@ -2739,9 +2764,9 @@
       const addrEl = document.getElementById("cust-address");
       const cityEl = document.getElementById("cust-city");
       const pinEl = document.getElementById("cust-pincode");
-      if (address && addrEl) addrEl.value = address;
-      if (city && cityEl) cityEl.value = city;
-      if (pincode && pinEl) pinEl.value = pincode;
+      if (address && addrEl) { addrEl.value = address; addrEl.classList.remove("field-missing-focus"); }
+      if (city && cityEl) { cityEl.value = city; cityEl.classList.remove("field-missing-focus"); }
+      if (pincode && pinEl) { pinEl.value = pincode; pinEl.classList.remove("field-missing-focus"); }
       currentExactLocation = [address, city, pincode ? `- ${pincode}` : ""]
         .filter(Boolean)
         .join(", ")
@@ -2869,6 +2894,7 @@
           if (el && savedCustomer[k]) el.value = savedCustomer[k];
         });
       }
+      document.getElementById("checkout-form")?.querySelectorAll(".field-missing-focus").forEach(n => n.classList.remove("field-missing-focus"));
       document.getElementById("cust-payment").value = "";
       document.getElementById("payment-method-card")?.classList.remove("payment-mode-alert", "ring-2", "ring-rose-400", "ring-amber-400");
       document.getElementById("upi-ref-input").value = "";
@@ -3196,32 +3222,42 @@
 
     async function placeOrder(e) {
       e.preventDefault();
-      if (!cart.length) return showEbuyToast("Your cart is empty.", "error");
+      if (!cart.length) return;
 
-      const name = (document.getElementById("cust-name")?.value || "").trim();
-      const email = (document.getElementById("cust-email")?.value || "").trim();
-      const phone = (document.getElementById("cust-phone")?.value || "").replace(/\D/g, "");
-      const house = (document.getElementById("cust-house")?.value || "").trim();
-      const street = (document.getElementById("cust-street")?.value || "").trim();
-      const nearby = (document.getElementById("cust-nearby")?.value || "").trim();
-      const address = (document.getElementById("cust-address")?.value || "").trim();
-      const city = (document.getElementById("cust-city")?.value || "").trim();
-      const pincode = (document.getElementById("cust-pincode")?.value || "").replace(/\D/g, "");
+      const nameEl = document.getElementById("cust-name");
+      const emailEl = document.getElementById("cust-email");
+      const phoneEl = document.getElementById("cust-phone");
+      const houseEl = document.getElementById("cust-house");
+      const streetEl = document.getElementById("cust-street");
+      const nearbyEl = document.getElementById("cust-nearby");
+      const addressEl = document.getElementById("cust-address");
+      const cityEl = document.getElementById("cust-city");
+      const pincodeEl = document.getElementById("cust-pincode");
 
-      if (!name || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        return showEbuyToast("Please enter valid customer name and email.", "error");
-      }
-      if (phone.length !== 10) {
-        return showEbuyToast("Please enter a valid 10-digit mobile number.", "error");
-      }
-      if (!house || !street || !nearby || !address || !city || pincode.length !== 6) {
-        return showEbuyToast("Please complete all delivery address fields & 6-digit PIN.", "error");
-      }
+      const name = (nameEl?.value || "").trim();
+      const email = (emailEl?.value || "").trim();
+      const phone = (phoneEl?.value || "").replace(/\D/g, "");
+      const house = (houseEl?.value || "").trim();
+      const street = (streetEl?.value || "").trim();
+      const nearby = (nearbyEl?.value || "").trim();
+      const address = (addressEl?.value || "").trim();
+      const city = (cityEl?.value || "").trim();
+      const pincode = (pincodeEl?.value || "").replace(/\D/g, "");
+
+      if (!name) return focusMissingCheckoutField(nameEl);
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return focusMissingCheckoutField(emailEl);
+      if (phone.length !== 10) return focusMissingCheckoutField(phoneEl);
+      if (!house) return focusMissingCheckoutField(houseEl);
+      if (!street) return focusMissingCheckoutField(streetEl);
+      if (!nearby) return focusMissingCheckoutField(nearbyEl);
+      if (!address) return focusMissingCheckoutField(addressEl);
+      if (!city) return focusMissingCheckoutField(cityEl);
+      if (pincode.length !== 6) return focusMissingCheckoutField(pincodeEl);
 
       const paymentSelect = document.getElementById("cust-payment");
       const paymentHint = document.getElementById("payment-mode-hint");
       if (!validatePaymentModeSmart(paymentSelect, paymentHint)) {
-        return showEbuyToast("Tap UPI or COD in Select Payment Mode to continue.", "error");
+        return;
       }
       const method = paymentSelect.value;
 
