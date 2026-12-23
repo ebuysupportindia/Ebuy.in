@@ -85,6 +85,15 @@
       color: #94a3b8;
       opacity: 0.75;
     }
+
+    @keyframes paymentPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45); }
+      50% { box-shadow: 0 0 0 6px rgba(245, 158, 11, 0); }
+    }
+    .payment-mode-alert {
+      border-color: #f59e0b !important;
+      animation: paymentPulse 1.4s ease-in-out infinite;
+    }
   </style>
 </head>
 <body class="text-slate-900 pb-24">
@@ -408,7 +417,7 @@
           <div class="space-y-3 min-w-0">
             <div class="text-xs font-extrabold uppercase tracking-wider text-[#1d4ed8]">2. Coupons &amp; Payment</div>
 
-            <!-- Coupons Card (Points System Removed; FIRST200 One-Time Per User) -->
+            <!-- Coupons Card (Only FIRST200 & EXTRA50) -->
             <div class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2.5 shadow-2xs">
               <div class="flex items-center justify-between gap-2">
                 <span class="text-xs font-extrabold text-slate-900">Coupons &amp; Bank Offers</span>
@@ -417,7 +426,7 @@
                 </span>
               </div>
               <div class="flex gap-1.5">
-                <input id="coupon-code-input" type="text" placeholder="Enter coupon (e.g. FIRST200, EXTRA50)"
+                <input id="coupon-code-input" type="text" placeholder="Enter coupon (FIRST200 or EXTRA50)"
                   onkeydown="if(event.key==='Enter'){event.preventDefault();applyCouponCode();}"
                   class="flex-1 min-w-0 px-3 py-2 border border-slate-300 rounded-full text-xs font-bold uppercase outline-none focus:border-teal-600" />
                 <button type="button" onclick="applyCouponCode()" id="coupon-apply-btn"
@@ -429,12 +438,12 @@
                 <button type="button" id="coupon-chip-FIRST200" onclick="quickApplyCoupon('FIRST200')"
                   class="coupon-dashed-chip">
                   <span class="w-4 h-4 rounded-full bg-teal-100 text-teal-800 inline-flex items-center justify-center text-[9px] font-black">%</span>
-                  <span id="coupon-chip-FIRST200-label">FIRST200 &bull; &#8377;200 OFF</span>
+                  <span id="coupon-chip-FIRST200-label">FIRST200</span>
                 </button>
                 <button type="button" id="coupon-chip-EXTRA50" onclick="quickApplyCoupon('EXTRA50')"
                   class="coupon-dashed-chip">
                   <span class="w-4 h-4 rounded-full bg-teal-100 text-teal-800 inline-flex items-center justify-center text-[9px] font-black">%</span>
-                  <span>EXTRA50 &bull; &#8377;50 OFF</span>
+                  <span>EXTRA50</span>
                 </button>
               </div>
               <p id="coupon-feedback" class="text-[11px] font-semibold text-slate-600"></p>
@@ -471,24 +480,28 @@
               </div>
             </div>
 
-            <div class="bg-white border-2 border-[#2874f0] ring-4 ring-[#2874f0]/15 rounded-2xl overflow-hidden shadow-md">
+            <div id="payment-method-card" class="bg-white border-2 border-[#2874f0] ring-4 ring-[#2874f0]/15 rounded-2xl overflow-hidden shadow-md">
               <div class="p-3.5 bg-gradient-to-r from-[#eff6ff] via-[#dbeafe] to-[#eff6ff] border-b border-blue-200 space-y-2">
                 <div class="flex items-center justify-between gap-2">
                   <label for="cust-payment" class="text-xs font-extrabold uppercase tracking-wide text-[#1d4ed8]">
-                    Payment Method (UPI First, Then COD) *
+                    Select Payment Mode *
                   </label>
-                  <span class="px-2 py-0.5 rounded-full bg-[#ffe500] text-slate-950 text-[10px] font-extrabold tracking-wide shadow-2xs shrink-0">
-                    INSTANT UPI
+                  <span id="payment-mode-indicator" class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold tracking-wide shadow-2xs shrink-0">
+                    REQUIRED
                   </span>
                 </div>
-                <select id="cust-payment" onchange="toggleUpiBox()"
+                <select id="cust-payment" required onchange="toggleUpiBox()"
                   class="w-full px-3.5 py-2.5 border-2 border-[#2874f0]/75 rounded-xl text-sm bg-white font-extrabold text-slate-900 shadow-2xs focus:border-[#1d4ed8] focus:ring-2 focus:ring-[#2874f0]/25 outline-none transition">
+                  <option value="">-- Choose Payment Mode (UPI / COD) --</option>
                   <option value="UPI">1. UPI Payment (Recommended - Instant Pay)</option>
                   <option value="COD">2. Cash on Delivery (COD)</option>
                 </select>
+                <p id="payment-mode-hint" class="text-[11px] font-bold text-amber-700">
+                  Please select UPI or Cash on Delivery (COD) before placing your order.
+                </p>
               </div>
 
-              <div id="upi-box" class="bg-gradient-to-br from-blue-50/70 to-indigo-50/60 p-3.5 space-y-3 text-xs border-t-4 border-t-[#2874f0]">
+              <div id="upi-box" class="hidden bg-gradient-to-br from-blue-50/70 to-indigo-50/60 p-3.5 space-y-3 text-xs border-t-4 border-t-[#2874f0]">
                 <div class="flex items-start justify-between gap-3">
                   <div class="min-w-0">
                     <div class="text-[10px] font-bold uppercase tracking-wider text-[#2874f0]">Amount Payable</div>
@@ -535,7 +548,7 @@
 
         <div class="px-4 sm:px-6 py-3 border-t border-slate-200 bg-white shrink-0">
           <button id="place-order-btn" type="submit" class="w-full bg-[#2874f0] hover:bg-blue-700 disabled:bg-slate-400 disabled:cursor-not-allowed text-white font-extrabold py-3 rounded-xl shadow-md transition-colors">
-            Place UPI Order
+            Select Payment Mode to Continue
           </button>
         </div>
       </form>
@@ -750,7 +763,7 @@
     let promoTouchStartY = 0;
     let ordersRequestSeq = 0;
 
-    // Coupon State (One-time FIRST200 per user; no points system)
+    // Coupon State (Only FIRST200 & EXTRA50)
     let appliedCoupon = null; // { code, label, discount, minSubtotal, firstOrderOnly }
     let first200UsedUsers = readJsonSafe(FIRST200_USED_STORAGE_KEY, {});
 
@@ -847,9 +860,7 @@
         chipFirst.classList.toggle("coupon-used", usedFirst200 && activeCode !== "FIRST200");
       }
       if (chipFirstLabel) {
-        chipFirstLabel.innerHTML = usedFirst200
-          ? "FIRST200 &bull; Already Used"
-          : "FIRST200 &bull; &#8377;200 OFF";
+        chipFirstLabel.textContent = usedFirst200 ? "FIRST200 (Used)" : "FIRST200";
       }
       if (statusPill) {
         statusPill.textContent = usedFirst200 ? "FIRST200 Used" : "FIRST200: 1st Order Only";
@@ -880,7 +891,7 @@
 
       const subtotal = cart.reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 1), 0);
 
-      if (rawCode === "FIRST200" || rawCode === "EBUY200" || rawCode === "NEW200") {
+      if (rawCode === "FIRST200") {
         if (hasUserUsedFirst200()) {
           appliedCoupon = null;
           if (feedback) {
@@ -888,9 +899,9 @@
             feedback.className = "text-[11px] font-bold text-rose-600";
           }
         } else {
-          appliedCoupon = { code: "FIRST200", label: "First Order ₹200 OFF", discount: 200, minSubtotal: 0, firstOrderOnly: true };
+          appliedCoupon = { code: "FIRST200", label: "FIRST200", discount: 200, minSubtotal: 0, firstOrderOnly: true };
           if (feedback) {
-            feedback.textContent = "Applied FIRST200: ₹200 OFF (first order only, 1-time use).";
+            feedback.textContent = "Applied FIRST200 (1st order only, 1-time use).";
             feedback.className = "text-[11px] font-bold text-teal-800";
           }
         }
@@ -900,7 +911,7 @@
           if (feedback) { feedback.textContent = "EXTRA50 requires minimum order of ₹400."; feedback.className = "text-[11px] font-bold text-rose-600"; }
         } else {
           appliedCoupon = { code: "EXTRA50", label: "EXTRA50", discount: 50, minSubtotal: 400, firstOrderOnly: false };
-          if (feedback) { feedback.textContent = "Applied EXTRA50: ₹50 OFF!"; feedback.className = "text-[11px] font-bold text-teal-800"; }
+          if (feedback) { feedback.textContent = "Applied EXTRA50!"; feedback.className = "text-[11px] font-bold text-teal-800"; }
         }
       } else {
         appliedCoupon = null;
@@ -2319,11 +2330,43 @@
     function syncCheckoutSubmitGate() {
       const method = document.getElementById("cust-payment").value;
       const btn = document.getElementById("place-order-btn");
-      if (!btn) return;
-      btn.disabled = false;
-      btn.textContent = method === "UPI"
-        ? "Place UPI Order"
-        : "Place COD Order";
+      const badge = document.getElementById("payment-mode-indicator");
+      const hint = document.getElementById("payment-mode-hint");
+      const card = document.getElementById("payment-method-card");
+
+      if (!method) {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "Select Payment Mode to Continue";
+        }
+        if (badge) {
+          badge.textContent = "REQUIRED";
+          badge.className = "px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold tracking-wide shadow-2xs shrink-0";
+        }
+        if (hint) {
+          hint.textContent = "Please select UPI or Cash on Delivery (COD) before placing your order.";
+          hint.className = "text-[11px] font-bold text-amber-700";
+        }
+        return;
+      }
+
+      card?.classList.remove("payment-mode-alert");
+      if (badge) {
+        badge.textContent = method === "UPI" ? "INSTANT UPI" : "COD SELECTED";
+        badge.className = method === "UPI"
+          ? "px-2 py-0.5 rounded-full bg-[#ffe500] text-slate-950 text-[10px] font-extrabold tracking-wide shadow-2xs shrink-0"
+          : "px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold tracking-wide shadow-2xs shrink-0";
+      }
+      if (hint) {
+        hint.textContent = method === "UPI"
+          ? "Payment mode selected: Instant UPI Payment."
+          : "Payment mode selected: Cash on Delivery (COD).";
+        hint.className = "text-[11px] font-bold text-emerald-700";
+      }
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = method === "UPI" ? "Place UPI Order" : "Place COD Order";
+      }
     }
 
     function openCheckout() {
@@ -2334,7 +2377,8 @@
           if (el && savedCustomer[k]) el.value = savedCustomer[k];
         });
       }
-      document.getElementById("cust-payment").value = "UPI";
+      document.getElementById("cust-payment").value = "";
+      document.getElementById("payment-method-card")?.classList.remove("payment-mode-alert");
       document.getElementById("upi-ref-input").value = "";
       upiVerifiedPaid = false;
       verifiedUpiRef = "";
@@ -2646,6 +2690,14 @@
       }
 
       const method = document.getElementById("cust-payment").value;
+      if (!method) {
+        const card = document.getElementById("payment-method-card");
+        card?.classList.add("payment-mode-alert");
+        card?.scrollIntoView({ behavior: "smooth", block: "center" });
+        document.getElementById("cust-payment")?.focus();
+        return showEbuyToast("Please select a payment mode (UPI or COD) first.", "error");
+      }
+
       const submitBtn = document.getElementById("place-order-btn");
       if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Placing Order..."; }
 
