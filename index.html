@@ -742,6 +742,8 @@
     const PRODUCTS_CACHE_KEY = "ebuy_products_cache_v1";
     const PRODUCTS_CACHE_TTL_MS = 3 * 60 * 1000;
     const FIRST200_USED_STORAGE_KEY = "ebuy_first200_used_users_v1";
+    const STORE_COUPONS_KEY = "ebuy_store_coupons_v1";
+    const STORE_FEES_KEY = "ebuy_store_fees_v1";
     const SVG_STROKE = `stroke="#0f172a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`;
     const CATEGORY_ICONS = {
       All: `<svg viewBox="0 0 36 36" class="w-7 h-7" fill="none"><rect x="8" y="11" width="20" height="18" rx="3.5" ${SVG_STROKE}/><path d="M12.5 14.5C13.5 18 22.5 18 23.5 14.5" fill="#ffe500" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round"/><path d="M14.5 11V8.5a3.5 3.5 0 0 1 7 0V11" ${SVG_STROKE}/></svg>`,
@@ -761,6 +763,23 @@
       Grocery: `<svg viewBox="0 0 36 36" class="w-7 h-7" fill="none"><path d="M7.5 11h3.8l2.2 11.5h11.5l2-7.5H13" ${SVG_STROKE}/><circle cx="15.5" cy="27.5" r="2" fill="#ffe500" ${SVG_STROKE}/><circle cx="24" cy="27.5" r="2" fill="#ffe500" ${SVG_STROKE}/></svg>`
     };
     const DEFAULT_CATEGORY_ICON = `<svg viewBox="0 0 36 36" class="w-7 h-7" fill="none"><rect x="8.5" y="11" width="19" height="17" rx="2.5" ${SVG_STROKE}/><rect x="9.2" y="23.5" width="17.6" height="3.8" rx="1" fill="#ffe500"/><path d="M14 11V9a4 4 0 0 1 8 0v2" ${SVG_STROKE}/></svg>`;
+
+    const FALLBACK_STORE_COUPONS = [
+      { code: "FIRST200", type: "flat", value: 200, min_order: 0, max_discount: 200, subtitle: "₹200 off • 1st order only", first_order_only: true, active: true },
+      { code: "EXTRA50", type: "flat", value: 50, min_order: 400, max_discount: 50, subtitle: "₹50 off • Min ₹400", first_order_only: false, active: true }
+    ];
+    const FALLBACK_STORE_FEES = {
+      platform_fee: 23,
+      handling_fee: 0,
+      delivery_fee: 0,
+      free_delivery_above: 499,
+      cod_fee: 0,
+      gst_rate: 18,
+      show_zero_as_free: true
+    };
+
+    let syncedStoreCoupons = [...FALLBACK_STORE_COUPONS];
+    let syncedStoreFees = { ...FALLBACK_STORE_FEES };
 
     let db = null;
     let currentUser = null;
@@ -788,9 +807,89 @@
     let promoTouchStartY = 0;
     let ordersRequestSeq = 0;
 
-    // Coupon State (Only FIRST200 & EXTRA50)
+    // Coupon State (Only FIRST200 & EXTRA50, synced with Admin Panel/Supabase)
     let appliedCoupon = null; // { code, label, discount, minSubtotal, firstOrderOnly }
     let first200UsedUsers = readJsonSafe(FIRST200_USED_STORAGE_KEY, {});
+
+    async function loadSyncedStoreCouponsAndFees(dbClient) {
+      let coupons = FALLBACK_STORE_COUPONS;
+      let fees = { ...FALLBACK_STORE_FEES };
+
+      try {
+        const rawC = localStorage.getItem(STORE_COUPONS_KEY);
+        if (rawC) {
+          const parsedC = JSON.parse(rawC);
+          if (Array.isArray(parsedC) && parsedC.length) coupons = parsedC;
+        }
+      } catch (_e) {}
+
+      try {
+        const rawF = localStorage.getItem(STORE_FEES_KEY);
+        if (rawF) fees = { ...fees, ...(JSON.parse(rawF) || {}) };
+      } catch (_e) {}
+
+      if (dbClient) {
+        try {
+          const [{ data: cData }, { data: fData }] = await Promise.all([
+            dbClient.from("coupons").select("*").eq("active", true),
+            dbClient.from("store_settings").select("*").eq("key", "checkout_fees").maybeSingle()
+          ]);
+          if (Array.isArray(cData) && cData.length) {
+            coupons = cData;
+            localStorage.setItem(STORE_COUPONS_KEY, JSON.stringify(coupons));
+          }
+          if (fData?.value && typeof fData.value === "object") {
+            fees = { ...fees, ...fData.value };
+            localStorage.setItem(STORE_FEES_KEY, JSON.stringify(fees));
+          }
+        } catch (_e) {}
+      }
+
+      syncedStoreCoupons = coupons.filter(c => c && c.active !== false);
+      syncedStoreFees = { ...FALLBACK_STORE_FEES, ...(fees || {}) };
+      return { coupons: syncedStoreCoupons, fees: syncedStoreFees };
+    }
+
+    function getSyncedCouponRule(code) {
+      const target = String(code || "").trim().toUpperCase();
+      const found = (syncedStoreCoupons || []).find(c => String(c?.code || "").trim().toUpperCase() === target);
+      if (found) return found;
+      return FALLBACK_STORE_COUPONS.find(c => c.code === target) || null;
+    }
+
+    function calculateSyncedCouponDiscount(coupon, subtotal, isFirstOrder = false) {
+      if (!coupon || coupon.active === false) return { valid: false, discount: 0, reason: "Invalid coupon" };
+      if (coupon.first_order_only && !isFirstOrder) return { valid: false, discount: 0, reason: "1st order only" };
+      const minOrder = Number(coupon.min_order || 0);
+      if (subtotal < minOrder) return { valid: false, discount: 0, reason: `Min ₹${minOrder}` };
+
+      let discount = coupon.type === "percent"
+        ? (subtotal * Number(coupon.value || 0)) / 100
+        : Number(coupon.value || 0);
+
+      const cap = Number(coupon.max_discount || 0);
+      if (cap > 0) discount = Math.min(discount, cap);
+      discount = Math.max(0, Math.min(subtotal, Math.round(discount)));
+      return { valid: true, discount, reason: "" };
+    }
+
+    function validatePaymentModeSmart(selectEl, errEl) {
+      const val = String(selectEl?.value || "").trim();
+      if (!val) {
+        selectEl?.setCustomValidity("");
+        if (errEl) {
+          errEl.textContent = "Please choose UPI or COD to continue.";
+          errEl.classList.remove("hidden");
+        }
+        selectEl?.classList.add("ring-2", "ring-rose-400");
+        selectEl?.focus();
+        return false;
+      }
+      selectEl?.setCustomValidity("");
+      if (errEl) errEl.classList.add("hidden");
+      selectEl?.classList.remove("ring-2", "ring-rose-400");
+      return true;
+    }
 
     function getUserCouponKey(emailOverride, phoneOverride) {
       const email = String(
@@ -848,17 +947,24 @@
       let couponDiscount = 0;
       const usedFirst200 = hasUserUsedFirst200();
       if (appliedCoupon && subtotal > 0) {
-        const eligible = (!appliedCoupon.firstOrderOnly || !usedFirst200) &&
-          subtotal >= (appliedCoupon.minSubtotal || 0);
-        if (eligible) {
-          couponDiscount = Math.min(subtotal, Number(appliedCoupon.discount || 0));
+        const rule = getSyncedCouponRule(appliedCoupon.code);
+        const calc = calculateSyncedCouponDiscount(rule, subtotal, !usedFirst200);
+        if (calc.valid) {
+          couponDiscount = calc.discount;
         }
       }
 
       const afterCoupon = Math.max(0, subtotal - couponDiscount);
-      const platformFee = afterCoupon > 0 ? 23 : 0;
-      const handlingFee = 0;
-      const totalAmount = afterCoupon + platformFee + handlingFee;
+      const fees = { ...FALLBACK_STORE_FEES, ...(syncedStoreFees || {}) };
+      const platformFee = afterCoupon > 0 ? Number(fees.platform_fee ?? 23) : 0;
+      const handlingFee = afterCoupon > 0 ? Number(fees.handling_fee ?? 0) : 0;
+      const freeAbove = Number(fees.free_delivery_above || 0);
+      const deliveryFee = (afterCoupon > 0 && !(freeAbove > 0 && afterCoupon >= freeAbove))
+        ? Number(fees.delivery_fee ?? 0)
+        : 0;
+      const payMode = String(document.getElementById("cust-payment")?.value || "");
+      const codFee = /cod/i.test(payMode) ? Number(fees.cod_fee ?? 0) : 0;
+      const totalAmount = Math.round(afterCoupon + platformFee + handlingFee + deliveryFee + codFee);
 
       return {
         itemCount,
@@ -869,6 +975,8 @@
         usedFirst200,
         platformFee,
         handlingFee,
+        deliveryFee,
+        codFee,
         totalAmount
       };
     }
@@ -892,6 +1000,9 @@
     function syncCouponChipsUi() {
       const activeCode = appliedCoupon?.code || "";
       const usedFirst200 = hasUserUsedFirst200();
+      const firstRule = getSyncedCouponRule("FIRST200") || FALLBACK_STORE_COUPONS[0];
+      const extraRule = getSyncedCouponRule("EXTRA50") || FALLBACK_STORE_COUPONS[1];
+
       const chipFirst = document.getElementById("coupon-chip-FIRST200");
       const chipFirstLabel = document.getElementById("coupon-chip-FIRST200-label");
       const chipFirstCond = document.getElementById("coupon-chip-FIRST200-cond");
@@ -905,7 +1016,9 @@
         chipFirstLabel.textContent = usedFirst200 ? "FIRST200 (Used)" : "FIRST200";
       }
       if (chipFirstCond) {
-        chipFirstCond.textContent = usedFirst200 ? "Already used • 1st order only" : "₹200 off • 1st order only";
+        chipFirstCond.textContent = usedFirst200
+          ? "Already used • 1st order only"
+          : (firstRule?.subtitle || `₹${Number(firstRule?.value || 200)} off • 1st order only`);
       }
       if (statusPill) {
         statusPill.textContent = usedFirst200 ? "FIRST200 Used" : "FIRST200: 1st Order Only";
@@ -917,6 +1030,8 @@
       const chipExtra = document.getElementById("coupon-chip-EXTRA50");
       if (chipExtra) {
         chipExtra.classList.toggle("coupon-active", activeCode === "EXTRA50");
+        const condEl = chipExtra.querySelector(".coupon-cond");
+        if (condEl && extraRule?.subtitle) condEl.textContent = extraRule.subtitle;
       }
       syncCouponApplyButton();
     }
@@ -936,8 +1051,9 @@
       }
 
       const subtotal = cart.reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 1), 0);
+      const rule = getSyncedCouponRule(rawCode);
 
-      if (rawCode === "FIRST200") {
+      if (rawCode === "FIRST200" && rule) {
         if (hasUserUsedFirst200()) {
           appliedCoupon = null;
           if (feedback) {
@@ -945,18 +1061,33 @@
             feedback.className = "text-[11px] font-bold text-rose-600";
           }
         } else {
-          appliedCoupon = { code: "FIRST200", label: "FIRST200", discount: 200, minSubtotal: 0, firstOrderOnly: true };
+          const calc = calculateSyncedCouponDiscount(rule, subtotal, true);
+          appliedCoupon = {
+            code: "FIRST200",
+            label: "FIRST200",
+            discount: calc.discount || Number(rule.value || 200),
+            minSubtotal: Number(rule.min_order || 0),
+            firstOrderOnly: Boolean(rule.first_order_only ?? true)
+          };
           if (feedback) {
             feedback.textContent = "✓ Applied FIRST200 (1st order only, 1-time use).";
             feedback.className = "text-[11px] font-bold text-teal-800";
           }
         }
-      } else if (rawCode === "EXTRA50") {
-        if (subtotal < 400) {
+      } else if (rawCode === "EXTRA50" && rule) {
+        const minOrder = Number(rule.min_order ?? 400);
+        if (subtotal < minOrder) {
           appliedCoupon = null;
-          if (feedback) { feedback.textContent = "EXTRA50 requires minimum order of ₹400."; feedback.className = "text-[11px] font-bold text-rose-600"; }
+          if (feedback) { feedback.textContent = `EXTRA50 requires minimum order of ₹${minOrder}.`; feedback.className = "text-[11px] font-bold text-rose-600"; }
         } else {
-          appliedCoupon = { code: "EXTRA50", label: "EXTRA50", discount: 50, minSubtotal: 400, firstOrderOnly: false };
+          const calc = calculateSyncedCouponDiscount(rule, subtotal, !hasUserUsedFirst200());
+          appliedCoupon = {
+            code: "EXTRA50",
+            label: "EXTRA50",
+            discount: calc.discount || Number(rule.value || 50),
+            minSubtotal: minOrder,
+            firstOrderOnly: Boolean(rule.first_order_only ?? false)
+          };
           if (feedback) {
             feedback.textContent = "✓ Applied EXTRA50!";
             feedback.className = "text-[11px] font-bold text-teal-800";
@@ -998,8 +1129,8 @@
       setText("summary-mrp-discount", `- ₹${p.mrpDiscount.toLocaleString("en-IN")}`);
       setText("summary-coupon-tag", appliedCoupon && p.couponDiscount > 0 ? `(${appliedCoupon.code})` : "");
       setText("summary-coupon-discount", `- ₹${p.couponDiscount.toLocaleString("en-IN")}`);
-      setText("summary-platform-fee", p.platformFee > 0 ? `₹${p.platformFee}` : "FREE");
-      setText("summary-handling-fee", "FREE");
+      setText("summary-platform-fee", p.platformFee > 0 ? `₹${p.platformFee}` : (syncedStoreFees.show_zero_as_free === false ? "₹0" : "FREE"));
+      setText("summary-handling-fee", p.handlingFee > 0 ? `₹${p.handlingFee}` : (syncedStoreFees.show_zero_as_free === false ? "₹0" : "FREE"));
       setText("summary-total-amount", `₹${p.totalAmount.toLocaleString("en-IN")}`);
       setText("upi-pay-amount", `₹${p.totalAmount.toLocaleString("en-IN")}`);
 
@@ -1772,6 +1903,7 @@
       syncAddressHeader();
       renderSpotlight();
       forceHideCheckoutMeta();
+      await loadSyncedStoreCouponsAndFees(null);
       syncCouponChipsUi();
 
       const gstEl = document.getElementById("checkout-gstin-label");
@@ -1788,6 +1920,11 @@
 
       db = window.supabase.createClient(supabaseUrl, supabaseKey, {
         auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+      });
+
+      loadSyncedStoreCouponsAndFees(db).then(() => {
+        syncCouponChipsUi();
+        refreshCheckoutPriceSummary();
       });
 
       const cached = readProductsCache();
@@ -2412,7 +2549,7 @@
         return;
       }
 
-      card?.classList.remove("payment-mode-alert");
+      card?.classList.remove("payment-mode-alert", "ring-2", "ring-rose-400");
       if (badge) {
         badge.textContent = method === "UPI" ? "INSTANT UPI" : "COD SELECTED";
         badge.className = method === "UPI"
@@ -2440,12 +2577,16 @@
         });
       }
       document.getElementById("cust-payment").value = "";
-      document.getElementById("payment-method-card")?.classList.remove("payment-mode-alert");
+      document.getElementById("payment-method-card")?.classList.remove("payment-mode-alert", "ring-2", "ring-rose-400");
       document.getElementById("upi-ref-input").value = "";
       upiVerifiedPaid = false;
       verifiedUpiRef = "";
       const b = document.getElementById("upi-status-badge");
       if (b) { b.textContent = "Pending"; b.className = "px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-extrabold text-[10px] shrink-0"; }
+      loadSyncedStoreCouponsAndFees(db).then(() => {
+        syncCouponChipsUi();
+        refreshCheckoutPriceSummary();
+      });
       const pricing = computeCheckoutPricing();
       const upiId = SUPABASE_CONFIG.UPI_ID || "store@upi";
       document.getElementById("upi-pay-amount").textContent = `₹${pricing.totalAmount.toLocaleString("en-IN")}`;
@@ -2470,6 +2611,7 @@
       const isUpi = document.getElementById("cust-payment").value === "UPI";
       document.getElementById("upi-box").classList.toggle("hidden", !isUpi);
       forceHideCheckoutMeta();
+      refreshCheckoutPriceSummary();
       syncCheckoutSubmitGate();
     }
 
@@ -2504,7 +2646,7 @@
       const mrpSubtotal = items.reduce((s, i) => s + Number(i.mrp || i.price || 0) * Number(i.qty || 1), 0);
       const netAmount = Number(orderObj.total_amount || items.reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 1), 0));
       const discountAmt = Math.max(0, mrpSubtotal - netAmount);
-      const gstRate = 18;
+      const gstRate = Number(syncedStoreFees.gst_rate ?? 18);
       const taxableAmt = Math.round((netAmount / (1 + gstRate / 100)) * 100) / 100;
       const totalGst = Math.max(0, Math.round((netAmount - taxableAmt) * 100) / 100);
       const halfGst = Math.round((totalGst / 2) * 100) / 100;
@@ -2515,7 +2657,7 @@
         netAmount,
         discountAmt,
         gstRate,
-        gstHalf: 9,
+        gstHalf: gstRate / 2,
         taxableAmt,
         cgstAmt: halfGst,
         sgstAmt: Math.round((totalGst - halfGst) * 100) / 100,
@@ -2561,7 +2703,7 @@
         subtotal_amount: `₹${b.mrpSubtotal.toLocaleString("en-IN")}`,
         discount_amount: `₹${b.discountAmt.toLocaleString("en-IN")}`,
         taxable_amount: `₹${b.taxableAmt.toLocaleString("en-IN")}`,
-        gst_rate_half: 9,
+        gst_rate_half: b.gstHalf,
         cgst_amount: `₹${b.cgstAmt.toLocaleString("en-IN")}`,
         sgst_amount: `₹${b.sgstAmt.toLocaleString("en-IN")}`,
         gst_total_amount: `₹${b.totalGst.toLocaleString("en-IN")}`,
@@ -2751,14 +2893,15 @@
         return showEbuyToast("House Number, Street Number, and Nearby are required.", "error");
       }
 
-      const method = document.getElementById("cust-payment").value;
-      if (!method) {
+      const paymentSelect = document.getElementById("cust-payment");
+      const paymentHint = document.getElementById("payment-mode-hint");
+      if (!validatePaymentModeSmart(paymentSelect, paymentHint)) {
         const card = document.getElementById("payment-method-card");
         card?.classList.add("payment-mode-alert");
         card?.scrollIntoView({ behavior: "smooth", block: "center" });
-        document.getElementById("cust-payment")?.focus();
         return showEbuyToast("Please select a payment mode (UPI or COD) first.", "error");
       }
+      const method = paymentSelect.value;
 
       const submitBtn = document.getElementById("place-order-btn");
       if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Placing Order..."; }
@@ -2892,7 +3035,7 @@
           <div style="padding:8px 0 6px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;font-size:10px;color:#475569;">
             <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:6px 8px;min-width:0;overflow:hidden;">
               <div style="font-weight:800;color:#0f172a;font-size:9.5px;text-transform:uppercase;">HSN / Tax Info</div>
-              <div style="margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">SAC/HSN: 9997 &bull; GST: 18%</div>
+              <div style="margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">SAC/HSN: 9997 &bull; GST: ${b.gstRate}%</div>
             </div>
             <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:6px 8px;min-width:0;overflow:hidden;">
               <div style="font-weight:800;color:#0f172a;font-size:9.5px;text-transform:uppercase;">Expected Delivery</div>
@@ -2906,12 +3049,12 @@
           <div style="display:flex;justify-content:space-between;color:#15803d;"><span>Offer Discount</span><b>- &#8377;${b.discountAmt.toLocaleString("en-IN")}</b></div>
           ${o.coupon_code ? `<div style="display:flex;justify-content:space-between;color:#15803d;"><span>Coupon (${o.coupon_code})</span><b>- &#8377;${Number(o.coupon_discount || 0).toLocaleString("en-IN")}</b></div>` : ""}
           <div style="display:flex;justify-content:space-between;"><span>Taxable Value</span><b>&#8377;${b.taxableAmt.toLocaleString("en-IN")}</b></div>
-          <div style="display:flex;justify-content:space-between;"><span>CGST (9%) + SGST (9%)</span><b style="color:#2874f0;">&#8377;${b.totalGst.toLocaleString("en-IN")}</b></div>
+          <div style="display:flex;justify-content:space-between;"><span>CGST (${b.gstHalf}%) + SGST (${b.gstHalf}%)</span><b style="color:#2874f0;">&#8377;${b.totalGst.toLocaleString("en-IN")}</b></div>
           <div style="display:flex;justify-content:space-between;"><span>Shipment Charge</span><b style="color:#15803d;">FREE</b></div>
         </div>
 
         <div style="background:#eff6ff;border-top:2px solid #2874f0;padding:11px 14px;display:flex;justify-content:space-between;align-items:center;">
-          <span style="font-weight:800;color:#1e3a8a;font-size:12.5px;">Grand Total (Incl. 18% GST)</span>
+          <span style="font-weight:800;color:#1e3a8a;font-size:12.5px;">Grand Total (Incl. ${b.gstRate}% GST)</span>
           <span style="font-weight:800;color:#2874f0;font-size:16px;">&#8377;${b.netAmount.toLocaleString("en-IN")}</span>
         </div>
       `;
