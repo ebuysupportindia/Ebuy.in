@@ -51,28 +51,37 @@
       pointer-events: auto;
     }
 
-    /* Coupon Pill/Box Style (Matches Screenshot: Teal Dashed Border + Soft Mint Fill) */
+    /* Coupon Pill/Box Style (Matches Screenshot: Teal Dashed Border + Soft Mint Fill + Smart Condition) */
     .coupon-dashed-chip {
       position: relative;
       display: inline-flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 6px;
-      min-width: 112px;
-      padding: 8px 14px;
-      border-radius: 6px;
+      gap: 2px;
+      flex: 1 1 0;
+      min-width: 128px;
+      padding: 8px 12px;
+      border-radius: 8px;
       border: 1.25px dashed #5eead4;
       background: #e6f7f5;
       color: #0f172a;
       font-size: 11px;
       font-weight: 800;
       letter-spacing: 0.04em;
+      line-height: 1.15;
       transition: transform 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
     }
     .coupon-dashed-chip:hover {
       background: #ccf5f0;
       border-color: #14b8a6;
       transform: translateY(-1px);
+    }
+    .coupon-dashed-chip .coupon-cond {
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      color: #0f766e;
     }
     .coupon-dashed-chip.coupon-active {
       border-style: solid;
@@ -81,12 +90,18 @@
       color: #ffffff;
       box-shadow: 0 4px 12px rgba(15, 118, 110, 0.22);
     }
+    .coupon-dashed-chip.coupon-active .coupon-cond {
+      color: #ccfbf1;
+    }
     .coupon-dashed-chip.coupon-used {
       border-style: dashed;
       border-color: #cbd5e1;
       background: #f8fafc;
       color: #94a3b8;
-      opacity: 0.75;
+      opacity: 0.78;
+    }
+    .coupon-dashed-chip.coupon-used .coupon-cond {
+      color: #94a3b8;
     }
     .coupon-circle-badge {
       display: none;
@@ -447,11 +462,13 @@
                   class="coupon-dashed-chip">
                   <span class="coupon-circle-badge">%</span>
                   <span id="coupon-chip-FIRST200-label">FIRST200</span>
+                  <span id="coupon-chip-FIRST200-cond" class="coupon-cond">₹200 off &bull; 1st order only</span>
                 </button>
                 <button type="button" id="coupon-chip-EXTRA50" onclick="quickApplyCoupon('EXTRA50')"
                   class="coupon-dashed-chip">
                   <span class="coupon-circle-badge">%</span>
                   <span>EXTRA50</span>
+                  <span class="coupon-cond">₹50 off &bull; Min ₹400</span>
                 </button>
               </div>
               <p id="coupon-feedback" class="text-[11px] font-semibold text-slate-600"></p>
@@ -877,6 +894,7 @@
       const usedFirst200 = hasUserUsedFirst200();
       const chipFirst = document.getElementById("coupon-chip-FIRST200");
       const chipFirstLabel = document.getElementById("coupon-chip-FIRST200-label");
+      const chipFirstCond = document.getElementById("coupon-chip-FIRST200-cond");
       const statusPill = document.getElementById("first200-status-pill");
 
       if (chipFirst) {
@@ -885,6 +903,9 @@
       }
       if (chipFirstLabel) {
         chipFirstLabel.textContent = usedFirst200 ? "FIRST200 (Used)" : "FIRST200";
+      }
+      if (chipFirstCond) {
+        chipFirstCond.textContent = usedFirst200 ? "Already used • 1st order only" : "₹200 off • 1st order only";
       }
       if (statusPill) {
         statusPill.textContent = usedFirst200 ? "FIRST200 Used" : "FIRST200: 1st Order Only";
