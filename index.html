@@ -50,6 +50,34 @@
       opacity: 1;
       pointer-events: auto;
     }
+
+    /* Reference Photo 2 Dashed Coupon Chip */
+    .coupon-dashed-chip {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 9999px;
+      border: 1.5px dashed #14b8a6;
+      background: #f0fdfa;
+      color: #0f172a;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      transition: transform 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .coupon-dashed-chip:hover {
+      background: #ccfbf1;
+      transform: translateY(-1px);
+    }
+    .coupon-dashed-chip.coupon-active {
+      border-style: solid;
+      border-color: #0d9488;
+      background: #0f766e;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(15, 118, 110, 0.22);
+    }
   </style>
 </head>
 <body class="text-slate-900 pb-24">
@@ -360,7 +388,7 @@
               </div>
             </div>
 
-            <!-- Estimated Delivery Date (from reference photo 2) -->
+            <!-- Estimated Delivery Date -->
             <div class="bg-white border border-slate-200 rounded-2xl p-3 space-y-2">
               <div class="flex items-center justify-between">
                 <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Estimated Delivery</span>
@@ -373,31 +401,33 @@
           <div class="space-y-3 min-w-0">
             <div class="text-xs font-extrabold uppercase tracking-wider text-[#1d4ed8]">2. Coupon, Points &amp; Payment</div>
 
-            <!-- Coupons & Order Points Card (First Time Order 300 + Every Order Points) -->
+            <!-- Coupons & Order Points Card -->
             <div class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2.5 shadow-2xs">
               <div class="flex items-center justify-between gap-2">
                 <span class="text-xs font-extrabold text-slate-900">Coupons &amp; Order Points</span>
-                <span id="order-points-pill" class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-extrabold">
-                  0 pts
+                <span id="order-points-pill" class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-extrabold">
+                  200 pts
                 </span>
               </div>
               <div class="flex gap-1.5">
-                <input id="coupon-code-input" type="text" placeholder="Enter coupon (e.g. FIRST300, EXTRA50)"
+                <input id="coupon-code-input" type="text" placeholder="Enter coupon (e.g. FIRST200, EXTRA50)"
                   onkeydown="if(event.key==='Enter'){event.preventDefault();applyCouponCode();}"
-                  class="flex-1 min-w-0 px-3 py-2 border border-slate-300 rounded-xl text-xs font-bold uppercase outline-none focus:border-[#2874f0]" />
+                  class="flex-1 min-w-0 px-3 py-2 border border-slate-300 rounded-full text-xs font-bold uppercase outline-none focus:border-teal-600" />
                 <button type="button" onclick="applyCouponCode()" id="coupon-apply-btn"
-                  class="px-3.5 py-2 bg-[#2874f0] hover:bg-blue-700 text-white font-extrabold rounded-xl text-xs shrink-0">
+                  class="px-4 py-2 bg-[#2874f0] hover:bg-blue-700 text-white font-extrabold rounded-full text-xs shrink-0">
                   Apply
                 </button>
               </div>
-              <div class="flex flex-wrap gap-1.5">
-                <button type="button" onclick="quickApplyCoupon('FIRST300')"
-                  class="px-2.5 py-1 rounded-full bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[10px] font-extrabold">
-                  FIRST300 &bull; ₹300 OFF (1st Order)
+              <div class="flex flex-wrap gap-2 pt-0.5">
+                <button type="button" id="coupon-chip-FIRST200" onclick="quickApplyCoupon('FIRST200')"
+                  class="coupon-dashed-chip">
+                  <span class="w-4 h-4 rounded-full bg-teal-100 text-teal-800 inline-flex items-center justify-center text-[9px] font-black">%</span>
+                  <span>FIRST200 &bull; &#8377;200 OFF</span>
                 </button>
-                <button type="button" onclick="quickApplyCoupon('EXTRA50')"
-                  class="px-2.5 py-1 rounded-full bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[#1d4ed8] text-[10px] font-extrabold">
-                  EXTRA50 &bull; ₹50 OFF
+                <button type="button" id="coupon-chip-EXTRA50" onclick="quickApplyCoupon('EXTRA50')"
+                  class="coupon-dashed-chip">
+                  <span class="w-4 h-4 rounded-full bg-teal-100 text-teal-800 inline-flex items-center justify-center text-[9px] font-black">%</span>
+                  <span>EXTRA50 &bull; &#8377;50 OFF</span>
                 </button>
               </div>
               <p id="coupon-feedback" class="text-[11px] font-semibold text-slate-600"></p>
@@ -405,13 +435,13 @@
               <label class="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-100 text-xs cursor-pointer">
                 <span class="flex items-center gap-2 min-w-0">
                   <input id="use-points-checkbox" type="checkbox" onchange="refreshCheckoutPriceSummary()" class="rounded border-slate-300 text-[#2874f0]" />
-                  <span class="font-semibold text-slate-800 truncate">Redeem Order Points (<span id="points-redeem-value">₹0</span>)</span>
+                  <span class="font-semibold text-slate-800 truncate">Redeem Order Points (<span id="points-redeem-value">&#8377;0</span>)</span>
                 </span>
-                <span id="points-earn-preview" class="text-[10px] font-extrabold text-emerald-700 shrink-0">+0 pts on order</span>
+                <span id="points-earn-preview" class="text-[10px] font-extrabold text-emerald-700 shrink-0">+50 pts on order</span>
               </label>
             </div>
 
-            <!-- PRICE DETAILS Breakdown (matching reference photo 2) -->
+            <!-- PRICE DETAILS Breakdown -->
             <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-1.5 text-xs">
               <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-600 mb-1" id="price-details-heading">
                 PRICE DETAILS (0 Items)
@@ -679,7 +709,7 @@
     const PRODUCTS_CACHE_KEY = "ebuy_products_cache_v1";
     const PRODUCTS_CACHE_TTL_MS = 3 * 60 * 1000;
     const LOYALTY_STORAGE_KEY = "ebuy_loyalty_state_v1";
-    const FIRST_ORDER_BONUS_POINTS = 300;
+    const FIRST_ORDER_BONUS_POINTS = 200;
     const POINTS_PER_ORDER = 50;
     const POINT_VALUE_RUPEES = 1;
     const SVG_STROKE = `stroke="#0f172a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`;
@@ -795,6 +825,14 @@
       };
     }
 
+    function syncCouponChipsUi() {
+      const activeCode = appliedCoupon?.code || "";
+      ["FIRST200", "EXTRA50"].forEach(code => {
+        const el = document.getElementById(`coupon-chip-${code}`);
+        if (el) el.classList.toggle("coupon-active", activeCode === code);
+      });
+    }
+
     function applyCouponCode(overrideCode) {
       const input = document.getElementById("coupon-code-input");
       const rawCode = String(overrideCode || input?.value || "").trim().toUpperCase();
@@ -804,19 +842,20 @@
       if (!rawCode) {
         appliedCoupon = null;
         if (feedback) { feedback.textContent = "Coupon cleared."; feedback.className = "text-[11px] font-semibold text-slate-600"; }
+        syncCouponChipsUi();
         refreshCheckoutPriceSummary();
         return;
       }
 
       const subtotal = cart.reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 1), 0);
 
-      if (rawCode === "FIRST300" || rawCode === "EBUY300" || rawCode === "NEW300") {
+      if (rawCode === "FIRST200" || rawCode === "EBUY200" || rawCode === "NEW200") {
         if (loyaltyState.firstOrderBonusClaimed) {
           appliedCoupon = null;
-          if (feedback) { feedback.textContent = "FIRST300 is valid only on your first order."; feedback.className = "text-[11px] font-bold text-rose-600"; }
+          if (feedback) { feedback.textContent = "FIRST200 is valid only on your first order."; feedback.className = "text-[11px] font-bold text-rose-600"; }
         } else {
-          appliedCoupon = { code: "FIRST300", label: "First Order ₹300 OFF", discount: 300, minSubtotal: 0, firstOrderOnly: true };
-          if (feedback) { feedback.textContent = "Applied FIRST300: ₹300 OFF on your first order!"; feedback.className = "text-[11px] font-bold text-emerald-700"; }
+          appliedCoupon = { code: "FIRST200", label: "First Order ₹200 OFF", discount: 200, minSubtotal: 0, firstOrderOnly: true };
+          if (feedback) { feedback.textContent = "Applied FIRST200: ₹200 OFF on your first order!"; feedback.className = "text-[11px] font-bold text-teal-800"; }
         }
       } else if (rawCode === "EXTRA50") {
         if (subtotal < 400) {
@@ -824,13 +863,14 @@
           if (feedback) { feedback.textContent = "EXTRA50 requires minimum order of ₹400."; feedback.className = "text-[11px] font-bold text-rose-600"; }
         } else {
           appliedCoupon = { code: "EXTRA50", label: "EXTRA50", discount: 50, minSubtotal: 400, firstOrderOnly: false };
-          if (feedback) { feedback.textContent = "Applied EXTRA50: ₹50 OFF!"; feedback.className = "text-[11px] font-bold text-emerald-700"; }
+          if (feedback) { feedback.textContent = "Applied EXTRA50: ₹50 OFF!"; feedback.className = "text-[11px] font-bold text-teal-800"; }
         }
       } else {
         appliedCoupon = null;
-        if (feedback) { feedback.textContent = "Invalid coupon code. Try FIRST300 or EXTRA50."; feedback.className = "text-[11px] font-bold text-rose-600"; }
+        if (feedback) { feedback.textContent = "Invalid coupon code. Try FIRST200 or EXTRA50."; feedback.className = "text-[11px] font-bold text-rose-600"; }
       }
 
+      syncCouponChipsUi();
       refreshCheckoutPriceSummary();
     }
 
@@ -1626,6 +1666,7 @@
       renderSpotlight();
       forceHideCheckoutMeta();
       saveLoyaltyState();
+      syncCouponChipsUi();
 
       const gstEl = document.getElementById("checkout-gstin-label");
       if (gstEl && typeof SUPABASE_CONFIG !== "undefined" && SUPABASE_CONFIG.GSTIN) {
@@ -2270,6 +2311,7 @@
       document.getElementById("upi-pay-amount").textContent = `₹${pricing.totalAmount.toLocaleString("en-IN")}`;
       document.getElementById("store-upi-display").textContent = upiId;
       document.getElementById("upi-intent-link").href = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(SUPABASE_CONFIG.UPI_NAME || "eBuy.in")}&am=${pricing.totalAmount}&cu=INR`;
+      syncCouponChipsUi();
       refreshCheckoutPriceSummary();
       toggleUpiBox();
       forceHideCheckoutMeta();
@@ -2463,6 +2505,7 @@
 
       awardLoyaltyForPlacedOrder(orderPayload);
       appliedCoupon = null;
+      syncCouponChipsUi();
 
       const confirmed = {
         ...orderPayload,
@@ -2615,6 +2658,7 @@
 
         awardLoyaltyForPlacedOrder(payload);
         appliedCoupon = null;
+        syncCouponChipsUi();
         cart = [];
         saveCart();
         closeCheckout();
