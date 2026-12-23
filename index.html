@@ -725,7 +725,7 @@
     <div class="relative bg-white w-full max-w-md max-h-[94dvh] rounded-2xl overflow-hidden shadow-2xl z-10 flex flex-col border border-blue-200">
       <div class="bg-gradient-to-r from-[#2874f0] via-[#3b82f6] to-[#1d4ed8] text-white px-4 py-2.5 flex justify-between items-center shrink-0">
         <div class="flex items-center gap-2">
-          <span class="bg-[#ffe500] text-slate-900 text-[10px] font-extrabold px-2 py-0.5 rounded-full">GST TAX INVOICE</span>
+          <span id="invoice-doc-badge" class="bg-[#ffe500] text-slate-900 text-[10px] font-extrabold px-2 py-0.5 rounded-full">GST TAX INVOICE</span>
           <span class="text-xs font-extrabold tracking-wide">eBuy.in</span>
         </div>
         <div class="flex items-center gap-1.5">
@@ -3414,6 +3414,59 @@
       }
     }
 
+    function getInvoiceSmartGuidance(o, displayPayStatus, netAmount) {
+      const method = String(o.payment_method || "").toUpperCase();
+      const orderStatus = String(o.order_status || "");
+      const isCancelled = /cancel/i.test(orderStatus) || /cancel/i.test(displayPayStatus);
+      const isRefundPending = /refund/i.test(displayPayStatus);
+      const isPaid = /paid|verified/i.test(displayPayStatus);
+
+      if (isCancelled) {
+        return {
+          docLabel: "CANCELLED INVOICE",
+          headline: "Order Cancelled — No payment due",
+          detail: isRefundPending
+            ? "Refund is queued back to your original payment source."
+            : "This invoice is kept for record only.",
+          bannerBg: "#fef2f2",
+          bannerBorder: "#fecaca",
+          bannerFg: "#991b1b",
+          totalLabel: "Cancelled Total"
+        };
+      }
+      if (isPaid) {
+        return {
+          docLabel: "PAID GST INVOICE",
+          headline: "Payment received — Order confirmed",
+          detail: "Tax invoice is final for billing & warranty records.",
+          bannerBg: "#f0fdf4",
+          bannerBorder: "#bbf7d0",
+          bannerFg: "#166534",
+          totalLabel: `Grand Total (Paid via ${method || "UPI"})`
+        };
+      }
+      if (method === "COD") {
+        return {
+          docLabel: "COD TAX INVOICE",
+          headline: `Pay ₹${Number(netAmount || 0).toLocaleString("en-IN")} at doorstep`,
+          detail: "Order is placed; keep cash/UPI ready upon delivery.",
+          bannerBg: "#fffbeb",
+          bannerBorder: "#fde68a",
+          bannerFg: "#92400e",
+          totalLabel: "Payable on Delivery (COD)"
+        };
+      }
+      return {
+        docLabel: "PROVISIONAL INVOICE",
+        headline: "Awaiting UPI payment confirmation",
+        detail: "Complete UPI payment to lock order confirmation.",
+        bannerBg: "#eff6ff",
+        bannerBorder: "#bfdbfe",
+        bannerFg: "#1e40af",
+        totalLabel: "Amount Due (UPI)"
+      };
+    }
+
     function showEbuyInvoiceModal(o, mailText) {
       activeInvoiceOrder = o;
       const displayPayStatus = getDisplayPaymentStatus(o);
@@ -3422,10 +3475,17 @@
       const statusBg = isRefundOrCancel ? "#fee2e2" : isPaid ? "#dcfce7" : "#fef3c7";
       const statusFg = isRefundOrCancel ? "#b91c1c" : isPaid ? "#15803d" : "#b45309";
       const b = computeInvoiceBreakdown(o);
+      const smart = getInvoiceSmartGuidance(o, displayPayStatus, b.netAmount);
+      const badgeEl = document.getElementById("invoice-doc-badge");
+      if (badgeEl) badgeEl.textContent = smart.docLabel;
+
       const expectedDeliveryLabel = formatExpectedDeliveryLabel(o);
       const fullAddr = formatSmartInvoiceAddress(o);
       const escapedAddrForCopy = fullAddr.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
       const escapedOrderNo = String(o.order_number || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+      const issuedDate = o.created_at
+        ? new Date(o.created_at).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
+        : new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
       const mailHtml = mailText
         ? `<div style="color:#64748b;font-size:10px;margin-top:4px;line-height:1.35;word-break:break-word;">${mailText}</div>`
         : "";
@@ -3441,12 +3501,20 @@
           <div style="min-width:0;">
             <div style="font-size:20px;font-weight:800;letter-spacing:-0.02em;line-height:1.05;">eBuy.in</div>
             <div style="font-size:10.5px;color:#dbeafe;margin-top:3px;word-break:break-all;">${ADMIN_INVOICE_EMAIL}</div>
-            <div style="font-size:10px;color:#fde047;margin-top:2px;font-weight:700;">GSTIN: ${b.gstin} &bull; Tax Invoice</div>
+            <div style="font-size:10px;color:#fde047;margin-top:2px;font-weight:700;">GSTIN: ${b.gstin} &bull; Issued ${issuedDate}</div>
           </div>
           <div style="text-align:right;flex-shrink:0;">
             <button type="button" onclick="copyInvoiceOrderNo('${escapedOrderNo}')" title="Copy Order ID" style="display:inline-block;background:#ffe500;color:#0f172a;font-weight:800;font-size:10px;padding:3px 9px;border-radius:999px;border:none;cursor:pointer;">${o.order_number}</button>
             <div style="font-size:11px;color:#eff6ff;margin-top:5px;font-weight:800;">${o.payment_method}</div>
           </div>
+        </div>
+
+        <div style="padding:8px 14px;background:${smart.bannerBg};border-bottom:1px solid ${smart.bannerBorder};display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div style="min-width:0;">
+            <div style="font-size:11px;font-weight:800;color:${smart.bannerFg};line-height:1.25;">${smart.headline}</div>
+            <div style="font-size:9.8px;color:#475569;margin-top:1px;">${smart.detail}</div>
+          </div>
+          <span style="font-size:9.5px;font-weight:800;color:${smart.bannerFg};white-space:nowrap;background:#fff;padding:2px 7px;border-radius:999px;border:1px solid ${smart.bannerBorder};">${smart.docLabel}</span>
         </div>
 
         <div style="padding:10px 14px;background:#eff6ff;border-bottom:1px solid #dbeafe;display:flex;justify-content:space-between;gap:10px;align-items:flex-start;">
@@ -3522,9 +3590,9 @@
           <div style="display:flex;justify-content:space-between;"><span>Shipment Charge</span><b style="color:#15803d;">FREE</b></div>
         </div>
 
-        <div style="background:#eff6ff;border-top:2px solid #2874f0;padding:11px 14px;display:flex;justify-content:space-between;align-items:center;">
-          <span style="font-weight:800;color:#1e3a8a;font-size:12.5px;">Grand Total (Incl. ${b.gstRate}% GST)</span>
-          <span style="font-weight:800;color:#2874f0;font-size:16px;">&#8377;${b.netAmount.toLocaleString("en-IN")}</span>
+        <div style="background:#eff6ff;border-top:2px solid #2874f0;padding:11px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <span style="font-weight:800;color:#1e3a8a;font-size:12px;">${smart.totalLabel}</span>
+          <span style="font-weight:800;color:#2874f0;font-size:16px;white-space:nowrap;">&#8377;${b.netAmount.toLocaleString("en-IN")}</span>
         </div>
       `;
       document.getElementById("invoice-modal").classList.remove("hidden");
