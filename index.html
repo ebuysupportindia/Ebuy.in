@@ -51,13 +51,13 @@
       pointer-events: auto;
     }
 
-    /* Reference Photo 2 Dashed Coupon Chip */
+    /* Coupon Circle Ribbon-Cut Style */
     .coupon-dashed-chip {
       position: relative;
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 6px 14px;
+      gap: 7px;
+      padding: 6px 14px 6px 12px;
       border-radius: 9999px;
       border: 1.5px dashed #14b8a6;
       background: #f0fdfa;
@@ -65,7 +65,26 @@
       font-size: 11px;
       font-weight: 800;
       letter-spacing: 0.03em;
+      overflow: hidden;
       transition: transform 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .coupon-dashed-chip::before,
+    .coupon-dashed-chip::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      width: 9px;
+      height: 9px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 1.5px dashed #14b8a6;
+      transform: translateY(-50%);
+    }
+    .coupon-dashed-chip::before {
+      left: -5px;
+    }
+    .coupon-dashed-chip::after {
+      right: -5px;
     }
     .coupon-dashed-chip:hover {
       background: #ccfbf1;
@@ -78,12 +97,40 @@
       color: #ffffff;
       box-shadow: 0 4px 12px rgba(15, 118, 110, 0.22);
     }
+    .coupon-dashed-chip.coupon-active::before,
+    .coupon-dashed-chip.coupon-active::after {
+      border-style: solid;
+      border-color: #0d9488;
+      background: #f8fafc;
+    }
     .coupon-dashed-chip.coupon-used {
       border-style: dashed;
       border-color: #cbd5e1;
       background: #f8fafc;
       color: #94a3b8;
       opacity: 0.75;
+    }
+    .coupon-dashed-chip.coupon-used::before,
+    .coupon-dashed-chip.coupon-used::after {
+      border-color: #cbd5e1;
+    }
+    .coupon-circle-badge {
+      position: relative;
+      width: 18px;
+      height: 18px;
+      border-radius: 9999px;
+      background: #ccfbf1;
+      color: #0f766e;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 900;
+      clip-path: polygon(0 0, 100% 0, 100% 78%, 50% 100%, 0 78%);
+    }
+    .coupon-dashed-chip.coupon-active .coupon-circle-badge {
+      background: #ffe500;
+      color: #0f172a;
     }
 
     @keyframes paymentPulse {
@@ -427,22 +474,24 @@
               </div>
               <div class="flex gap-1.5">
                 <input id="coupon-code-input" type="text" placeholder="Enter coupon (FIRST200 or EXTRA50)"
+                  oninput="syncCouponApplyButton()"
                   onkeydown="if(event.key==='Enter'){event.preventDefault();applyCouponCode();}"
                   class="flex-1 min-w-0 px-3 py-2 border border-slate-300 rounded-full text-xs font-bold uppercase outline-none focus:border-teal-600" />
                 <button type="button" onclick="applyCouponCode()" id="coupon-apply-btn"
-                  class="px-4 py-2 bg-[#2874f0] hover:bg-blue-700 text-white font-extrabold rounded-full text-xs shrink-0">
-                  Apply
+                  class="px-4 py-2 bg-[#2874f0] hover:bg-blue-700 text-white font-extrabold rounded-full text-xs shrink-0 inline-flex items-center gap-1">
+                  <span id="coupon-apply-tick" class="hidden">&#10003;</span>
+                  <span id="coupon-apply-label">Apply</span>
                 </button>
               </div>
               <div class="flex flex-wrap gap-2 pt-0.5">
                 <button type="button" id="coupon-chip-FIRST200" onclick="quickApplyCoupon('FIRST200')"
                   class="coupon-dashed-chip">
-                  <span class="w-4 h-4 rounded-full bg-teal-100 text-teal-800 inline-flex items-center justify-center text-[9px] font-black">%</span>
+                  <span class="coupon-circle-badge">%</span>
                   <span id="coupon-chip-FIRST200-label">FIRST200</span>
                 </button>
                 <button type="button" id="coupon-chip-EXTRA50" onclick="quickApplyCoupon('EXTRA50')"
                   class="coupon-dashed-chip">
-                  <span class="w-4 h-4 rounded-full bg-teal-100 text-teal-800 inline-flex items-center justify-center text-[9px] font-black">%</span>
+                  <span class="coupon-circle-badge">%</span>
                   <span>EXTRA50</span>
                 </button>
               </div>
@@ -848,6 +897,22 @@
       };
     }
 
+    function syncCouponApplyButton() {
+      const btn = document.getElementById("coupon-apply-btn");
+      const tick = document.getElementById("coupon-apply-tick");
+      const label = document.getElementById("coupon-apply-label");
+      const inputVal = String(document.getElementById("coupon-code-input")?.value || "").trim().toUpperCase();
+      const isApplied = Boolean(appliedCoupon && (!inputVal || inputVal === appliedCoupon.code));
+
+      if (tick) tick.classList.toggle("hidden", !isApplied);
+      if (label) label.textContent = isApplied ? "Applied" : "Apply";
+      if (btn) {
+        btn.className = isApplied
+          ? "px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold rounded-full text-xs shrink-0 inline-flex items-center gap-1"
+          : "px-4 py-2 bg-[#2874f0] hover:bg-blue-700 text-white font-extrabold rounded-full text-xs shrink-0 inline-flex items-center gap-1";
+      }
+    }
+
     function syncCouponChipsUi() {
       const activeCode = appliedCoupon?.code || "";
       const usedFirst200 = hasUserUsedFirst200();
@@ -873,6 +938,7 @@
       if (chipExtra) {
         chipExtra.classList.toggle("coupon-active", activeCode === "EXTRA50");
       }
+      syncCouponApplyButton();
     }
 
     function applyCouponCode(overrideCode) {
@@ -901,7 +967,7 @@
         } else {
           appliedCoupon = { code: "FIRST200", label: "FIRST200", discount: 200, minSubtotal: 0, firstOrderOnly: true };
           if (feedback) {
-            feedback.textContent = "Applied FIRST200 (1st order only, 1-time use).";
+            feedback.textContent = "✓ Applied FIRST200 (1st order only, 1-time use).";
             feedback.className = "text-[11px] font-bold text-teal-800";
           }
         }
@@ -911,7 +977,10 @@
           if (feedback) { feedback.textContent = "EXTRA50 requires minimum order of ₹400."; feedback.className = "text-[11px] font-bold text-rose-600"; }
         } else {
           appliedCoupon = { code: "EXTRA50", label: "EXTRA50", discount: 50, minSubtotal: 400, firstOrderOnly: false };
-          if (feedback) { feedback.textContent = "Applied EXTRA50!"; feedback.className = "text-[11px] font-bold text-teal-800"; }
+          if (feedback) {
+            feedback.textContent = "✓ Applied EXTRA50!";
+            feedback.className = "text-[11px] font-bold text-teal-800";
+          }
         }
       } else {
         appliedCoupon = null;
