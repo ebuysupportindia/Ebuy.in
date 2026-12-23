@@ -3194,10 +3194,7 @@
 
       sendEmailInvoiceBackground(confirmed);
       pendingUpiOrder = null;
-      showEbuyInvoiceModal(
-        confirmed,
-        `Invoice queued for ${confirmed.customer_email} (Bcc: ${ADMIN_INVOICE_EMAIL})`
-      );
+      showEbuyInvoiceModal(confirmed, "");
       showEbuyToast("Order placed successfully!", "success", 1);
     }
 
@@ -3372,10 +3369,7 @@
         saveCart();
         closeCheckout();
         sendEmailInvoiceBackground(payload);
-        showEbuyInvoiceModal(
-          payload,
-          `Invoice queued for ${payload.customer_email} (Bcc: ${ADMIN_INVOICE_EMAIL})`
-        );
+        showEbuyInvoiceModal(payload, "");
         showEbuyToast("Order placed successfully!", "success", 1);
       } finally {
         syncCheckoutSubmitGate();
@@ -3505,7 +3499,7 @@
       `;
     }
 
-    function showEbuyInvoiceModal(o, mailText) {
+    function showEbuyInvoiceModal(o, _mailText) {
       activeInvoiceOrder = o;
       const displayPayStatus = getDisplayPaymentStatus(o);
       const isPaid = /paid|verified/i.test(displayPayStatus);
@@ -3524,9 +3518,7 @@
       const issuedDate = o.created_at
         ? new Date(o.created_at).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
         : new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
-      const mailHtml = mailText
-        ? `<div style="color:#0f766e;font-size:10px;font-weight:700;margin-top:4px;line-height:1.35;word-break:break-word;">&#10003; ${mailText}</div>`
-        : "";
+      const mailHtml = "";
       const riderLine = o.rider_name
         ? `<div style="font-size:10px;color:#334155;font-weight:700;">Rider: ${o.rider_name}${o.rider_phone ? ` (${o.rider_phone})` : ""}</div>`
         : "";
@@ -3663,6 +3655,60 @@
       return "";
     }
 
+    function getOrderTrackingStageIndex(o) {
+      const status = String(o?.order_status || "").toLowerCase();
+      if (/cancel/.test(status)) return -1;
+      if (/deliver/.test(status)) return 3;
+      if (/out|ship|rider|transit|dispatch/.test(status)) return 2;
+      if (/pack|confirm|process|prepar/.test(status)) return 1;
+      return 0;
+    }
+
+    function renderOrderTrackerBar(o) {
+      const stageIdx = getOrderTrackingStageIndex(o);
+      if (stageIdx < 0) {
+        return `
+          <div class="px-3 py-2 rounded-xl bg-red-50 border border-red-200 text-[11px] font-bold text-red-700 flex items-center justify-between gap-2">
+            <span>Tracking Stopped &bull; Order Cancelled</span>
+            <span class="text-[10px] font-extrabold uppercase">Closed</span>
+          </div>
+        `;
+      }
+      const stages = [
+        { key: "Placed", note: "Order received" },
+        { key: "Packing", note: "Quality check & pack" },
+        { key: "Rider", note: "Out for delivery" },
+        { key: "Delivered", note: "Completed" }
+      ];
+      const pct = Math.round(((stageIdx + 1) / stages.length) * 100);
+      const latestLoc = o?.current_location && !/^cancelled/i.test(String(o.current_location))
+        ? String(o.current_location)
+        : stages[stageIdx].note;
+
+      return `
+        <div class="bg-white border border-slate-200 rounded-xl p-2.5 space-y-2">
+          <div class="flex items-center justify-between gap-2 text-[11px]">
+            <span class="font-extrabold text-slate-900">Live Tracking &bull; <span class="text-[#2874f0]">${stages[stageIdx].key}</span></span>
+            <span class="text-[10px] font-bold text-slate-500 truncate max-w-[55%]">${latestLoc}</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
+            <div class="h-full rounded-full bg-[#2874f0] transition-all" style="width:${pct}%"></div>
+          </div>
+          <div class="grid grid-cols-4 gap-1 text-[10px]">
+            ${stages.map((st, i) => {
+              const done = i <= stageIdx;
+              const active = i === stageIdx;
+              return `
+                <div class="text-center ${active ? "text-[#1d4ed8] font-extrabold" : done ? "text-slate-800 font-bold" : "text-slate-400 font-medium"}">
+                  <span class="inline-block w-1.5 h-1.5 rounded-full mr-0.5 align-middle ${done ? "bg-[#2874f0]" : "bg-slate-300"}"></span>${st.key}
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `;
+    }
+
     function renderOrderCards(orders) {
       cachedOrdersList = orders || [];
       const body = document.getElementById("orders-modal-body");
@@ -3681,11 +3727,12 @@
         `).join("");
 
         return `
-          <div class="border rounded-2xl p-4 bg-slate-50 space-y-2 text-xs">
+          <div class="border rounded-2xl p-4 bg-slate-50 space-y-2.5 text-xs">
             <div class="flex justify-between items-center flex-wrap gap-1">
               <b class="text-sm text-[#2874f0]">${o.order_number}</b>
               <span class="px-2 py-0.5 rounded-full font-bold ${o.order_status === "Cancelled" ? "bg-red-100 text-red-700" : "bg-blue-100 text-blue-700"}">${o.order_status}</span>
             </div>
+            ${renderOrderTrackerBar(o)}
             <div>Payment: <b>${o.payment_status}</b> (${o.payment_method}) &bull; Total: <b>&#8377;${o.total_amount}</b></div>
             <div>Expected Delivery Date: <b>${formatExpectedDeliveryLabel(o)}</b></div>
             ${o.rider_name ? `<div>Rider: <b>${o.rider_name}</b> (${o.rider_phone || "N/A"})${o.rider_vehicle ? ` &bull; ${o.rider_vehicle}` : ""}</div>` : ""}
@@ -3695,7 +3742,7 @@
               </div>
             ` : ""}
             <div class="flex gap-2 pt-1">
-              <button onclick="showEbuyInvoiceModal(cachedOrdersList[${idx}],'Copy')" class="flex-1 bg-[#2874f0] text-white font-bold py-2 rounded-xl">Invoice</button>
+              <button onclick="showEbuyInvoiceModal(cachedOrdersList[${idx}],'')" class="flex-1 bg-[#2874f0] text-white font-bold py-2 rounded-xl">Invoice</button>
               ${canCancel ? `<button onclick="cancelOrderByCustomer('${o.order_number}')" class="px-4 bg-red-600 text-white font-bold py-2 rounded-xl">Cancel Order</button>` : ""}
             </div>
             ${isDelivered && !review.submitted ? `
