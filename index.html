@@ -78,6 +78,13 @@
       color: #ffffff;
       box-shadow: 0 4px 12px rgba(15, 118, 110, 0.22);
     }
+    .coupon-dashed-chip.coupon-used {
+      border-style: dashed;
+      border-color: #cbd5e1;
+      background: #f8fafc;
+      color: #94a3b8;
+      opacity: 0.75;
+    }
   </style>
 </head>
 <body class="text-slate-900 pb-24">
@@ -399,14 +406,14 @@
           </div>
 
           <div class="space-y-3 min-w-0">
-            <div class="text-xs font-extrabold uppercase tracking-wider text-[#1d4ed8]">2. Coupon, Points &amp; Payment</div>
+            <div class="text-xs font-extrabold uppercase tracking-wider text-[#1d4ed8]">2. Coupons &amp; Payment</div>
 
-            <!-- Coupons & Order Points Card -->
+            <!-- Coupons Card (Points System Removed; FIRST200 One-Time Per User) -->
             <div class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2.5 shadow-2xs">
               <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-extrabold text-slate-900">Coupons &amp; Order Points</span>
-                <span id="order-points-pill" class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-extrabold">
-                  200 pts
+                <span class="text-xs font-extrabold text-slate-900">Coupons &amp; Bank Offers</span>
+                <span id="first200-status-pill" class="px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200 text-[10px] font-extrabold">
+                  FIRST200: 1st Order Only
                 </span>
               </div>
               <div class="flex gap-1.5">
@@ -422,7 +429,7 @@
                 <button type="button" id="coupon-chip-FIRST200" onclick="quickApplyCoupon('FIRST200')"
                   class="coupon-dashed-chip">
                   <span class="w-4 h-4 rounded-full bg-teal-100 text-teal-800 inline-flex items-center justify-center text-[9px] font-black">%</span>
-                  <span>FIRST200 &bull; &#8377;200 OFF</span>
+                  <span id="coupon-chip-FIRST200-label">FIRST200 &bull; &#8377;200 OFF</span>
                 </button>
                 <button type="button" id="coupon-chip-EXTRA50" onclick="quickApplyCoupon('EXTRA50')"
                   class="coupon-dashed-chip">
@@ -431,14 +438,6 @@
                 </button>
               </div>
               <p id="coupon-feedback" class="text-[11px] font-semibold text-slate-600"></p>
-
-              <label class="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-100 text-xs cursor-pointer">
-                <span class="flex items-center gap-2 min-w-0">
-                  <input id="use-points-checkbox" type="checkbox" onchange="refreshCheckoutPriceSummary()" class="rounded border-slate-300 text-[#2874f0]" />
-                  <span class="font-semibold text-slate-800 truncate">Redeem Order Points (<span id="points-redeem-value">&#8377;0</span>)</span>
-                </span>
-                <span id="points-earn-preview" class="text-[10px] font-extrabold text-emerald-700 shrink-0">+50 pts on order</span>
-              </label>
             </div>
 
             <!-- PRICE DETAILS Breakdown -->
@@ -457,10 +456,6 @@
               <div class="flex justify-between text-emerald-700">
                 <span>Coupon Discount <span id="summary-coupon-tag" class="text-[10px] font-extrabold"></span></span>
                 <span id="summary-coupon-discount" class="font-bold">- &#8377;0</span>
-              </div>
-              <div class="flex justify-between text-amber-800">
-                <span>Order Points Redeemed</span>
-                <span id="summary-points-discount" class="font-bold">- &#8377;0</span>
               </div>
               <div class="flex justify-between text-slate-700">
                 <span>Platform Fee</span>
@@ -708,10 +703,7 @@
     const HEAVY_DEAL_ALERT_KEY = "ebuy_heavy_deal_alert_v1";
     const PRODUCTS_CACHE_KEY = "ebuy_products_cache_v1";
     const PRODUCTS_CACHE_TTL_MS = 3 * 60 * 1000;
-    const LOYALTY_STORAGE_KEY = "ebuy_loyalty_state_v1";
-    const FIRST_ORDER_BONUS_POINTS = 200;
-    const POINTS_PER_ORDER = 50;
-    const POINT_VALUE_RUPEES = 1;
+    const FIRST200_USED_STORAGE_KEY = "ebuy_first200_used_users_v1";
     const SVG_STROKE = `stroke="#0f172a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`;
     const CATEGORY_ICONS = {
       All: `<svg viewBox="0 0 36 36" class="w-7 h-7" fill="none"><rect x="8" y="11" width="20" height="18" rx="3.5" ${SVG_STROKE}/><path d="M12.5 14.5C13.5 18 22.5 18 23.5 14.5" fill="#ffe500" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round"/><path d="M14.5 11V8.5a3.5 3.5 0 0 1 7 0V11" ${SVG_STROKE}/></svg>`,
@@ -758,16 +750,46 @@
     let promoTouchStartY = 0;
     let ordersRequestSeq = 0;
 
-    // Coupon & Order Points State
+    // Coupon State (One-time FIRST200 per user; no points system)
     let appliedCoupon = null; // { code, label, discount, minSubtotal, firstOrderOnly }
-    let loyaltyState = readJsonSafe(LOYALTY_STORAGE_KEY, {
-      points: FIRST_ORDER_BONUS_POINTS,
-      ordersCount: 0,
-      firstOrderBonusClaimed: false
-    });
+    let first200UsedUsers = readJsonSafe(FIRST200_USED_STORAGE_KEY, {});
 
-    function saveLoyaltyState() {
-      localStorage.setItem(LOYALTY_STORAGE_KEY, JSON.stringify(loyaltyState));
+    function getUserCouponKey(emailOverride, phoneOverride) {
+      const email = String(
+        emailOverride ||
+        document.getElementById("cust-email")?.value ||
+        currentUser?.email ||
+        savedCustomer?.email ||
+        ""
+      ).trim().toLowerCase();
+      if (email) return `email:${email}`;
+      const phone = String(
+        phoneOverride ||
+        document.getElementById("cust-phone")?.value ||
+        savedCustomer?.phone ||
+        ""
+      ).replace(/\D/g, "");
+      if (phone) return `phone:${phone}`;
+      return "guest:default";
+    }
+
+    function hasUserUsedFirst200(emailOverride, phoneOverride) {
+      const key = getUserCouponKey(emailOverride, phoneOverride);
+      if (first200UsedUsers[key]) return true;
+      const email = String(emailOverride || document.getElementById("cust-email")?.value || currentUser?.email || savedCustomer?.email || "").trim().toLowerCase();
+      if (email && first200UsedUsers[`email:${email}`]) return true;
+      const phone = String(phoneOverride || document.getElementById("cust-phone")?.value || savedCustomer?.phone || "").replace(/\D/g, "");
+      if (phone && first200UsedUsers[`phone:${phone}`]) return true;
+      return false;
+    }
+
+    function markFirst200Used(emailOverride, phoneOverride) {
+      const email = String(emailOverride || currentUser?.email || savedCustomer?.email || "").trim().toLowerCase();
+      const phone = String(phoneOverride || savedCustomer?.phone || "").replace(/\D/g, "");
+      if (email) first200UsedUsers[`email:${email}`] = new Date().toISOString();
+      if (phone) first200UsedUsers[`phone:${phone}`] = new Date().toISOString();
+      first200UsedUsers["guest:default"] = new Date().toISOString();
+      localStorage.setItem(FIRST200_USED_STORAGE_KEY, JSON.stringify(first200UsedUsers));
     }
 
     function getCartItemEtaLabel(idx = 0) {
@@ -786,8 +808,9 @@
       const mrpDiscount = Math.max(0, totalMrp - subtotal);
 
       let couponDiscount = 0;
+      const usedFirst200 = hasUserUsedFirst200();
       if (appliedCoupon && subtotal > 0) {
-        const eligible = (!appliedCoupon.firstOrderOnly || !loyaltyState.firstOrderBonusClaimed) &&
+        const eligible = (!appliedCoupon.firstOrderOnly || !usedFirst200) &&
           subtotal >= (appliedCoupon.minSubtotal || 0);
         if (eligible) {
           couponDiscount = Math.min(subtotal, Number(appliedCoupon.discount || 0));
@@ -795,17 +818,9 @@
       }
 
       const afterCoupon = Math.max(0, subtotal - couponDiscount);
-      const usePoints = Boolean(document.getElementById("use-points-checkbox")?.checked);
-      const availablePoints = Math.max(0, Number(loyaltyState.points || 0));
-      const maxRedeemableRupees = Math.min(availablePoints * POINT_VALUE_RUPEES, Math.floor(afterCoupon * 0.5));
-      const pointsDiscount = usePoints ? maxRedeemableRupees : 0;
-      const pointsRedeemedCount = Math.floor(pointsDiscount / POINT_VALUE_RUPEES);
-
-      const afterDiscounts = Math.max(0, afterCoupon - pointsDiscount);
-      const platformFee = afterDiscounts > 0 ? 23 : 0;
+      const platformFee = afterCoupon > 0 ? 23 : 0;
       const handlingFee = 0;
-      const totalAmount = afterDiscounts + platformFee + handlingFee;
-      const earnedPointsOnOrder = itemCount > 0 ? POINTS_PER_ORDER : 0;
+      const totalAmount = afterCoupon + platformFee + handlingFee;
 
       return {
         itemCount,
@@ -813,24 +828,40 @@
         subtotal,
         mrpDiscount,
         couponDiscount,
-        usePoints,
-        availablePoints,
-        maxRedeemableRupees,
-        pointsDiscount,
-        pointsRedeemedCount,
+        usedFirst200,
         platformFee,
         handlingFee,
-        totalAmount,
-        earnedPointsOnOrder
+        totalAmount
       };
     }
 
     function syncCouponChipsUi() {
       const activeCode = appliedCoupon?.code || "";
-      ["FIRST200", "EXTRA50"].forEach(code => {
-        const el = document.getElementById(`coupon-chip-${code}`);
-        if (el) el.classList.toggle("coupon-active", activeCode === code);
-      });
+      const usedFirst200 = hasUserUsedFirst200();
+      const chipFirst = document.getElementById("coupon-chip-FIRST200");
+      const chipFirstLabel = document.getElementById("coupon-chip-FIRST200-label");
+      const statusPill = document.getElementById("first200-status-pill");
+
+      if (chipFirst) {
+        chipFirst.classList.toggle("coupon-active", activeCode === "FIRST200");
+        chipFirst.classList.toggle("coupon-used", usedFirst200 && activeCode !== "FIRST200");
+      }
+      if (chipFirstLabel) {
+        chipFirstLabel.innerHTML = usedFirst200
+          ? "FIRST200 &bull; Already Used"
+          : "FIRST200 &bull; &#8377;200 OFF";
+      }
+      if (statusPill) {
+        statusPill.textContent = usedFirst200 ? "FIRST200 Used" : "FIRST200: 1st Order Only";
+        statusPill.className = usedFirst200
+          ? "px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-extrabold"
+          : "px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200 text-[10px] font-extrabold";
+      }
+
+      const chipExtra = document.getElementById("coupon-chip-EXTRA50");
+      if (chipExtra) {
+        chipExtra.classList.toggle("coupon-active", activeCode === "EXTRA50");
+      }
     }
 
     function applyCouponCode(overrideCode) {
@@ -850,12 +881,18 @@
       const subtotal = cart.reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 1), 0);
 
       if (rawCode === "FIRST200" || rawCode === "EBUY200" || rawCode === "NEW200") {
-        if (loyaltyState.firstOrderBonusClaimed) {
+        if (hasUserUsedFirst200()) {
           appliedCoupon = null;
-          if (feedback) { feedback.textContent = "FIRST200 is valid only on your first order."; feedback.className = "text-[11px] font-bold text-rose-600"; }
+          if (feedback) {
+            feedback.textContent = "FIRST200 coupon aap pehle hi use kar chuke hain — ab dobara use nahi ho sakta. Try EXTRA50.";
+            feedback.className = "text-[11px] font-bold text-rose-600";
+          }
         } else {
           appliedCoupon = { code: "FIRST200", label: "First Order ₹200 OFF", discount: 200, minSubtotal: 0, firstOrderOnly: true };
-          if (feedback) { feedback.textContent = "Applied FIRST200: ₹200 OFF on your first order!"; feedback.className = "text-[11px] font-bold text-teal-800"; }
+          if (feedback) {
+            feedback.textContent = "Applied FIRST200: ₹200 OFF (first order only, 1-time use).";
+            feedback.className = "text-[11px] font-bold text-teal-800";
+          }
         }
       } else if (rawCode === "EXTRA50") {
         if (subtotal < 400) {
@@ -888,15 +925,10 @@
       setText("summary-mrp-discount", `- ₹${p.mrpDiscount.toLocaleString("en-IN")}`);
       setText("summary-coupon-tag", appliedCoupon && p.couponDiscount > 0 ? `(${appliedCoupon.code})` : "");
       setText("summary-coupon-discount", `- ₹${p.couponDiscount.toLocaleString("en-IN")}`);
-      setText("summary-points-discount", `- ₹${p.pointsDiscount.toLocaleString("en-IN")}`);
       setText("summary-platform-fee", p.platformFee > 0 ? `₹${p.platformFee}` : "FREE");
       setText("summary-handling-fee", "FREE");
       setText("summary-total-amount", `₹${p.totalAmount.toLocaleString("en-IN")}`);
       setText("upi-pay-amount", `₹${p.totalAmount.toLocaleString("en-IN")}`);
-
-      setText("order-points-pill", `${p.availablePoints} pts`);
-      setText("points-redeem-value", `₹${p.maxRedeemableRupees}`);
-      setText("points-earn-preview", `+${p.earnedPointsOnOrder} pts on order`);
 
       const etaList = document.getElementById("checkout-items-eta-list");
       if (etaList) {
@@ -1369,6 +1401,8 @@
       localStorage.setItem("ebuy_customer_profile", JSON.stringify(savedCustomer));
       syncAddressHeader();
       handleSessionUpdate(currentUser);
+      syncCouponChipsUi();
+      refreshCheckoutPriceSummary();
     }
 
     function goHome() {
@@ -1665,7 +1699,6 @@
       syncAddressHeader();
       renderSpotlight();
       forceHideCheckoutMeta();
-      saveLoyaltyState();
       syncCouponChipsUi();
 
       const gstEl = document.getElementById("checkout-gstin-label");
@@ -1754,6 +1787,7 @@
         }
         logoutBtn?.classList.add("hidden");
       }
+      syncCouponChipsUi();
     }
 
     function openAuthModal() {
@@ -2368,7 +2402,7 @@
       const taxableAmt = Math.round((netAmount / (1 + gstRate / 100)) * 100) / 100;
       const totalGst = Math.max(0, Math.round((netAmount - taxableAmt) * 100) / 100);
       const halfGst = Math.round((totalGst / 2) * 100) / 100;
-      const hasOffer = discountAmt > 0 || Boolean(orderObj.coupon_code) || Number(orderObj.points_redeemed || 0) > 0;
+      const hasOffer = discountAmt > 0 || Boolean(orderObj.coupon_code);
 
       return {
         mrpSubtotal,
@@ -2487,15 +2521,6 @@
       }, 180000);
     }
 
-    function awardLoyaltyForPlacedOrder(orderPayload) {
-      const redeemed = Number(orderPayload?.points_redeemed || 0);
-      const earned = Number(orderPayload?.points_earned || POINTS_PER_ORDER);
-      loyaltyState.points = Math.max(0, Number(loyaltyState.points || 0) - redeemed + earned);
-      loyaltyState.ordersCount = Number(loyaltyState.ordersCount || 0) + 1;
-      loyaltyState.firstOrderBonusClaimed = true;
-      saveLoyaltyState();
-    }
-
     async function confirmPendingUpiOrder() {
       const orderPayload = pendingUpiOrder;
       if (!orderPayload) return;
@@ -2503,7 +2528,9 @@
       document.getElementById("upi-confirm-modal").classList.add("hidden");
       syncBodyScrollLock();
 
-      awardLoyaltyForPlacedOrder(orderPayload);
+      if (orderPayload.coupon_code === "FIRST200") {
+        markFirst200Used(orderPayload.customer_email, orderPayload.phone);
+      }
       appliedCoupon = null;
       syncCouponChipsUi();
 
@@ -2531,7 +2558,7 @@
         confirmed,
         `Emailed to ${confirmed.customer_email} (Bcc: ${ADMIN_INVOICE_EMAIL})`
       );
-      showEbuyToast(`Order placed! +${confirmed.points_earned || POINTS_PER_ORDER} pts earned`, "success", 1);
+      showEbuyToast("Order placed successfully!", "success", 1);
     }
 
     async function cancelPendingUpiOrder(reason = "Payment not completed") {
@@ -2596,8 +2623,6 @@
         total_amount: pricing.totalAmount,
         coupon_code: appliedCoupon && pricing.couponDiscount > 0 ? appliedCoupon.code : null,
         coupon_discount: pricing.couponDiscount,
-        points_redeemed: pricing.pointsRedeemedCount,
-        points_earned: pricing.earnedPointsOnOrder,
         payment_method: method,
         upi_ref: upiRef || null,
         payment_status: payStatus,
@@ -2631,8 +2656,6 @@
           const dbPayload = { ...payload };
           delete dbPayload.coupon_code;
           delete dbPayload.coupon_discount;
-          delete dbPayload.points_redeemed;
-          delete dbPayload.points_earned;
           const { error } = await db.from("orders").insert([dbPayload]);
           if (error) return showEbuyToast(error.message, "error");
 
@@ -2651,12 +2674,12 @@
         const dbPayload = { ...payload };
         delete dbPayload.coupon_code;
         delete dbPayload.coupon_discount;
-        delete dbPayload.points_redeemed;
-        delete dbPayload.points_earned;
         const { error } = await db.from("orders").insert([dbPayload]);
         if (error) return showEbuyToast(error.message, "error");
 
-        awardLoyaltyForPlacedOrder(payload);
+        if (payload.coupon_code === "FIRST200") {
+          markFirst200Used(payload.customer_email, payload.phone);
+        }
         appliedCoupon = null;
         syncCouponChipsUi();
         cart = [];
@@ -2667,7 +2690,7 @@
           payload,
           `Emailed to ${payload.customer_email} (Bcc: ${ADMIN_INVOICE_EMAIL})`
         );
-        showEbuyToast(`Order placed! +${payload.points_earned} pts earned`, "success", 1);
+        showEbuyToast("Order placed successfully!", "success", 1);
       } finally {
         syncCheckoutSubmitGate();
       }
@@ -2768,7 +2791,6 @@
           <div style="display:flex;justify-content:space-between;"><span>Subtotal (MRP)</span><b>&#8377;${b.mrpSubtotal.toLocaleString("en-IN")}</b></div>
           <div style="display:flex;justify-content:space-between;color:#15803d;"><span>Offer Discount</span><b>- &#8377;${b.discountAmt.toLocaleString("en-IN")}</b></div>
           ${o.coupon_code ? `<div style="display:flex;justify-content:space-between;color:#15803d;"><span>Coupon (${o.coupon_code})</span><b>- &#8377;${Number(o.coupon_discount || 0).toLocaleString("en-IN")}</b></div>` : ""}
-          ${o.points_redeemed ? `<div style="display:flex;justify-content:space-between;color:#b45309;"><span>Order Points Redeemed</span><b>- &#8377;${Number(o.points_redeemed || 0).toLocaleString("en-IN")}</b></div>` : ""}
           <div style="display:flex;justify-content:space-between;"><span>Taxable Value</span><b>&#8377;${b.taxableAmt.toLocaleString("en-IN")}</b></div>
           <div style="display:flex;justify-content:space-between;"><span>CGST (9%) + SGST (9%)</span><b style="color:#2874f0;">&#8377;${b.totalGst.toLocaleString("en-IN")}</b></div>
           <div style="display:flex;justify-content:space-between;"><span>Shipment Charge</span><b style="color:#15803d;">FREE</b></div>
