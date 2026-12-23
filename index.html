@@ -719,23 +719,23 @@
     </div>
   </div>
 
-  <!-- eBuy.in Invoice & Post-Order Receipt Modal -->
+  <!-- eBuy.in Smart Original Invoice Modal -->
   <div id="invoice-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-2.5 sm:p-4">
     <div onclick="continueToShopping()" class="absolute inset-0 bg-slate-950/65 backdrop-blur-[1px]"></div>
     <div class="relative bg-white w-full max-w-md max-h-[94dvh] rounded-2xl overflow-hidden shadow-2xl z-10 flex flex-col border border-blue-200">
       <div class="bg-gradient-to-r from-[#2874f0] via-[#3b82f6] to-[#1d4ed8] text-white px-4 py-2.5 flex justify-between items-center shrink-0">
-        <div class="flex items-center gap-2">
-          <span id="invoice-doc-badge" class="bg-[#ffe500] text-slate-900 text-[10px] font-extrabold px-2 py-0.5 rounded-full">GST TAX INVOICE</span>
-          <span class="text-xs font-extrabold tracking-wide">eBuy.in</span>
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="invoice-doc-badge" class="bg-[#ffe500] text-slate-950 text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0">TAX INVOICE</span>
+          <span class="text-xs font-extrabold tracking-wide truncate">eBuy.in</span>
         </div>
-        <div class="flex items-center gap-1.5">
+        <div class="flex items-center gap-1.5 shrink-0">
           <button type="button" onclick="openOrderInTracker()" class="px-2 py-0.5 rounded-md bg-[#ffe500] text-slate-950 text-[10px] font-extrabold">Track</button>
           <button type="button" onclick="printInvoiceModal()" class="px-2 py-0.5 rounded-md bg-white/15 hover:bg-white/25 text-[10px] font-extrabold">Print</button>
           <button type="button" onclick="shareInvoiceSummary()" class="px-2 py-0.5 rounded-md bg-white/15 hover:bg-white/25 text-[10px] font-extrabold">Share</button>
           <button onclick="continueToShopping()" class="text-xl font-bold text-white/90 hover:text-white leading-none px-1">&times;</button>
         </div>
       </div>
-      <div class="p-2.5 sm:p-3 flex-1 min-h-0 flex flex-col gap-2.5 overflow-y-auto">
+      <div class="p-2.5 sm:p-3 flex-1 min-h-0 flex flex-col gap-2.5 overflow-y-auto bg-slate-50/60">
         <div id="invoice-printable-area" class="border border-blue-100 rounded-xl overflow-hidden bg-white text-[11px] leading-tight shadow-xs shrink-0"></div>
         <div class="shrink-0 pt-0.5 grid grid-cols-2 gap-2">
           <button type="button" onclick="openOrderInTracker()" class="bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-extrabold py-3 px-3 text-xs shadow-sm transition">
@@ -3440,7 +3440,7 @@
           headline: "Order Cancelled — No payment due",
           detail: isRefundPending
             ? "Refund is queued back to your original payment source."
-            : "This invoice is kept for record only.",
+            : "Kept for billing record only.",
           bannerBg: "#fef2f2",
           bannerBorder: "#fecaca",
           bannerFg: "#991b1b",
@@ -3451,8 +3451,8 @@
       if (isPaid) {
         return {
           docLabel: "PAID GST INVOICE",
-          headline: "Payment received — Order confirmed",
-          detail: "Tax invoice is final for billing & warranty records.",
+          headline: "Payment verified — Order confirmed",
+          detail: "Original tax invoice ready for billing & warranty.",
           bannerBg: "#f0fdf4",
           bannerBorder: "#bbf7d0",
           bannerFg: "#166534",
@@ -3464,7 +3464,7 @@
         return {
           docLabel: "COD TAX INVOICE",
           headline: `Pay ₹${Number(netAmount || 0).toLocaleString("en-IN")} at doorstep`,
-          detail: "Order is placed; keep cash/UPI ready upon delivery.",
+          detail: "Order confirmed; cash or UPI accepted on delivery.",
           bannerBg: "#fffbeb",
           bannerBorder: "#fde68a",
           bannerFg: "#92400e",
@@ -3486,7 +3486,7 @@
 
     function renderFulfillmentStepper(stepIndex) {
       if (stepIndex < 0) {
-        return `<div style="padding:8px 14px;background:#fef2f2;border-bottom:1px solid #fecaca;font-size:10px;font-weight:800;color:#991b1b;text-align:center;">Fulfillment Stopped &bull; Order Cancelled</div>`;
+        return `<div style="padding:7px 14px;background:#fef2f2;border-bottom:1px solid #fecaca;font-size:10px;font-weight:800;color:#991b1b;text-align:center;">Fulfillment Stopped &bull; Order Cancelled</div>`;
       }
       const steps = ["Placed", "Packing", "Rider", "Delivered"];
       return `
@@ -3619,7 +3619,7 @@
           </div>
         </div>
 
-        <div style="padding:9px 14px;background:#f8fafc;border-top:1px solid #e2e8f0;font-size:11px;line-height:1.65;">
+        <div style="padding:9px 14px;background:#f8fafc;border-top:1px dashed #cbd5e1;font-size:11px;line-height:1.65;">
           <div style="display:flex;justify-content:space-between;"><span>Subtotal (MRP)</span><b>&#8377;${b.mrpSubtotal.toLocaleString("en-IN")}</b></div>
           <div style="display:flex;justify-content:space-between;color:#15803d;"><span>Offer Discount</span><b>- &#8377;${b.discountAmt.toLocaleString("en-IN")}</b></div>
           ${o.coupon_code ? `<div style="display:flex;justify-content:space-between;color:#15803d;"><span>Coupon (${o.coupon_code})</span><b>- &#8377;${Number(o.coupon_discount || 0).toLocaleString("en-IN")}</b></div>` : ""}
