@@ -878,7 +878,7 @@
       const tick = document.getElementById("coupon-apply-tick");
       const label = document.getElementById("coupon-apply-label");
       const inputVal = String(document.getElementById("coupon-code-input")?.value || "").trim().toUpperCase();
-      const isApplied = Boolean(appliedCoupon && (!inputVal || inputVal === appliedCoupon.code));
+      const isApplied = Boolean(appliedCoupon && inputVal === appliedCoupon.code);
 
       if (tick) tick.classList.toggle("hidden", !isApplied);
       if (label) label.textContent = isApplied ? "Applied" : "Apply";
@@ -972,7 +972,20 @@
     }
 
     function quickApplyCoupon(code) {
-      applyCouponCode(code);
+      const normalized = String(code || "").trim().toUpperCase();
+      const input = document.getElementById("coupon-code-input");
+      const feedback = document.getElementById("coupon-feedback");
+      if (input) input.value = normalized;
+      if (feedback) {
+        if (appliedCoupon?.code === normalized) {
+          feedback.textContent = `${normalized} is currently applied. Click Apply again or enter another code.`;
+          feedback.className = "text-[11px] font-semibold text-teal-800";
+        } else {
+          feedback.textContent = `${normalized} selected — click Apply to apply coupon.`;
+          feedback.className = "text-[11px] font-semibold text-slate-600";
+        }
+      }
+      syncCouponApplyButton();
     }
 
     function refreshCheckoutPriceSummary() {
