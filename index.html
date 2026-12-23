@@ -109,6 +109,17 @@
       display: none;
     }
 
+    /* Flipkart-style Gift Voucher Card */
+    .fk-voucher-card {
+      background: linear-gradient(135deg, #eff6ff 0%, #ffffff 58%, #fefce8 100%);
+      border: 1.5px solid #93c5fd;
+    }
+    .fk-voucher-pill {
+      background: #ffe500;
+      color: #0f172a;
+      border: 1px solid #facc15;
+    }
+
     @keyframes paymentPulse {
       0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45); }
       50% { box-shadow: 0 0 0 6px rgba(245, 158, 11, 0); }
@@ -438,7 +449,7 @@
           </div>
 
           <div class="space-y-3 min-w-0">
-            <div class="text-xs font-extrabold uppercase tracking-wider text-[#1d4ed8]">2. Coupons &amp; Payment</div>
+            <div class="text-xs font-extrabold uppercase tracking-wider text-[#1d4ed8]">2. Coupons, Gift Voucher &amp; Payment</div>
 
             <!-- Coupons Card (100% Admin Panel / Supabase Synced) -->
             <div class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2.5 shadow-2xs">
@@ -463,6 +474,36 @@
               <p id="coupon-feedback" class="text-[11px] font-semibold text-slate-600"></p>
             </div>
 
+            <!-- Flipkart-Style Gift Voucher Redemption Card -->
+            <div class="fk-voucher-card rounded-2xl p-3.5 space-y-2.5 shadow-2xs">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="px-2 py-0.5 rounded-md bg-[#2874f0] text-white text-[10px] font-extrabold uppercase tracking-wide shrink-0">Gift Card</span>
+                  <span class="text-xs font-extrabold text-[#1e3a8a] truncate">Gift Voucher Redemption</span>
+                </div>
+                <span id="voucher-balance-pill" class="fk-voucher-pill px-2.5 py-0.5 rounded-full text-[10px] font-extrabold shrink-0">
+                  eBuy Voucher
+                </span>
+              </div>
+              <div class="flex gap-1.5">
+                <input id="gift-voucher-input" type="text" placeholder="Enter voucher code (e.g. EBUY250)"
+                  oninput="syncGiftVoucherButton()"
+                  onkeydown="if(event.key==='Enter'){event.preventDefault();redeemGiftVoucher();}"
+                  class="flex-1 min-w-0 px-3 py-2 bg-white border border-blue-300 rounded-full text-xs font-bold uppercase outline-none focus:border-[#2874f0]" />
+                <button type="button" onclick="redeemGiftVoucher()" id="gift-voucher-btn"
+                  class="px-4 py-2 bg-[#2874f0] hover:bg-blue-700 text-white font-extrabold rounded-full text-xs shrink-0 inline-flex items-center gap-1">
+                  <span id="gift-voucher-tick" class="hidden">&#10003;</span>
+                  <span id="gift-voucher-label">Redeem</span>
+                </button>
+              </div>
+              <div class="flex items-center justify-between gap-2 text-[11px]">
+                <p id="gift-voucher-feedback" class="font-semibold text-slate-600"></p>
+                <button type="button" id="gift-voucher-clear-btn" onclick="clearGiftVoucher()" class="hidden text-[10px] font-extrabold text-[#2874f0] hover:underline shrink-0">
+                  Remove
+                </button>
+              </div>
+            </div>
+
             <!-- PRICE DETAILS Breakdown -->
             <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-1.5 text-xs">
               <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-600 mb-1" id="price-details-heading">
@@ -479,6 +520,10 @@
               <div class="flex justify-between text-emerald-700">
                 <span>Coupon Discount <span id="summary-coupon-tag" class="text-[10px] font-extrabold"></span></span>
                 <span id="summary-coupon-discount" class="font-bold">- &#8377;0</span>
+              </div>
+              <div class="flex justify-between text-[#1d4ed8]">
+                <span>Gift Voucher <span id="summary-voucher-tag" class="text-[10px] font-extrabold"></span></span>
+                <span id="summary-voucher-discount" class="font-bold">- &#8377;0</span>
               </div>
               <div class="flex justify-between text-slate-700">
                 <span>Platform Fee</span>
@@ -792,6 +837,7 @@
     let ordersRequestSeq = 0;
 
     let appliedCoupon = null;
+    let appliedGiftVoucher = null; // { code, remainingBalance, amountUsed, expiresAt }
     let couponUsageMap = readJsonSafe(COUPON_USAGE_STORAGE_KEY, {});
 
     function normalizeAdminCoupon(raw) {
@@ -943,6 +989,139 @@
       return { valid: true, discount, reason: "" };
     }
 
+    // Gift Voucher Redemption Helpers
+    function syncGiftVoucherButton() {
+      const btn = document.getElementById("gift-voucher-btn");
+      const tick = document.getElementById("gift-voucher-tick");
+      const label = document.getElementById("gift-voucher-label");
+      const clearBtn = document.getElementById("gift-voucher-clear-btn");
+      const val = String(document.getElementById("gift-voucher-input")?.value || "").trim().toUpperCase();
+      const isApplied = Boolean(appliedGiftVoucher && val === appliedGiftVoucher.code);
+
+      if (tick) tick.classList.toggle("hidden", !isApplied);
+      if (label) label.textContent = isApplied ? "Applied" : "Redeem";
+      if (clearBtn) clearBtn.classList.toggle("hidden", !appliedGiftVoucher);
+      if (btn) {
+        btn.className = isApplied
+          ? "px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold rounded-full text-xs shrink-0 inline-flex items-center gap-1"
+          : "px-4 py-2 bg-[#2874f0] hover:bg-blue-700 text-white font-extrabold rounded-full text-xs shrink-0 inline-flex items-center gap-1";
+      }
+    }
+
+    function clearGiftVoucher() {
+      appliedGiftVoucher = null;
+      const input = document.getElementById("gift-voucher-input");
+      if (input) input.value = "";
+      const pill = document.getElementById("voucher-balance-pill");
+      if (pill) pill.textContent = "eBuy Voucher";
+      const fb = document.getElementById("gift-voucher-feedback");
+      if (fb) { fb.textContent = "Gift voucher removed."; fb.className = "font-semibold text-slate-600"; }
+      syncGiftVoucherButton();
+      refreshCheckoutPriceSummary();
+    }
+
+    async function redeemGiftVoucher() {
+      const input = document.getElementById("gift-voucher-input");
+      const fb = document.getElementById("gift-voucher-feedback");
+      const pill = document.getElementById("voucher-balance-pill");
+      const code = String(input?.value || "").trim().toUpperCase();
+
+      if (!code) {
+        clearGiftVoucher();
+        return;
+      }
+      if (!db) {
+        if (fb) { fb.textContent = "Database not ready."; fb.className = "font-bold text-rose-600"; }
+        return;
+      }
+
+      const btn = document.getElementById("gift-voucher-btn");
+      if (btn) { btn.disabled = true; }
+      if (fb) { fb.textContent = "Checking voucher..."; fb.className = "font-semibold text-[#1d4ed8]"; }
+
+      try {
+        const { data, error } = await db
+          .from("gift_vouchers")
+          .select("*")
+          .eq("code", code)
+          .maybeSingle();
+
+        if (error) throw error;
+        if (!data) {
+          appliedGiftVoucher = null;
+          if (fb) { fb.textContent = `Invalid gift voucher "${code}".`; fb.className = "font-bold text-rose-600"; }
+          syncGiftVoucherButton();
+          refreshCheckoutPriceSummary();
+          return;
+        }
+        if (data.is_active === false) {
+          appliedGiftVoucher = null;
+          if (fb) { fb.textContent = "This gift voucher is inactive."; fb.className = "font-bold text-rose-600"; }
+          syncGiftVoucherButton();
+          refreshCheckoutPriceSummary();
+          return;
+        }
+        if (data.expires_at && new Date(data.expires_at).getTime() < Date.now()) {
+          appliedGiftVoucher = null;
+          if (fb) { fb.textContent = "This gift voucher has expired."; fb.className = "font-bold text-rose-600"; }
+          syncGiftVoucherButton();
+          refreshCheckoutPriceSummary();
+          return;
+        }
+
+        const remaining = Number(data.remaining_balance || 0);
+        if (remaining <= 0) {
+          appliedGiftVoucher = null;
+          if (fb) { fb.textContent = "Voucher balance is ₹0 (already redeemed)."; fb.className = "font-bold text-rose-600"; }
+          syncGiftVoucherButton();
+          refreshCheckoutPriceSummary();
+          return;
+        }
+
+        appliedGiftVoucher = {
+          code: String(data.code || code).toUpperCase(),
+          remainingBalance: remaining,
+          amountUsed: 0,
+          expiresAt: data.expires_at || null
+        };
+        if (pill) pill.textContent = `Bal ₹${remaining.toLocaleString("en-IN")}`;
+        syncGiftVoucherButton();
+        refreshCheckoutPriceSummary();
+        if (fb) {
+          fb.textContent = `✓ ${appliedGiftVoucher.code} applied (₹${appliedGiftVoucher.amountUsed.toLocaleString("en-IN")} used, ₹${Math.max(0, remaining - appliedGiftVoucher.amountUsed).toLocaleString("en-IN")} left).`;
+          fb.className = "font-bold text-[#1d4ed8]";
+        }
+      } catch (e) {
+        appliedGiftVoucher = null;
+        if (fb) {
+          fb.textContent = e?.message || "Could not verify gift voucher (check Supabase RLS).";
+          fb.className = "font-bold text-rose-600";
+        }
+        syncGiftVoucherButton();
+        refreshCheckoutPriceSummary();
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function persistGiftVoucherRedemption(orderNumber, voucherObj) {
+      if (!db || !voucherObj || !voucherObj.code || !(voucherObj.amountUsed > 0)) return;
+      const newRemaining = Math.max(0, Number(voucherObj.remainingBalance || 0) - Number(voucherObj.amountUsed || 0));
+      try {
+        await db.from("gift_vouchers")
+          .update({ remaining_balance: newRemaining, is_active: newRemaining > 0 })
+          .eq("code", voucherObj.code);
+        await db.from("gift_voucher_redemptions")
+          .insert([{
+            voucher_code: voucherObj.code,
+            order_number: orderNumber,
+            amount_used: voucherObj.amountUsed
+          }]);
+      } catch (e) {
+        console.warn("Gift voucher redemption sync warning:", e);
+      }
+    }
+
     function validatePaymentModeSmart(selectEl, errEl) {
       const val = String(selectEl?.value || "").trim();
       const card = document.getElementById("payment-method-card");
@@ -999,7 +1178,17 @@
         : 0;
       const payMode = String(document.getElementById("cust-payment")?.value || "");
       const codFee = /cod/i.test(payMode) ? Number(fees.cod_fee ?? 0) : 0;
-      const totalAmount = Math.round(afterCoupon + platformFee + handlingFee + deliveryFee + codFee);
+      const beforeVoucher = Math.round(afterCoupon + platformFee + handlingFee + deliveryFee + codFee);
+
+      let voucherDiscount = 0;
+      if (appliedGiftVoucher && beforeVoucher > 0) {
+        voucherDiscount = Math.max(0, Math.min(beforeVoucher, Number(appliedGiftVoucher.remainingBalance || 0)));
+        appliedGiftVoucher.amountUsed = voucherDiscount;
+      } else if (appliedGiftVoucher) {
+        appliedGiftVoucher.amountUsed = 0;
+      }
+
+      const totalAmount = Math.max(0, beforeVoucher - voucherDiscount);
 
       return {
         itemCount,
@@ -1007,6 +1196,7 @@
         subtotal,
         mrpDiscount,
         couponDiscount,
+        voucherDiscount,
         platformFee,
         handlingFee,
         deliveryFee,
@@ -1156,10 +1346,22 @@
       setText("summary-mrp-discount", `- ₹${p.mrpDiscount.toLocaleString("en-IN")}`);
       setText("summary-coupon-tag", appliedCoupon && p.couponDiscount > 0 ? `(${appliedCoupon.code})` : "");
       setText("summary-coupon-discount", `- ₹${p.couponDiscount.toLocaleString("en-IN")}`);
+      setText("summary-voucher-tag", appliedGiftVoucher && p.voucherDiscount > 0 ? `(${appliedGiftVoucher.code})` : "");
+      setText("summary-voucher-discount", `- ₹${p.voucherDiscount.toLocaleString("en-IN")}`);
       setText("summary-platform-fee", p.platformFee > 0 ? `₹${p.platformFee}` : (syncedStoreFees.show_zero_as_free === false ? "₹0" : "FREE"));
       setText("summary-handling-fee", p.handlingFee > 0 ? `₹${p.handlingFee}` : (syncedStoreFees.show_zero_as_free === false ? "₹0" : "FREE"));
       setText("summary-total-amount", `₹${p.totalAmount.toLocaleString("en-IN")}`);
       setText("upi-pay-amount", `₹${p.totalAmount.toLocaleString("en-IN")}`);
+
+      if (appliedGiftVoucher) {
+        const remLeft = Math.max(0, Number(appliedGiftVoucher.remainingBalance || 0) - p.voucherDiscount);
+        setText("voucher-balance-pill", `Bal ₹${remLeft.toLocaleString("en-IN")}`);
+        const fb = document.getElementById("gift-voucher-feedback");
+        if (fb && appliedGiftVoucher.code) {
+          fb.textContent = `✓ ${appliedGiftVoucher.code} applied (₹${p.voucherDiscount.toLocaleString("en-IN")} used, ₹${remLeft.toLocaleString("en-IN")} left).`;
+          fb.className = "font-bold text-[#1d4ed8]";
+        }
+      }
 
       const etaList = document.getElementById("checkout-items-eta-list");
       if (etaList) {
@@ -1922,6 +2124,7 @@
       forceHideCheckoutMeta();
       await loadSyncedStoreCouponsAndFees(null);
       syncCouponChipsUi();
+      syncGiftVoucherButton();
 
       const gstEl = document.getElementById("checkout-gstin-label");
       if (gstEl && typeof SUPABASE_CONFIG !== "undefined" && SUPABASE_CONFIG.GSTIN) {
@@ -2600,6 +2803,7 @@
         syncCouponChipsUi();
         refreshCheckoutPriceSummary();
       });
+      syncGiftVoucherButton();
       const pricing = computeCheckoutPricing();
       const upiId = SUPABASE_CONFIG.UPI_ID || "store@upi";
       document.getElementById("upi-pay-amount").textContent = `₹${pricing.totalAmount.toLocaleString("en-IN")}`;
@@ -2663,7 +2867,11 @@
       const taxableAmt = Math.round((netAmount / (1 + gstRate / 100)) * 100) / 100;
       const totalGst = Math.max(0, Math.round((netAmount - taxableAmt) * 100) / 100);
       const halfGst = Math.round((totalGst / 2) * 100) / 100;
-      const hasOffer = discountAmt > 0 || Boolean(orderObj.coupon_code);
+      const hasOffer = discountAmt > 0 || Boolean(orderObj.coupon_code) || Boolean(orderObj.gift_voucher_code);
+      const offerParts = [
+        orderObj.coupon_code ? `Coupon ${orderObj.coupon_code}` : "",
+        orderObj.gift_voucher_code ? `Voucher ${orderObj.gift_voucher_code}` : ""
+      ].filter(Boolean);
 
       return {
         mrpSubtotal,
@@ -2676,7 +2884,7 @@
         sgstAmt: Math.round((totalGst - halfGst) * 100) / 100,
         totalGst,
         hasOffer,
-        offerName: orderObj.coupon_code ? `Coupon ${orderObj.coupon_code}` : (hasOffer ? "Offer Applied: eBuy Instant Deal" : "No Coupon Applied"),
+        offerName: offerParts.length ? offerParts.join(" + ") : (hasOffer ? "Offer Applied: eBuy Instant Deal" : "No Coupon Applied"),
         savedLabel: hasOffer ? `You Saved &#8377;${discountAmt.toLocaleString("en-IN")}` : "Saved &#8377;0",
         gstin: SUPABASE_CONFIG.GSTIN || "07AABCE1234F1Z5"
       };
@@ -2712,6 +2920,8 @@
         gstin_number: b.gstin,
         order_number: orderObj.order_number,
         offer_name: b.offerName,
+        gift_voucher_code: orderObj.gift_voucher_code || "N/A",
+        gift_voucher_discount: orderObj.gift_voucher_discount ? `₹${Number(orderObj.gift_voucher_discount).toLocaleString("en-IN")}` : "₹0",
         expected_delivery: expectedDeliveryLabel,
         subtotal_amount: `₹${b.mrpSubtotal.toLocaleString("en-IN")}`,
         discount_amount: `₹${b.discountAmt.toLocaleString("en-IN")}`,
@@ -2792,8 +3002,13 @@
       if (orderPayload.coupon_code) {
         markCouponUsed(orderPayload.coupon_code, orderPayload.customer_email, orderPayload.phone);
       }
+      if (orderPayload._voucherObj && orderPayload._voucherObj.amountUsed > 0) {
+        await persistGiftVoucherRedemption(orderPayload.order_number, orderPayload._voucherObj);
+      }
       appliedCoupon = null;
+      appliedGiftVoucher = null;
       syncCouponChipsUi();
+      syncGiftVoucherButton();
 
       const confirmed = {
         ...orderPayload,
@@ -2872,6 +3087,9 @@
       const exactLoc = currentExactLocation || `${address}, ${city} - ${pincode}`;
       const expectedDeliveryIso = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
       const pricing = computeCheckoutPricing();
+      const voucherSnapshot = appliedGiftVoucher && pricing.voucherDiscount > 0
+        ? { ...appliedGiftVoucher, amountUsed: pricing.voucherDiscount }
+        : null;
       return {
         order_number: generateRandomOrderNumber(),
         customer_email: email,
@@ -2884,6 +3102,9 @@
         total_amount: pricing.totalAmount,
         coupon_code: appliedCoupon && pricing.couponDiscount > 0 ? appliedCoupon.code : null,
         coupon_discount: pricing.couponDiscount,
+        gift_voucher_code: voucherSnapshot ? voucherSnapshot.code : null,
+        gift_voucher_discount: voucherSnapshot ? voucherSnapshot.amountUsed : 0,
+        _voucherObj: voucherSnapshot,
         payment_method: method,
         upi_ref: upiRef || null,
         payment_status: payStatus,
@@ -2936,6 +3157,9 @@
           const dbPayload = { ...payload };
           delete dbPayload.coupon_code;
           delete dbPayload.coupon_discount;
+          delete dbPayload.gift_voucher_code;
+          delete dbPayload.gift_voucher_discount;
+          delete dbPayload._voucherObj;
           const { error } = await db.from("orders").insert([dbPayload]);
           if (error) return showEbuyToast(error.message, "error");
 
@@ -2954,14 +3178,22 @@
         const dbPayload = { ...payload };
         delete dbPayload.coupon_code;
         delete dbPayload.coupon_discount;
+        delete dbPayload.gift_voucher_code;
+        delete dbPayload.gift_voucher_discount;
+        delete dbPayload._voucherObj;
         const { error } = await db.from("orders").insert([dbPayload]);
         if (error) return showEbuyToast(error.message, "error");
 
         if (payload.coupon_code) {
           markCouponUsed(payload.coupon_code, payload.customer_email, payload.phone);
         }
+        if (payload._voucherObj && payload._voucherObj.amountUsed > 0) {
+          await persistGiftVoucherRedemption(payload.order_number, payload._voucherObj);
+        }
         appliedCoupon = null;
+        appliedGiftVoucher = null;
         syncCouponChipsUi();
+        syncGiftVoucherButton();
         cart = [];
         saveCart();
         closeCheckout();
@@ -3071,6 +3303,7 @@
           <div style="display:flex;justify-content:space-between;"><span>Subtotal (MRP)</span><b>&#8377;${b.mrpSubtotal.toLocaleString("en-IN")}</b></div>
           <div style="display:flex;justify-content:space-between;color:#15803d;"><span>Offer Discount</span><b>- &#8377;${b.discountAmt.toLocaleString("en-IN")}</b></div>
           ${o.coupon_code ? `<div style="display:flex;justify-content:space-between;color:#15803d;"><span>Coupon (${o.coupon_code})</span><b>- &#8377;${Number(o.coupon_discount || 0).toLocaleString("en-IN")}</b></div>` : ""}
+          ${o.gift_voucher_code ? `<div style="display:flex;justify-content:space-between;color:#1d4ed8;"><span>Gift Voucher (${o.gift_voucher_code})</span><b>- &#8377;${Number(o.gift_voucher_discount || 0).toLocaleString("en-IN")}</b></div>` : ""}
           <div style="display:flex;justify-content:space-between;"><span>Taxable Value</span><b>&#8377;${b.taxableAmt.toLocaleString("en-IN")}</b></div>
           <div style="display:flex;justify-content:space-between;"><span>CGST (${b.gstHalf}%) + SGST (${b.gstHalf}%)</span><b style="color:#2874f0;">&#8377;${b.totalGst.toLocaleString("en-IN")}</b></div>
           <div style="display:flex;justify-content:space-between;"><span>Shipment Charge</span><b style="color:#15803d;">FREE</b></div>
