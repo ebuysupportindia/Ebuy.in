@@ -1602,16 +1602,26 @@
       if (typeof direct === "string" && /^(https?:\/\/|data:image\/|blob:)/i.test(direct.trim())) {
         return direct.trim();
       }
-      const key = String(item?.article || item?.sku || "").trim().toLowerCase();
+      const key = String(item?.article || item?.sku || item?.id || "").trim().toLowerCase();
       const name = String(item?.name || "").trim().toLowerCase();
-      const matched = allProducts.find((p) => {
-        const pKey = String(p?.article || p?.sku || "").trim().toLowerCase();
+      const catalogPools = [
+        ...(Array.isArray(allProducts) ? allProducts : []),
+        ...(readProductsCache()?.data || [])
+      ];
+      const matched = catalogPools.find((p) => {
+        const pKeys = [p?.id, p?.sku, p?.article].map(v => String(v || "").trim().toLowerCase()).filter(Boolean);
         const pName = String(p?.name || "").trim().toLowerCase();
-        if (key && pKey && pKey === key && p?.image_url) return true;
+        if (key && pKeys.includes(key) && p?.image_url) return true;
         if (name && pName && (pName === name || name.includes(pName) || pName.includes(name)) && p?.image_url) return true;
         return false;
       });
       return matched?.image_url ? String(matched.image_url).trim() : FALLBACK_IMG;
+    }
+
+    function getItemMonogram(item) {
+      const words = String(item?.name || "eBuy").trim().split(/\s+/).filter(Boolean);
+      const letters = words.slice(0, 2).map(w => w[0]).join("").toUpperCase();
+      return letters || "eB";
     }
 
     function getItemSize(item, index = 0) {
@@ -1637,8 +1647,14 @@
     function getItemArticleCode(item, index = 0) {
       const raw = String(item?.article || item?.article_code || item?.articleCode || item?.sku || "").trim();
       if (raw) {
-        const parts = [...new Set(raw.split("/").map(s => s.trim()).filter(Boolean))];
-        return parts.join(" / ");
+        const parts = [...new Set(raw.split("/").map(s => s.trim()).filter(Boolean))]
+          .sort((a, b) => b.length - a.length);
+        const deduped = [];
+        for (const code of parts) {
+          if (deduped.some(existing => existing.toLowerCase().startsWith(code.toLowerCase()))) continue;
+          deduped.push(code);
+        }
+        return deduped.join(" / ");
       }
       const seed = String(item?.id || item?.name || `art-${index}`)
         .replace(/[^a-zA-Z0-9]/g, "")
@@ -3011,7 +3027,8 @@
       const taxableAmt = Math.round((netAmount / (1 + gstRate / 100)) * 100) / 100;
       const totalGst = Math.max(0, Math.round((netAmount - taxableAmt) * 100) / 100);
       const halfGst = Math.round((totalGst / 2) * 100) / 100;
-      const hasOffer = discountAmt > 0 || Boolean(orderObj.coupon_code) || Boolean(orderObj.gift_voucher_code);
+      const totalSavings = discountAmt + Number(orderObj.coupon_discount || 0) + Number(orderObj.gift_voucher_discount || 0);
+      const hasOffer = totalSavings > 0 || Boolean(orderObj.coupon_code) || Boolean(orderObj.gift_voucher_code);
       const offerParts = [
         orderObj.coupon_code ? `Coupon ${orderObj.coupon_code}` : "",
         orderObj.gift_voucher_code ? `Voucher ${orderObj.gift_voucher_code}` : ""
@@ -3023,6 +3040,7 @@
         platformFee,
         netAmount,
         discountAmt,
+        totalSavings,
         gstRate,
         gstHalf: gstRate / 2,
         taxableAmt,
@@ -3031,7 +3049,7 @@
         totalGst,
         hasOffer,
         offerName: offerParts.length ? offerParts.join(" + ") : (hasOffer ? "Offer Applied: eBuy Instant Deal" : "No Coupon Applied"),
-        savedLabel: hasOffer ? `You Saved &#8377;${(discountAmt + Number(orderObj.coupon_discount || 0) + Number(orderObj.gift_voucher_discount || 0)).toLocaleString("en-IN")}` : "Saved &#8377;0",
+        savedLabel: hasOffer ? `You Saved &#8377;${totalSavings.toLocaleString("en-IN")}` : "Saved &#8377;0",
         gstin: SUPABASE_CONFIG.GSTIN || "07AABCE1234F1Z5"
       };
     }
@@ -3369,12 +3387,17 @@
       showEbuyToast("Address copied!");
     }
 
+    function copyInvoiceOrderNo(orderNo) {
+      navigator.clipboard?.writeText(orderNo || "").catch(() => {});
+      showEbuyToast("Order ID copied!");
+    }
+
     function printInvoiceModal() {
       const area = document.getElementById("invoice-printable-area");
       if (!area) return;
       const win = window.open("", "_blank", "width=480,height=720");
       if (!win) return;
-      win.document.write(`<!DOCTYPE html><html><head><title>eBuy.in Invoice</title><style>body{font-family:Inter,Arial,sans-serif;margin:12px;background:#fff;}</style></head><body>${area.innerHTML}</body></html>`);
+      win.document.write(`<!DOCTYPE html><html><head><title>eBuy.in Invoice</title><style>body{font-family:Inter,Arial,sans-serif;margin:12px;background:#fff;color:#0f172a;}@media print{body{margin:0;}}</style></head><body>${area.innerHTML}</body></html>`);
       win.document.close();
       win.focus();
       setTimeout(() => { win.print(); win.close(); }, 250);
@@ -3402,6 +3425,7 @@
       const expectedDeliveryLabel = formatExpectedDeliveryLabel(o);
       const fullAddr = formatSmartInvoiceAddress(o);
       const escapedAddrForCopy = fullAddr.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+      const escapedOrderNo = String(o.order_number || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
       const mailHtml = mailText
         ? `<div style="color:#64748b;font-size:10px;margin-top:4px;line-height:1.35;word-break:break-word;">${mailText}</div>`
         : "";
@@ -3417,10 +3441,10 @@
           <div style="min-width:0;">
             <div style="font-size:20px;font-weight:800;letter-spacing:-0.02em;line-height:1.05;">eBuy.in</div>
             <div style="font-size:10.5px;color:#dbeafe;margin-top:3px;word-break:break-all;">${ADMIN_INVOICE_EMAIL}</div>
-            <div style="font-size:10px;color:#fde047;margin-top:2px;font-weight:700;">GSTIN: ${b.gstin}</div>
+            <div style="font-size:10px;color:#fde047;margin-top:2px;font-weight:700;">GSTIN: ${b.gstin} &bull; Tax Invoice</div>
           </div>
           <div style="text-align:right;flex-shrink:0;">
-            <span style="display:inline-block;background:#ffe500;color:#0f172a;font-weight:800;font-size:10px;padding:3px 9px;border-radius:999px;">${o.order_number}</span>
+            <button type="button" onclick="copyInvoiceOrderNo('${escapedOrderNo}')" title="Copy Order ID" style="display:inline-block;background:#ffe500;color:#0f172a;font-weight:800;font-size:10px;padding:3px 9px;border-radius:999px;border:none;cursor:pointer;">${o.order_number}</button>
             <div style="font-size:11px;color:#eff6ff;margin-top:5px;font-weight:800;">${o.payment_method}</div>
           </div>
         </div>
@@ -3453,10 +3477,15 @@
             const sizeLabel = getItemSize(i, idx);
             const articleCode = getItemArticleCode(i, idx);
             const uanCode = getItemUanCode(i, idx);
+            const monogram = getItemMonogram(i);
+            const hasRealImg = imgSrc && imgSrc !== FALLBACK_IMG;
             return `
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;border-bottom:1px dashed #e2e8f0;padding:9px 0;">
               <div style="display:flex;align-items:flex-start;gap:10px;min-width:0;flex:1;">
-                <img src="${imgSrc}" alt="${i.name || "Product"}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" style="width:52px;height:52px;border-radius:9px;object-fit:cover;border:1px solid #e2e8f0;background:#f8fafc;flex-shrink:0;" />
+                ${hasRealImg
+                  ? `<img src="${imgSrc}" alt="${i.name || "Product"}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" style="width:52px;height:52px;border-radius:9px;object-fit:cover;border:1px solid #e2e8f0;background:#f8fafc;flex-shrink:0;" /><div style="display:none;width:52px;height:52px;border-radius:9px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-weight:800;font-size:13px;align-items:center;justify-content:center;flex-shrink:0;">${monogram}</div>`
+                  : `<div style="display:flex;width:52px;height:52px;border-radius:9px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-weight:800;font-size:13px;align-items:center;justify-content:center;flex-shrink:0;">${monogram}</div>`
+                }
                 <div style="min-width:0;flex:1;">
                   <div style="font-weight:800;color:#0f172a;font-size:12px;line-height:1.3;word-break:break-word;">${i.name}</div>
                   <div style="font-size:10px;color:#64748b;line-height:1.45;margin-top:2px;word-break:break-word;">
