@@ -40,6 +40,19 @@
     }
     .hurray-pop { animation: hurrayPop 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 
+    /* Smart Order Success Popup */
+    #ebuy-order-success-popup {
+      opacity: 0;
+      transform: translateY(-18px) scale(0.96);
+      transition: opacity 0.25s ease, transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+      pointer-events: none;
+    }
+    #ebuy-order-success-popup.success-open {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+    }
+
     /* Myntra-style Notification Slide Down / Slide Up */
     #ebuy-promo-stack {
       transform: translateY(-135%);
@@ -157,6 +170,26 @@
 
   <!-- Custom Non-URL Toast Popup (hidden) -->
   <div id="ebuy-toast" class="hidden fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[70] px-6 py-4 rounded-2xl bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white text-sm font-extrabold shadow-2xl border border-blue-200/50 max-w-[92vw] text-center" style="display:none !important;"></div>
+
+  <!-- Smart Order Success Popup -->
+  <div id="ebuy-order-success-popup" class="fixed top-4 inset-x-3 z-[85] max-w-md mx-auto hidden">
+    <div class="bg-slate-950 text-white rounded-2xl shadow-2xl border border-emerald-400/40 overflow-hidden">
+      <div class="h-1 bg-gradient-to-r from-emerald-400 via-[#ffe500] to-[#2874f0]"></div>
+      <div class="p-4 flex items-center gap-3.5">
+        <div class="w-11 h-11 rounded-2xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 flex items-center justify-center text-xl font-black shrink-0">
+          &#10003;
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-extrabold tracking-tight text-white">Order Placed Successfully</span>
+            <span id="success-popup-mode" class="px-2 py-0.5 rounded-full bg-[#ffe500] text-slate-950 text-[9px] font-extrabold uppercase">COD</span>
+          </div>
+          <p id="success-popup-sub" class="text-[11px] text-slate-300 mt-0.5 truncate">eBuy.in &bull; Invoice generated</p>
+        </div>
+        <button type="button" onclick="dismissOrderSuccessPopup()" class="text-slate-400 hover:text-white text-lg font-bold px-1.5 leading-none">&times;</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Dil Se Specials Notification Stack (80% OFF Red Banner Theme) -->
   <div id="ebuy-promo-stack" class="fixed top-3 inset-x-2.5 z-[75] max-w-lg mx-auto">
@@ -729,7 +762,7 @@
           <span class="text-xs font-extrabold tracking-wide truncate">eBuy.in</span>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
-          <button type="button" onclick="openOrderInTracker()" class="px-2 py-0.5 rounded-md bg-[#ffe500] text-slate-950 text-[10px] font-extrabold">Track</button>
+          <button type="button" onclick="openOrderInTracker()" class="hidden px-2 py-0.5 rounded-md bg-[#ffe500] text-slate-950 text-[10px] font-extrabold">Track</button>
           <button type="button" onclick="printInvoiceModal()" class="px-2 py-0.5 rounded-md bg-white/15 hover:bg-white/25 text-[10px] font-extrabold">Print</button>
           <button type="button" onclick="shareInvoiceSummary()" class="px-2 py-0.5 rounded-md bg-white/15 hover:bg-white/25 text-[10px] font-extrabold">Share</button>
           <button onclick="continueToShopping()" class="text-xl font-bold text-white/90 hover:text-white leading-none px-1">&times;</button>
@@ -737,11 +770,8 @@
       </div>
       <div class="p-2.5 sm:p-3 flex-1 min-h-0 flex flex-col gap-2.5 overflow-y-auto bg-slate-50/60">
         <div id="invoice-printable-area" class="border border-blue-100 rounded-xl overflow-hidden bg-white text-[11px] leading-tight shadow-xs shrink-0"></div>
-        <div class="shrink-0 pt-0.5 grid grid-cols-2 gap-2">
-          <button type="button" onclick="openOrderInTracker()" class="bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-extrabold py-3 px-3 text-xs shadow-sm transition">
-            Track Order Status
-          </button>
-          <button onclick="continueToShopping()" class="bg-[#ffe500] hover:bg-amber-300 active:scale-[0.99] text-slate-950 rounded-xl font-extrabold py-3 px-4 text-xs shadow-md border border-yellow-400 transition">
+        <div class="shrink-0 pt-0.5">
+          <button onclick="continueToShopping()" class="w-full bg-[#ffe500] hover:bg-amber-300 active:scale-[0.99] text-slate-950 rounded-xl font-extrabold py-3.5 px-5 text-sm shadow-md border border-yellow-400 transition">
             Continue Shopping
           </button>
         </div>
@@ -873,6 +903,7 @@
     let upiWatchTimer = null;
     let upiCountdownInterval = null;
     let toastTimers = [];
+    let successPopupTimer = null;
     let promoHideTimer = null;
     let hasPromoDigest = false;
     let promoTouchStartY = 0;
@@ -1831,6 +1862,35 @@
       }
 
       showEbuyToast("Rating & comment submitted!", "success", 1);
+    }
+
+    function dismissOrderSuccessPopup() {
+      clearTimeout(successPopupTimer);
+      const popup = document.getElementById("ebuy-order-success-popup");
+      if (!popup) return;
+      popup.classList.remove("success-open");
+      setTimeout(() => {
+        if (!popup.classList.contains("success-open")) popup.classList.add("hidden");
+      }, 280);
+    }
+
+    function showSmartOrderSuccessPopup(orderObj) {
+      const popup = document.getElementById("ebuy-order-success-popup");
+      if (!popup || !orderObj) return;
+      const modeEl = document.getElementById("success-popup-mode");
+      const subEl = document.getElementById("success-popup-sub");
+      if (modeEl) modeEl.textContent = String(orderObj.payment_method || "ORDER").toUpperCase();
+      if (subEl) {
+        subEl.textContent = `${orderObj.order_number} • ₹${Number(orderObj.total_amount || 0).toLocaleString("en-IN")} • Invoice ready`;
+      }
+      popup.classList.remove("hidden");
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          popup.classList.add("success-open");
+        });
+      });
+      clearTimeout(successPopupTimer);
+      successPopupTimer = setTimeout(() => dismissOrderSuccessPopup(), 4200);
     }
 
     function showEbuyToast(_msg, _tone = "dark", _repeat = 1) {
@@ -3195,7 +3255,7 @@
       sendEmailInvoiceBackground(confirmed);
       pendingUpiOrder = null;
       showEbuyInvoiceModal(confirmed, "");
-      showEbuyToast("Order placed successfully!", "success", 1);
+      showSmartOrderSuccessPopup(confirmed);
     }
 
     async function cancelPendingUpiOrder(reason = "Payment not completed") {
@@ -3370,7 +3430,7 @@
         closeCheckout();
         sendEmailInvoiceBackground(payload);
         showEbuyInvoiceModal(payload, "");
-        showEbuyToast("Order placed successfully!", "success", 1);
+        showSmartOrderSuccessPopup(payload);
       } finally {
         syncCheckoutSubmitGate();
       }
@@ -3496,7 +3556,6 @@
 
       const expectedDeliveryLabel = formatExpectedDeliveryLabel(o);
       const fullAddr = formatSmartInvoiceAddress(o);
-      const escapedAddrForCopy = fullAddr.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
       const escapedOrderNo = String(o.order_number || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
       const issuedDate = o.created_at
         ? new Date(o.created_at).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
@@ -3536,7 +3595,6 @@
             <div style="font-weight:800;color:#0f172a;margin-top:2px;font-size:12px;">${o.customer_name} &bull; ${o.phone || "N/A"}</div>
             <div style="color:#334155;font-size:10.5px;margin-top:1px;word-break:break-all;">${o.customer_email}</div>
             <div style="color:#475569;font-size:10.5px;line-height:1.4;margin-top:3px;word-break:break-word;">${fullAddr}</div>
-            <button type="button" onclick="copyInvoiceAddressText('${escapedAddrForCopy}')" style="margin-top:4px;background:none;border:none;padding:0;color:#2874f0;font-weight:800;font-size:10.5px;cursor:pointer;">Copy</button>
             ${mailHtml}
           </div>
           <div style="text-align:right;flex-shrink:0;display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
