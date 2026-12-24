@@ -887,6 +887,8 @@
     let savedCustomer = JSON.parse(localStorage.getItem("ebuy_customer_profile") || "null");
     let orderReviewsMap = JSON.parse(localStorage.getItem(REVIEWS_STORAGE_KEY) || "{}");
     let allProducts = [];
+    let groupedCatalogMap = new Map();
+    let selectedSizeByGroup = {};
     let selectedCategory = "All";
     let cart = JSON.parse(localStorage.getItem("ebuy_cart") || "[]");
     let upiVerifiedPaid = false;
@@ -1627,6 +1629,126 @@
         return Math.round(base * (1 - merch.special_discount / 100));
       }
       return base;
+    }
+
+    /* ==================== CATALOG GROUPING (SAME ARTICLE/SKU SIZES TOGETHER) ==================== */
+    function normalizeGroupKey(p) {
+      const sku = String(p?.sku || "").trim().toUpperCase();
+      const article = String(p?.article || p?.article_code || "").trim().toUpperCase();
+      const cleanName = String(p?.name || "")
+        .replace(/\(?\s*(size|sz)\s*[:\-]?\s*(xxxl|xxl|xl|xs|s|m|l|free\s*size|\d{2})\s*\)?/gi, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLowerCase();
+      const baseKey = article || sku || cleanName || String(p?.id || "");
+      return `${String(p?.category || "general").trim().toLowerCase()}::${baseKey}`;
+    }
+
+    function normalizeSizeLabel(raw) {
+      const s = String(raw || "").trim().toUpperCase();
+      if (!s) return "Free Size";
+      if (s === "FREE SIZE" || s === "FREESIZE" || s === "STD" || s === "STANDARD") return "Free Size";
+      return s;
+    }
+
+    function sortSizesSmart(sizes) {
+      const order = ["XXS", "XS", "S", "M", "L", "XL", "2XL", "XXL", "3XL", "XXXL", "FREE SIZE", "STANDARD"];
+      return [...sizes].sort((a, b) => {
+        const ua = String(a).toUpperCase();
+        const ub = String(b).toUpperCase();
+        const ia = order.indexOf(ua);
+        const ib = order.indexOf(ub);
+        if (ia !== -1 && ib !== -1) return ia - ib;
+        if (ia !== -1) return -1;
+        if (ib !== -1) return 1;
+        const na = Number(ua);
+        const nb = Number(ub);
+        if (!Number.isNaN(na) && !Number.isNaN(nb)) return na - nb;
+        return ua.localeCompare(ub);
+      });
+    }
+
+    function buildGroupedCatalog(list) {
+      const map = new Map();
+      (Array.isArray(list) ? list : []).forEach((p, idx) => {
+        const key = normalizeGroupKey(p);
+        if (!map.has(key)) {
+          map.set(key, {
+            groupKey: key,
+            representative: p,
+            variants: [],
+            sizeMap: new Map(),
+            orderIndex: idx
+          });
+        }
+        const grp = map.get(key);
+        grp.variants.push(p);
+        const sizeLabel = normalizeSizeLabel(p?.size);
+        const stockQty = Number(p?.stock ?? p?.qty ?? p?.quantity ?? (p?.in_stock === false ? 0 : 1));
+        const existing = grp.sizeMap.get(sizeLabel);
+        if (!existing) {
+          grp.sizeMap.set(sizeLabel, { label: sizeLabel, product: p, inStock: stockQty > 0 && p?.in_stock !== false });
+        } else if (stockQty > 0 && p?.in_stock !== false) {
+          existing.inStock = true;
+          existing.product = p;
+        }
+      });
+
+      const groups = Array.from(map.values()).map((grp) => {
+        const sizeLabels = sortSizesSmart(Array.from(grp.sizeMap.keys()));
+        const sizes = sizeLabels.map(lbl => grp.sizeMap.get(lbl));
+        const firstAvailable = sizes.find(s => s.inStock) || sizes[0] || { label: "Free Size", product: grp.representative, inStock: true };
+        const encodedKey = encodeURIComponent(grp.groupKey);
+        const chosenLabel = selectedSizeByGroup[encodedKey] && grp.sizeMap.has(selectedSizeByGroup[encodedKey])
+          ? selectedSizeByGroup[encodedKey]
+          : firstAvailable.label;
+        const activeEntry = grp.sizeMap.get(chosenLabel) || firstAvailable;
+        return {
+          ...grp,
+          sizes,
+          activeSizeLabel: chosenLabel,
+          activeProduct: activeEntry.product || grp.representative
+        };
+      });
+
+      groupedCatalogMap = new Map(groups.map(g => [encodeURIComponent(g.groupKey), g]));
+      return groups;
+    }
+
+    function selectGroupSize(encodedGroupKey, sizeLabel, e) {
+      if (e) e.stopPropagation();
+      selectedSizeByGroup[encodedGroupKey] = sizeLabel;
+      applyProductFilters();
+    }
+
+    function addGroupToCart(encodedGroupKey, e) {
+      if (e) e.stopPropagation();
+      const grp = groupedCatalogMap.get(encodedGroupKey);
+      const p = grp?.activeProduct || grp?.representative;
+      if (!p) return;
+      const chosenSize = grp?.activeSizeLabel || p.size || "";
+      const effPrice = getEffectiveProductPrice(p);
+      const cartKey = `${p.id}::${chosenSize}`;
+      const found = cart.find(i => (i._cartKey || `${i.id}::${i.size || ""}`) === cartKey);
+      if (found) {
+        found.qty += 1;
+      } else {
+        cart.push({
+          _cartKey: cartKey,
+          id: p.id,
+          name: p.name,
+          price: Number(effPrice),
+          mrp: Number(p.mrp || p.price),
+          uan_code: p.uan_code || "",
+          sku: p.sku || "",
+          article: p.article || "",
+          size: chosenSize,
+          image_url: p.image_url,
+          qty: 1
+        });
+      }
+      saveCart();
+      toggleCart(true);
     }
 
     function resolveInvoiceItemImage(item) {
@@ -2642,20 +2764,24 @@
         { id: "", name: "Physical Game", price: 3175, discount_percent: 30, image_url: "https://placehold.co/300x300/f1f5f9/0f172a?text=Game" }
       ];
       const source = allProducts.length
-        ? [...allProducts].sort((a, b) => getProductDiscount(b) - getProductDiscount(a)).slice(0, 6)
-        : fallback;
+        ? buildGroupedCatalog([...allProducts].sort((a, b) => getProductDiscount(b) - getProductDiscount(a))).slice(0, 6)
+        : fallback.map((f, i) => ({ groupKey: `fb-${i}`, representative: f, activeProduct: f, sizes: [] }));
 
-      document.getElementById("spotlight-row").innerHTML = source.map(p => {
+      document.getElementById("spotlight-row").innerHTML = source.map(grp => {
+        const p = grp.activeProduct || grp.representative;
         const disc = getProductDiscount(p);
         const effPrice = p.id ? getEffectiveProductPrice(p) : p.price;
         const priceText = typeof effPrice === "number" ? `₹${effPrice.toLocaleString("en-IN")}` : effPrice;
+        const encKey = encodeURIComponent(grp.groupKey);
+        const sizeSummary = (grp.sizes || []).map(s => s.label).slice(0, 4).join(", ");
         return `
-          <div ${p.id ? `onclick="addToCart('${p.id}')"` : ""} class="min-w-[122px] max-w-[122px] bg-white text-slate-900 rounded-xl p-1.5 cursor-pointer shrink-0 shadow-xs">
+          <div ${p.id ? `onclick="addGroupToCart('${encKey}')"` : ""} class="min-w-[126px] max-w-[126px] bg-white text-slate-900 rounded-xl p-1.5 cursor-pointer shrink-0 shadow-xs">
             <div class="relative aspect-square rounded-lg overflow-hidden bg-slate-100">
               <img src="${p.image_url || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${p.name}" class="w-full h-full object-cover" />
               ${disc > 0 ? `<span class="absolute top-1.5 left-1.5 bg-[#2874f0] text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded">&darr;${disc}%</span>` : ""}
             </div>
             <p class="text-[11px] font-semibold text-slate-600 truncate mt-1.5 px-0.5">${p.name}</p>
+            ${sizeSummary ? `<p class="text-[9px] text-slate-400 truncate px-0.5">Sizes: ${sizeSummary}</p>` : ""}
             <p class="text-xs font-extrabold text-slate-900 px-0.5 pb-0.5">${priceText}</p>
           </div>
         `;
@@ -2665,22 +2791,35 @@
     function applyProductFilters() {
       const q = (document.getElementById("search-input")?.value || "").trim().toLowerCase();
       const sortVal = document.getElementById("sort-select")?.value || "newest";
-      let list = allProducts.filter(p => {
+      const list = allProducts.filter(p => {
         const catOk = selectedCategory === "All" || (p.category || "General") === selectedCategory;
-        const qOk = !q || (p.name || "").toLowerCase().includes(q) || (p.sku || "").toLowerCase().includes(q) || (p.category || "").toLowerCase().includes(q);
+        const qOk = !q || (p.name || "").toLowerCase().includes(q) || (p.sku || "").toLowerCase().includes(q) || (p.article || "").toLowerCase().includes(q) || (p.category || "").toLowerCase().includes(q);
         return catOk && qOk;
       });
-      if (sortVal === "price-low") list.sort((a, b) => getEffectiveProductPrice(a) - getEffectiveProductPrice(b));
-      else if (sortVal === "price-high") list.sort((a, b) => getEffectiveProductPrice(b) - getEffectiveProductPrice(a));
-      else if (sortVal === "discount") list.sort((a, b) => getProductDiscount(b) - getProductDiscount(a));
+
+      const groups = buildGroupedCatalog(list);
+      if (sortVal === "price-low") groups.sort((a, b) => getEffectiveProductPrice(a.activeProduct) - getEffectiveProductPrice(b.activeProduct));
+      else if (sortVal === "price-high") groups.sort((a, b) => getEffectiveProductPrice(b.activeProduct) - getEffectiveProductPrice(a.activeProduct));
+      else if (sortVal === "discount") groups.sort((a, b) => getProductDiscount(b.activeProduct) - getProductDiscount(a.activeProduct));
 
       document.getElementById("active-section-title").textContent = selectedCategory === "All" ? "All Categories" : selectedCategory;
-      document.getElementById("product-count-badge").textContent = `${list.length} items`;
-      document.getElementById("products-grid").innerHTML = list.map(p => {
+      document.getElementById("product-count-badge").textContent = `${groups.length} items`;
+      document.getElementById("products-grid").innerHTML = groups.map(grp => {
+        const p = grp.activeProduct;
+        const encKey = encodeURIComponent(grp.groupKey);
         const disc = getProductDiscount(p);
         const merch = getAdminProductMerch(p);
         const effPrice = getEffectiveProductPrice(p);
         const strikeMrp = merch.special_discount > 0 ? Math.max(Number(p.mrp || 0), Number(p.price || 0)) : Number(p.mrp || 0);
+        const sizePillsHtml = (grp.sizes || []).map(sz => {
+          const isSelected = sz.label === grp.activeSizeLabel;
+          const baseCls = isSelected
+            ? "bg-[#2874f0] text-white border-[#2874f0]"
+            : "bg-slate-50 text-slate-700 border-slate-300 hover:border-[#2874f0]";
+          const stockCls = sz.inStock ? "" : "line-through opacity-50";
+          return `<button type="button" onclick="selectGroupSize('${encKey}', '${String(sz.label).replace(/'/g, "\\'")}', event)" class="px-1.5 py-0.5 rounded border text-[9.5px] font-bold leading-tight ${baseCls} ${stockCls}">${sz.label}</button>`;
+        }).join("");
+
         return `
           <div class="border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between bg-white">
             <div>
@@ -2695,7 +2834,8 @@
                   ${merch.admin_rating > 0 ? `<span class="text-[10px] font-extrabold text-amber-700">&#9733; ${merch.admin_rating}</span>` : ""}
                 </div>
                 <h3 class="text-xs font-bold line-clamp-2 mt-0.5">${p.name}</h3>
-                <p class="text-[10px] text-slate-400 mt-0.5">${p.size || "-"} &bull; ${p.sku || "-"}</p>
+                <p class="text-[10px] text-slate-400 mt-0.5">${grp.activeSizeLabel || p.size || "-"} &bull; ${p.article || p.sku || "-"}</p>
+                ${sizePillsHtml ? `<div class="flex flex-wrap gap-1 mt-1.5">${sizePillsHtml}</div>` : ""}
                 ${merch.admin_comment ? `<p class="text-[10px] text-amber-900 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 mt-1 line-clamp-1">${merch.admin_comment.replace(/</g, "&lt;")}</p>` : ""}
               </div>
             </div>
@@ -2704,7 +2844,7 @@
                 <span class="text-sm font-extrabold">&#8377;${effPrice}</span>
                 ${strikeMrp > effPrice ? `<span class="text-[10px] text-slate-400 line-through">&#8377;${strikeMrp}</span>` : ""}
               </div>
-              <button onclick="addToCart('${p.id}')" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-bold py-1.5 rounded-lg">Add to Cart</button>
+              <button onclick="addGroupToCart('${encKey}', event)" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-bold py-1.5 rounded-lg">Add to Cart</button>
             </div>
           </div>
         `;
@@ -2715,9 +2855,11 @@
       const p = allProducts.find(x => x.id === id);
       if (!p) return;
       const effPrice = getEffectiveProductPrice(p);
-      const found = cart.find(i => i.id === id);
+      const cartKey = `${p.id}::${p.size || ""}`;
+      const found = cart.find(i => (i._cartKey || `${i.id}::${i.size || ""}`) === cartKey);
       if (found) found.qty += 1;
       else cart.push({
+        _cartKey: cartKey,
         id: p.id, name: p.name, price: Number(effPrice), mrp: Number(p.mrp || p.price),
         uan_code: p.uan_code || "", sku: p.sku || "", article: p.article || "",
         size: p.size || "", image_url: p.image_url, qty: 1
@@ -2727,10 +2869,10 @@
     }
 
     function changeQty(id, d) {
-      const item = cart.find(i => i.id === id);
+      const item = cart.find(i => (i._cartKey || i.id) === id || i.id === id);
       if (!item) return;
       item.qty += d;
-      if (item.qty <= 0) cart = cart.filter(i => i.id !== id);
+      if (item.qty <= 0) cart = cart.filter(i => i !== item);
       saveCart();
     }
 
@@ -2750,20 +2892,24 @@
         return;
       }
       footer.classList.remove("hidden");
-      box.innerHTML = cart.map(i => `
+      box.innerHTML = cart.map(i => {
+        const keyArg = encodeURIComponent(i._cartKey || i.id);
+        return `
         <div class="flex items-center gap-3 border rounded-xl p-2.5">
           <img src="${i.image_url || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-14 h-14 rounded-lg object-cover" />
           <div class="flex-1 min-w-0">
             <p class="font-bold text-sm truncate">${i.name}</p>
+            <p class="text-[11px] text-slate-500">${i.size ? `Size: ${i.size}` : ""}</p>
             <p class="text-xs font-bold">&#8377;${i.price} &times; ${i.qty}</p>
           </div>
           <div class="flex items-center gap-1">
-            <button onclick="changeQty('${i.id}',-1)" class="w-7 h-7 bg-slate-100 rounded-lg font-bold">-</button>
+            <button onclick="changeQty(decodeURIComponent('${keyArg}'),-1)" class="w-7 h-7 bg-slate-100 rounded-lg font-bold">-</button>
             <span class="text-sm font-bold w-5 text-center">${i.qty}</span>
-            <button onclick="changeQty('${i.id}',1)" class="w-7 h-7 bg-slate-100 rounded-lg font-bold">+</button>
+            <button onclick="changeQty(decodeURIComponent('${keyArg}'),1)" class="w-7 h-7 bg-slate-100 rounded-lg font-bold">+</button>
           </div>
         </div>
-      `).join("");
+      `;
+      }).join("");
       document.getElementById("cart-total").textContent = `₹${cart.reduce((s, i) => s + i.price * i.qty, 0)}`;
     }
 
