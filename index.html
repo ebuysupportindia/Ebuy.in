@@ -30,7 +30,9 @@
     #store-upi-display,
     #upi-utr-section,
     #ebuy-toast,
-    #payment-mode-hint {
+    #payment-mode-hint,
+    #chip-search-art,
+    #chip-search-uan {
       display: none !important;
     }
     @keyframes hurrayPop {
@@ -266,16 +268,10 @@
 
       <div class="bg-white border-2 border-[#2874f0] rounded-xl px-3 py-2 flex items-center gap-1.5 shadow-xs">
         <span class="text-slate-400 text-sm">&#128269;</span>
-        <input id="search-input" type="text" oninput="applyProductFilters(); syncSearchQuickChips();" placeholder="Search for Products, Article, UAN, Men, Shoes..."
+        <input id="search-input" type="text" oninput="applyProductFilters(); syncSearchQuickChips();" placeholder="Search for Products, Men, Shoes..."
           class="w-full min-w-0 text-sm outline-none bg-transparent text-slate-900" />
-        <button type="button" id="chip-search-art" onclick="toggleSearchPrefix('ART-')" title="Search by Article code"
-          class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-100 text-slate-700 hover:bg-blue-50 hover:text-[#2874f0] shrink-0 transition">
-          Art
-        </button>
-        <button type="button" id="chip-search-uan" onclick="toggleSearchPrefix('UAN-')" title="Search by UAN code"
-          class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-100 text-slate-700 hover:bg-blue-50 hover:text-[#2874f0] shrink-0 transition">
-          UAN
-        </button>
+        <button type="button" id="chip-search-art" onclick="toggleSearchPrefix('ART-')" aria-hidden="true" tabindex="-1" class="hidden" style="display:none !important;">Art</button>
+        <button type="button" id="chip-search-uan" onclick="toggleSearchPrefix('UAN-')" aria-hidden="true" tabindex="-1" class="hidden" style="display:none !important;">UAN</button>
         <button type="button" onclick="clearSearchBox()" class="text-xs text-slate-400 hover:text-slate-700 font-bold px-0.5 shrink-0">&times;</button>
       </div>
     </div>
@@ -556,7 +552,7 @@
               <p id="coupon-feedback" class="text-[11px] font-semibold text-slate-600"></p>
             </div>
 
-            <!-- Flipkart-Style Gift Voucher Redemption Card (Slide Down on Click + Optional PIN) -->
+            <!-- Flipkart-Style Gift Voucher Redemption Card -->
             <div id="gift-voucher-card" class="fk-voucher-card rounded-2xl p-3.5 shadow-2xs">
               <button type="button" onclick="toggleGiftVoucherPanel()" aria-expanded="false" id="gift-voucher-toggle-btn"
                 class="w-full flex items-center justify-between gap-2 text-left">
@@ -895,6 +891,15 @@
     };
     const DEFAULT_CATEGORY_ICON = `<svg viewBox="0 0 36 36" class="w-7 h-7" fill="none"><rect x="8.5" y="11" width="19" height="17" rx="2.5" ${SVG_STROKE}/><rect x="9.2" y="23.5" width="17.6" height="3.8" rx="1" fill="#ffe500"/><path d="M14 11V9a4 4 0 0 1 8 0v2" ${SVG_STROKE}/></svg>`;
 
+    function escapeHtml(val) {
+      return String(val ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
     const FALLBACK_STORE_FEES = {
       platform_fee: 23,
       handling_fee: 0,
@@ -944,44 +949,26 @@
     const selectedSizeByGroup = {};
     const groupedCatalogMap = new Map();
 
-    function syncSearchQuickChips() {
-      const val = String(document.getElementById("search-input")?.value || "").trim().toUpperCase();
-      const artBtn = document.getElementById("chip-search-art");
-      const uanBtn = document.getElementById("chip-search-uan");
-      const isArt = /^ART[-:\s]/i.test(val);
-      const isUan = /^UAN[-:\s]/i.test(val);
-      if (artBtn) {
-        artBtn.className = isArt
-          ? "px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#2874f0] text-white shrink-0 transition"
-          : "px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-100 text-slate-700 hover:bg-blue-50 hover:text-[#2874f0] shrink-0 transition";
-      }
-      if (uanBtn) {
-        uanBtn.className = isUan
-          ? "px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#2874f0] text-white shrink-0 transition"
-          : "px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-100 text-slate-700 hover:bg-blue-50 hover:text-[#2874f0] shrink-0 transition";
-      }
+    function removeHiddenArtUanChips() {
+      document.querySelectorAll("#chip-search-art, #chip-search-uan, .search-prefix-chips, .art-uan-chips")
+        .forEach(el => {
+          el.classList.add("hidden");
+          el.style.setProperty("display", "none", "important");
+        });
     }
 
-    function toggleSearchPrefix(prefix) {
-      const input = document.getElementById("search-input");
-      if (!input) return;
-      const cur = String(input.value || "").trim();
-      const pUpper = String(prefix || "").toUpperCase();
-      if (cur.toUpperCase().startsWith(pUpper)) {
-        input.value = cur.slice(pUpper.length).trim();
-      } else {
-        const stripped = cur.replace(/^(ART|UAN)[:\s-]+/i, "").trim();
-        input.value = `${pUpper}${stripped}`;
-      }
-      syncSearchQuickChips();
-      applyProductFilters();
-      input.focus();
+    function syncSearchQuickChips() {
+      removeHiddenArtUanChips();
+    }
+
+    function toggleSearchPrefix(_prefix) {
+      removeHiddenArtUanChips();
     }
 
     function clearSearchBox() {
       const input = document.getElementById("search-input");
       if (input) input.value = "";
-      syncSearchQuickChips();
+      removeHiddenArtUanChips();
       applyProductFilters();
     }
 
@@ -990,14 +977,16 @@
       if (!s) return "STANDARD";
       const compact = s.replace(/\s+/g, " ");
       if (compact === "FREE SIZE" || compact === "FREESIZE" || compact === "FS" || compact === "F") return "Free Size";
+      if (compact === "2XL") return "XXL";
+      if (compact === "3XL") return "XXXL";
       return compact;
     }
 
     function sizeSortRank(label) {
       const u = String(label || "").toUpperCase();
       const order = {
-        "XXS": 1, "XS": 2, "S": 3, "M": 4, "L": 5, "XL": 6, "XXL": 7, "2XL": 7, "XXXL": 8, "3XL": 8,
-        "28": 11, "30": 12, "32": 13, "34": 14, "36": 15, "38": 16, "40": 17, "42": 18, "44": 19, "46": 20, "48": 21,
+        "XXS": 1, "XS": 2, "S": 3, "M": 4, "L": 5, "XL": 6, "XXL": 7, "2XL": 7, "XXXL": 8, "3XL": 8, "4XL": 9, "5XL": 10,
+        "36": 15, "38": 16, "39": 17, "40": 18, "42": 19, "44": 20, "46": 21, "48": 22, "50": 23, "52": 24,
         "FREE SIZE": 90, "STANDARD": 95
       };
       if (order[u] !== undefined) return order[u];
@@ -1016,7 +1005,7 @@
       parts.forEach(part => {
         const cleaned = part.replace(/^(sizes?|sz)\s*[:=-]?\s*/i, "").trim();
         if (!cleaned) return;
-        if (/^(xxs|xs|s|m|l|xl|xxl|2xl|xxxl|3xl|\d{2})(\s+(xxs|xs|s|m|l|xl|xxl|2xl|xxxl|3xl|\d{2}))+$/i.test(cleaned)) {
+        if (/^(xxs|xs|s|m|l|xl|xxl|2xl|xxxl|3xl|4xl|5xl|\d{2})(\s+(xxs|xs|s|m|l|xl|xxl|2xl|xxxl|3xl|4xl|5xl|\d{2}))+$/i.test(cleaned)) {
           cleaned.split(/\s+/).forEach(tok => expanded.push(tok));
         } else {
           expanded.push(cleaned);
@@ -1538,17 +1527,41 @@
 
     async function persistGiftVoucherRedemption(orderNumber, voucherObj) {
       if (!db || !voucherObj || !voucherObj.code || !(voucherObj.amountUsed > 0)) return;
-      const newRemaining = Math.max(0, Number(voucherObj.remainingBalance || 0) - Number(voucherObj.amountUsed || 0));
       try {
-        await db.from("gift_vouchers")
+        const { data: existingRedemption } = await db
+          .from("gift_voucher_redemptions")
+          .select("id")
+          .eq("order_number", orderNumber)
+          .eq("voucher_code", voucherObj.code)
+          .maybeSingle();
+        if (existingRedemption?.id) return;
+
+        const { data: latestVoucher } = await db
+          .from("gift_vouchers")
+          .select("remaining_balance, is_active")
+          .eq("code", voucherObj.code)
+          .maybeSingle();
+
+        const currentBal = Number(latestVoucher?.remaining_balance ?? voucherObj.remainingBalance ?? 0);
+        const deduct = Math.max(0, Math.min(currentBal, Number(voucherObj.amountUsed || 0)));
+        if (deduct <= 0) return;
+
+        const newRemaining = Math.max(0, currentBal - deduct);
+        const { data: updatedRows } = await db
+          .from("gift_vouchers")
           .update({ remaining_balance: newRemaining, is_active: newRemaining > 0 })
-          .eq("code", voucherObj.code);
-        await db.from("gift_voucher_redemptions")
-          .insert([{
-            voucher_code: voucherObj.code,
-            order_number: orderNumber,
-            amount_used: voucherObj.amountUsed
-          }]);
+          .eq("code", voucherObj.code)
+          .eq("remaining_balance", currentBal)
+          .select("code");
+
+        if (Array.isArray(updatedRows) && updatedRows.length > 0) {
+          await db.from("gift_voucher_redemptions")
+            .insert([{
+              voucher_code: voucherObj.code,
+              order_number: orderNumber,
+              amount_used: deduct
+            }]);
+        }
       } catch (e) {
         console.warn("Gift voucher redemption sync warning:", e);
       }
@@ -1683,11 +1696,13 @@
           isActive ? "coupon-active" : "",
           isUsed && !isActive ? "coupon-used" : ""
         ].filter(Boolean).join(" ");
-        const condText = isUsed ? "Already used" : c.subtitle;
+        const condText = isUsed ? "Already used" : escapeHtml(c.subtitle);
+        const safeCode = escapeHtml(c.code);
+        const safeJsCode = String(c.code).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
         return `
-          <button type="button" id="coupon-chip-${c.code}" onclick="quickApplyCoupon('${c.code.replace(/'/g, "\\'")}')" class="${cls}">
+          <button type="button" id="coupon-chip-${safeCode}" onclick="quickApplyCoupon('${safeJsCode}')" class="${cls}">
             <span class="coupon-circle-badge">%</span>
-            <span>${isUsed ? `${c.code} (Used)` : c.code}</span>
+            <span>${isUsed ? `${safeCode} (Used)` : safeCode}</span>
             <span class="coupon-cond">${condText}</span>
           </button>
         `;
@@ -1807,13 +1822,13 @@
             const sz = getItemSize(item, idx);
             return `
             <div class="py-2 flex items-center gap-2.5">
-              <img src="${item.image_url || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0" />
+              <img src="${escapeHtml(item.image_url || FALLBACK_IMG)}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0" />
               <div class="min-w-0 flex-1">
-                <div class="font-bold text-slate-900 truncate">${item.name}</div>
-                <div class="text-[10px] font-semibold text-slate-500 truncate">Art: ${art} &bull; UAN: ${uan} &bull; Size: <b class="text-[#2874f0]">${sz}</b> &bull; Qty: <b>${item.qty}</b></div>
-                <div class="text-[11px] font-semibold text-emerald-700">${getCartItemEtaLabel(idx)}</div>
+                <div class="font-bold text-slate-900 truncate">${escapeHtml(item.name)}</div>
+                <div class="text-[10px] font-semibold text-slate-500 truncate">Art: ${escapeHtml(art)} &bull; UAN: ${escapeHtml(uan)} &bull; Size: <b class="text-[#2874f0]">${escapeHtml(sz)}</b> &bull; Qty: <b>${Number(item.qty || 1)}</b></div>
+                <div class="text-[11px] font-semibold text-emerald-700">${escapeHtml(getCartItemEtaLabel(idx))}</div>
               </div>
-              <div class="font-extrabold text-slate-900 shrink-0">₹${(item.price * item.qty).toLocaleString("en-IN")}</div>
+              <div class="font-extrabold text-slate-900 shrink-0">₹${(Number(item.price || 0) * Number(item.qty || 1)).toLocaleString("en-IN")}</div>
             </div>
           `;
           }).join("");
@@ -1866,20 +1881,12 @@
           ? new Date(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3]))
           : new Date(str);
         if (!Number.isNaN(dt.getTime())) {
-          return dt.toLocaleDateString("en-IN", {
-            day: "2-digit",
-            month: "short",
-            year: "numeric"
-          });
+          return dt.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
         }
         return str;
       }
       const dt = getExpectedDeliveryDate(orderObj);
-      return dt.toLocaleDateString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric"
-      });
+      return dt.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
     }
 
     function readJsonSafe(key, fallback) {
@@ -2001,11 +2008,7 @@
       const rawAddr = String(orderObj?.address || "").trim();
       const city = String(orderObj?.city || "").trim();
       const pincode = String(orderObj?.pincode || "").trim();
-      const parts = rawAddr
-        .split(",")
-        .map(p => p.trim())
-        .filter(Boolean);
-
+      const parts = rawAddr.split(",").map(p => p.trim()).filter(Boolean);
       const seen = new Set();
       const cleaned = [];
       for (const part of parts) {
@@ -2016,7 +2019,6 @@
         seen.add(norm);
         cleaned.push(part);
       }
-
       const addrBody = cleaned.join(", ");
       const cityPart = city ? `, ${city}` : "";
       const pinPart = pincode ? ` - ${pincode}` : "";
@@ -2248,13 +2250,9 @@
       if (!hasPromoDigest) return;
       const stack = document.getElementById("ebuy-promo-stack");
       if (!stack) return;
-      requestAnimationFrame(() => {
-        stack.classList.add("promo-open");
-      });
+      requestAnimationFrame(() => { stack.classList.add("promo-open"); });
       clearTimeout(promoHideTimer);
-      if (autoDismissMs > 0) {
-        promoHideTimer = setTimeout(() => dismissPromoStack(), autoDismissMs);
-      }
+      if (autoDismissMs > 0) promoHideTimer = setTimeout(() => dismissPromoStack(), autoDismissMs);
     }
 
     function openHeavyDiscountDigest(minDisc = 50) {
@@ -2268,13 +2266,13 @@
       if (!stack || !list) return;
       const cards = buildHeavyDiscountDigestCards();
       list.innerHTML = cards.map(c => `
-        <button type="button" onclick="openHeavyDiscountDigest(${c.minDisc})"
+        <button type="button" onclick="openHeavyDiscountDigest(${Number(c.minDisc) || 50})"
           class="w-full text-left px-5 py-4 hover:bg-[#fee2e2] active:bg-[#fecaca] transition-colors flex items-center justify-between gap-3">
           <div class="min-w-0">
             <div class="text-sm font-extrabold text-[#b91c1c] truncate">
-              ${c.headline} <span class="font-semibold text-slate-600">&bull; Shop Now... &bull; ${c.timeLabel}</span>
+              ${escapeHtml(c.headline)} <span class="font-semibold text-slate-600">&bull; Shop Now... &bull; ${escapeHtml(c.timeLabel)}</span>
             </div>
-            <div class="text-[15px] font-bold text-slate-900 truncate mt-1">${c.subline}</div>
+            <div class="text-[15px] font-bold text-slate-900 truncate mt-1">${escapeHtml(c.subline)}</div>
           </div>
           <span class="w-5 h-5 rounded-full bg-[#fde047] text-[#1d4ed8] text-xs font-black flex items-center justify-center italic shrink-0 leading-none">e</span>
         </button>
@@ -2282,14 +2280,10 @@
       hasPromoDigest = true;
       stack.classList.remove("promo-open");
       requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          stack.classList.add("promo-open");
-        });
+        requestAnimationFrame(() => { stack.classList.add("promo-open"); });
       });
       clearTimeout(promoHideTimer);
-      if (autoDismissMs > 0) {
-        promoHideTimer = setTimeout(() => dismissPromoStack(), autoDismissMs);
-      }
+      if (autoDismissMs > 0) promoHideTimer = setTimeout(() => dismissPromoStack(), autoDismissMs);
     }
 
     (function setupPromoSwipeGestures() {
@@ -2304,12 +2298,8 @@
         const deltaY = endY - promoTouchStartY;
         const stack = document.getElementById("ebuy-promo-stack");
         const isOpen = stack?.classList.contains("promo-open");
-
-        if (!isOpen && promoTouchStartY < 96 && deltaY > 42) {
-          expandPromoStack(5000);
-        } else if (isOpen && deltaY < -35) {
-          dismissPromoStack();
-        }
+        if (!isOpen && promoTouchStartY < 96 && deltaY > 42) expandPromoStack(5000);
+        else if (isOpen && deltaY < -35) dismissPromoStack();
       }, { passive: true });
     })();
 
@@ -2348,7 +2338,7 @@
     function goHome() {
       const searchEl = document.getElementById("search-input");
       if (searchEl) searchEl.value = "";
-      syncSearchQuickChips();
+      removeHiddenArtUanChips();
       selectedCategory = "All";
       const sortEl = document.getElementById("sort-select");
       if (sortEl) sortEl.value = "newest";
@@ -2416,25 +2406,25 @@
 
       const grid = document.getElementById("discount-products-grid");
       if (!deals.length) {
-        grid.innerHTML = `<div class="col-span-full text-center py-12 text-slate-500 text-sm font-semibold">No products are available in this range (${minPercent}%+ OFF) right now.</div>`;
+        grid.innerHTML = `<div class="col-span-full text-center py-12 text-slate-500 text-sm font-semibold">No products are available in this range (${Number(minPercent)}%+% OFF) right now.</div>`;
         return;
       }
 
       grid.innerHTML = deals.map(p => {
         const saveAmt = p.mrp > p._price ? Math.round(Number(p.mrp) - Number(p._price)) : 0;
-        const sizeEntries = parseSizeMapFromProduct(p);
-        const sizeText = sizeEntries.map(s => s.available ? s.label : `<span class="line-through text-rose-500">${s.label}</span>`).join(", ");
+        const sizeEntries = parseSizeMapFromProduct(p).sort((a, b) => sizeSortRank(a.label) - sizeSortRank(b.label));
+        const sizeText = sizeEntries.map(s => s.available ? escapeHtml(s.label) : `<span class="line-through text-rose-500">${escapeHtml(s.label)}</span>`).join(", ");
+        const safeId = String(p.id).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
         return `
           <div class="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between shadow-2xs">
             <div>
               <div class="relative aspect-square bg-slate-100">
-                <img src="${p.image_url || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${p.name}" class="w-full h-full object-cover" loading="lazy" />
+                <img src="${escapeHtml(p.image_url || FALLBACK_IMG)}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${escapeHtml(p.name)}" class="w-full h-full object-cover" loading="lazy" />
                 <span class="absolute top-1.5 left-1.5 bg-[#dc2626] text-white text-[10px] font-extrabold px-2 py-0.5 rounded-md shadow-2xs">&darr; ${p._disc}% OFF</span>
               </div>
               <div class="p-2.5">
-                <p class="text-[10px] font-bold text-[#2874f0] uppercase">${p.category || "Deal"}</p>
-                <h4 class="text-xs font-bold line-clamp-2 mt-0.5 text-slate-900">${p.name}</h4>
-                <p class="text-[10px] text-slate-400 mt-0.5 truncate">Art: ${getItemArticleCode(p)} &bull; UAN: ${getItemUanCode(p)}</p>
+                <p class="text-[10px] font-bold text-[#2874f0] uppercase">${escapeHtml(p.category || "Deal")}</p>
+                <h4 class="text-xs font-bold line-clamp-2 mt-0.5 text-slate-900">${escapeHtml(p.name)}</h4>
                 <p class="text-[10px] text-slate-500 mt-0.5 truncate">Sizes: ${sizeText || "-"}</p>
               </div>
             </div>
@@ -2444,7 +2434,7 @@
                 ${p.mrp > p._price ? `<span class="text-[10px] text-slate-400 line-through">&#8377;${Number(p.mrp).toLocaleString("en-IN")}</span>` : ""}
               </div>
               ${saveAmt > 0 ? `<p class="text-[10px] font-bold text-emerald-700 mb-1.5">You save &#8377;${saveAmt.toLocaleString("en-IN")}</p>` : `<div class="mb-1.5"></div>`}
-              <button onclick="addToCart('${p.id}'); closeDiscountPage();" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-bold py-1.5 rounded-lg">
+              <button onclick="addToCart('${safeId}'); closeDiscountPage();" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-bold py-1.5 rounded-lg">
                 Add to Cart
               </button>
             </div>
@@ -2511,17 +2501,18 @@
       grid.innerHTML = list.map(p => {
         const disc = getProductDiscount(p);
         const effPrice = getEffectiveProductPrice(p);
+        const safeId = String(p.id).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
         return `
           <div class="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between shadow-2xs">
             <div>
               <div class="relative aspect-square bg-slate-100">
-                <img src="${p.image_url || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${p.name}" class="w-full h-full object-cover" loading="lazy" />
+                <img src="${escapeHtml(p.image_url || FALLBACK_IMG)}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${escapeHtml(p.name)}" class="w-full h-full object-cover" loading="lazy" />
                 ${disc > 0 ? `<span class="absolute top-1.5 left-1.5 bg-[#2874f0] text-white text-[10px] font-extrabold px-2 py-0.5 rounded-md">&darr; ${disc}% OFF</span>` : ""}
               </div>
               <div class="p-2.5">
-                <p class="text-[10px] font-bold text-[#2874f0] uppercase">${p.category || "Mobile Accessories"}</p>
-                <h4 class="text-xs font-bold line-clamp-2 mt-0.5 text-slate-900">${p.name}</h4>
-                <p class="text-[10px] text-slate-400 mt-0.5 truncate">${p.size || "-"} &bull; ${getItemArticleCode(p)}</p>
+                <p class="text-[10px] font-bold text-[#2874f0] uppercase">${escapeHtml(p.category || "Mobile Accessories")}</p>
+                <h4 class="text-xs font-bold line-clamp-2 mt-0.5 text-slate-900">${escapeHtml(p.name)}</h4>
+                <p class="text-[10px] text-slate-400 mt-0.5 truncate">${escapeHtml(normalizeSizeLabel(p.size || "Standard"))}</p>
               </div>
             </div>
             <div class="px-2.5 pb-2.5">
@@ -2529,7 +2520,7 @@
                 <span class="text-sm font-extrabold text-slate-900">&#8377;${Number(effPrice).toLocaleString("en-IN")}</span>
                 ${p.mrp > effPrice ? `<span class="text-[10px] text-slate-400 line-through">&#8377;${Number(p.mrp).toLocaleString("en-IN")}</span>` : ""}
               </div>
-              <button onclick="addToCart('${p.id}'); closeMobileAccessoriesPage();" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-bold py-1.5 rounded-lg">
+              <button onclick="addToCart('${safeId}'); closeMobileAccessoriesPage();" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-bold py-1.5 rounded-lg">
                 Add to Cart
               </button>
             </div>
@@ -2539,7 +2530,7 @@
     }
 
     function forceHideCheckoutMeta() {
-      ["google-map-canvas", "picked-coords-row", "merchant-upi-card", "upi-utr-section", "ebuy-toast", "payment-mode-hint"].forEach((id) => {
+      ["google-map-canvas", "picked-coords-row", "merchant-upi-card", "upi-utr-section", "ebuy-toast", "payment-mode-hint", "chip-search-art", "chip-search-uan"].forEach((id) => {
         const el = document.getElementById(id);
         if (el) {
           el.classList.add("hidden");
@@ -2559,9 +2550,7 @@
       if (!modal) return;
       const scroller = modal.querySelector(".overflow-y-auto");
       if (scroller) scroller.scrollTop = 0;
-      requestAnimationFrame(() => {
-        if (scroller) scroller.scrollTop = 0;
-      });
+      requestAnimationFrame(() => { if (scroller) scroller.scrollTop = 0; });
     }
 
     function copyUpiId() {
@@ -2639,6 +2628,7 @@
     }
 
     async function initStore() {
+      removeHiddenArtUanChips();
       updateCartUI();
       syncAddressHeader();
       renderSpotlight();
@@ -2870,9 +2860,7 @@
 
     async function logoutUser() {
       clearInterval(otpCooldownTimer);
-      if (db) {
-        await db.auth.signOut().catch(() => {});
-      }
+      if (db) await db.auth.signOut().catch(() => {});
       currentUser = null;
       savedCustomer = null;
       pendingOtpEmail = "";
@@ -2929,11 +2917,12 @@
       document.getElementById("category-list").innerHTML = cats.map((cat, idx) => {
         const active = selectedCategory === cat;
         const label = cat === "All" ? "For You" : cat;
+        const safeJsCat = String(cat).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
         return `
-          <button onclick="selectCategory('${cat.replace(/'/g, "\\'")}')"
+          <button onclick="selectCategory('${safeJsCat}')"
             class="flex flex-col items-center min-w-[68px] pb-1.5 border-b-2 ${active ? "border-[#2874f0] text-[#2874f0]" : "border-transparent text-slate-700"}">
             <span class="w-11 h-11 rounded-2xl ${idx === 0 ? "bg-gradient-to-b from-[#dceeff] to-white" : "bg-transparent"} flex items-center justify-center">${CATEGORY_ICONS[cat] || DEFAULT_CATEGORY_ICON}</span>
-            <span class="text-[11px] font-bold mt-1 whitespace-nowrap">${label}</span>
+            <span class="text-[11px] font-bold mt-1 whitespace-nowrap">${escapeHtml(label)}</span>
           </button>
         `;
       }).join("");
@@ -2959,22 +2948,26 @@
         const disc = getProductDiscount(p);
         const effPrice = p.id ? getEffectiveProductPrice(p) : p.price;
         const priceText = typeof effPrice === "number" ? `₹${effPrice.toLocaleString("en-IN")}` : effPrice;
-        const sizeList = p.id ? parseSizeMapFromProduct(p).map(s => s.label).join(", ") : "";
+        const sizeList = p.id
+          ? [...new Set(parseSizeMapFromProduct(p).map(s => s.label))].sort((a, b) => sizeSortRank(a) - sizeSortRank(b)).join(", ")
+          : "";
+        const safeId = String(p.id || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
         return `
-          <div ${p.id ? `onclick="addToCart('${p.id}')"` : ""} class="min-w-[122px] max-w-[122px] bg-white text-slate-900 rounded-xl p-1.5 cursor-pointer shrink-0 shadow-xs">
+          <div ${p.id ? `onclick="addToCart('${safeId}')"` : ""} class="min-w-[122px] max-w-[122px] bg-white text-slate-900 rounded-xl p-1.5 cursor-pointer shrink-0 shadow-xs">
             <div class="relative aspect-square rounded-lg overflow-hidden bg-slate-100">
-              <img src="${p.image_url || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${p.name}" class="w-full h-full object-cover" />
+              <img src="${escapeHtml(p.image_url || FALLBACK_IMG)}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${escapeHtml(p.name)}" class="w-full h-full object-cover" />
               ${disc > 0 ? `<span class="absolute top-1.5 left-1.5 bg-[#2874f0] text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded">&darr;${disc}%</span>` : ""}
             </div>
-            <p class="text-[11px] font-semibold text-slate-600 truncate mt-1.5 px-0.5">${p.name}</p>
-            ${sizeList ? `<p class="text-[9.5px] font-semibold text-slate-400 truncate px-0.5">Size: ${sizeList}</p>` : ""}
-            <p class="text-xs font-extrabold text-slate-900 px-0.5 pb-0.5">${priceText}</p>
+            <p class="text-[11px] font-semibold text-slate-600 truncate mt-1.5 px-0.5">${escapeHtml(p.name)}</p>
+            ${sizeList ? `<p class="text-[9.5px] font-semibold text-slate-400 truncate px-0.5">Size: ${escapeHtml(sizeList)}</p>` : ""}
+            <p class="text-xs font-extrabold text-slate-900 px-0.5 pb-0.5">${escapeHtml(priceText)}</p>
           </div>
         `;
       }).join("");
     }
 
     function applyProductFilters() {
+      removeHiddenArtUanChips();
       const q = (document.getElementById("search-input")?.value || "")
         .trim()
         .toLowerCase()
@@ -3014,8 +3007,6 @@
         const strikeMrp = merch.special_discount > 0 ? Math.max(Number(p.mrp || 0), Number(p.price || 0)) : Number(p.mrp || 0);
         const sizeLabelsText = (grp.sizes || []).map(s => s.inStock ? s.label : `${s.label} (Out)`).join(", ");
         const hasAnyStock = (grp.sizes || []).some(s => s.inStock && Number(s.qty ?? 1) > 0);
-        const artCode = getItemArticleCode(p);
-        const uanCode = getItemUanCode(p);
 
         const sizePillsHtml = (grp.sizes || []).map(sz => {
           const isSelected = sz.label === grp.activeSizeLabel && sz.inStock;
@@ -3023,14 +3014,14 @@
             ? "bg-[#2874f0] text-white"
             : "bg-blue-50 text-[#2874f0] hover:bg-blue-100";
           const stockCls = sz.inStock ? "" : "size-pill-soldout";
-          const safeLbl = String(sz.label).replace(/'/g, "\\'");
+          const safeLbl = String(sz.label).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
           return `
             <button
               type="button"
               ${sz.inStock ? "" : 'aria-disabled="true" title="Out of stock"'}
               onclick="selectGroupSize('${grp.encKey}', '${safeLbl}', event)"
               class="px-2.5 py-0.5 rounded-full text-[11px] font-bold leading-snug transition ${pillCls} ${stockCls}">
-              ${sz.label}
+              ${escapeHtml(sz.label)}
             </button>
           `;
         }).join("");
@@ -3039,20 +3030,19 @@
           <div class="border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between bg-white">
             <div>
               <div class="relative aspect-square bg-slate-100">
-                <img src="${p.image_url || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-full h-full object-cover" loading="lazy" />
+                <img src="${escapeHtml(p.image_url || FALLBACK_IMG)}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-full h-full object-cover" loading="lazy" />
                 ${disc > 0 ? `<span class="absolute top-1.5 left-1.5 bg-emerald-600 text-white text-[10px] font-extrabold px-2 py-0.5 rounded">${disc}% OFF</span>` : ""}
                 ${merch.best_seller ? `<span class="absolute top-1.5 right-1.5 bg-indigo-600 text-white text-[9px] font-extrabold px-1.5 py-0.5 rounded">BEST SELLER</span>` : ""}
               </div>
               <div class="p-2.5">
                 <div class="flex items-center justify-between gap-1">
-                  <p class="text-[10px] font-bold text-[#2874f0] uppercase">${p.category || "General"}</p>
+                  <p class="text-[10px] font-bold text-[#2874f0] uppercase">${escapeHtml(p.category || "General")}</p>
                   ${merch.admin_rating > 0 ? `<span class="text-[10px] font-extrabold text-amber-700">&#9733; ${merch.admin_rating}</span>` : ""}
                 </div>
-                <h3 class="text-xs font-bold line-clamp-2 mt-0.5">${p.name}</h3>
-                <p class="text-[9.5px] text-slate-400 mt-0.5 truncate">Art: ${artCode} &bull; UAN: ${uanCode}</p>
-                <p class="text-[10px] text-slate-500 mt-0.5 truncate">Sizes: ${sizeLabelsText || p.size || "-"}</p>
+                <h3 class="text-xs font-bold line-clamp-2 mt-0.5">${escapeHtml(p.name)}</h3>
+                <p class="text-[10px] text-slate-500 mt-0.5 truncate">Sizes: ${escapeHtml(sizeLabelsText || normalizeSizeLabel(p.size || "Standard"))}</p>
                 <div class="flex flex-wrap gap-1 mt-1.5">${sizePillsHtml}</div>
-                ${merch.admin_comment ? `<p class="text-[10px] text-amber-900 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 mt-1.5 line-clamp-1">${merch.admin_comment.replace(/</g, "&lt;")}</p>` : ""}
+                ${merch.admin_comment ? `<p class="text-[10px] text-amber-900 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 mt-1.5 line-clamp-1">${escapeHtml(merch.admin_comment)}</p>` : ""}
               </div>
             </div>
             <div class="px-2.5 pb-2.5">
@@ -3073,12 +3063,12 @@
       const p = allProducts.find(x => x.id === id);
       if (!p) return;
       const effPrice = getEffectiveProductPrice(p);
-      const sizeEntries = parseSizeMapFromProduct(p);
+      const sizeEntries = parseSizeMapFromProduct(p).sort((a, b) => sizeSortRank(a.label) - sizeSortRank(b.label));
       const firstAvail = sizeEntries.find(s => s.available && Number(s.qty ?? 1) > 0);
       if (!firstAvail) {
         return showEbuyToast("This product is currently out of stock.", "error");
       }
-      const chosenSize = firstAvail?.label || p.size || "Standard";
+      const chosenSize = firstAvail?.label || normalizeSizeLabel(p.size || "Standard");
       const maxStock = Math.max(1, Number(firstAvail?.qty ?? p.stock_qty ?? p.stock ?? 99) || 99);
       const articleCode = getItemArticleCode(p);
       const uanCode = getItemUanCode(p);
@@ -3140,19 +3130,18 @@
         const uan = getItemUanCode(i, idx);
         const sz = getItemSize(i, idx);
         const rawKey = i._cartKey || `${art}::${uan}::${sz}`;
-        const ck = rawKey.replace(/'/g, "\\'");
+        const ck = rawKey.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
         return `
         <div class="flex items-center gap-3 border rounded-xl p-2.5">
-          <img src="${i.image_url || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-14 h-14 rounded-lg object-cover shrink-0" />
+          <img src="${escapeHtml(i.image_url || FALLBACK_IMG)}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-14 h-14 rounded-lg object-cover shrink-0" />
           <div class="flex-1 min-w-0">
-            <p class="font-bold text-sm truncate">${i.name}</p>
-            <p class="text-[10px] text-slate-500 truncate">Art: ${art} &bull; UAN: ${uan}</p>
-            <p class="text-[11px] font-bold text-[#2874f0]">Size: ${sz} &bull; Qty: ${i.qty}</p>
-            <p class="text-xs font-bold">&#8377;${i.price} &times; ${i.qty}</p>
+            <p class="font-bold text-sm truncate">${escapeHtml(i.name)}</p>
+            <p class="text-[11px] font-bold text-[#2874f0]">Size: ${escapeHtml(sz)} &bull; Qty: ${Number(i.qty || 1)}</p>
+            <p class="text-xs font-bold">&#8377;${Number(i.price || 0)} &times; ${Number(i.qty || 1)}</p>
           </div>
           <div class="flex items-center gap-1">
             <button onclick="changeQty('${ck}',-1)" class="w-7 h-7 bg-slate-100 rounded-lg font-bold">-</button>
-            <span class="text-sm font-bold w-5 text-center">${i.qty}</span>
+            <span class="text-sm font-bold w-5 text-center">${Number(i.qty || 1)}</span>
             <button onclick="changeQty('${ck}',1)" class="w-7 h-7 bg-slate-100 rounded-lg font-bold">+</button>
           </div>
         </div>
@@ -3166,10 +3155,7 @@
       syncBodyScrollLock();
     }
 
-    function renderLeafletMap(_lat, _lng) {
-      forceHideCheckoutMeta();
-    }
-
+    function renderLeafletMap(_lat, _lng) { forceHideCheckoutMeta(); }
     function initLeafletMapPicker() {
       const c = pickedLatLng || { lat: 28.6139, lng: 77.2090 };
       setPickedLocation(c.lat, c.lng, false);
@@ -3190,29 +3176,18 @@
 
     async function reverseGeocodeCoords(lat, lng) {
       try {
-        const res = await fetch(
-          `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}`,
-          { headers: { "Accept": "application/json" } }
-        );
+        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}`, { headers: { "Accept": "application/json" } });
         if (res.ok) {
           const d = await res.json();
           const a = d?.address || {};
           const city = a.city || a.town || a.village || a.county || a.state_district || "";
           const pincode = String(a.postcode || "").replace(/\D/g, "").slice(0, 6);
-          const line = [
-            a.house_number,
-            a.road || a.neighbourhood || a.suburb,
-            city,
-            a.state
-          ].filter(Boolean).join(", ") || d?.display_name || "";
+          const line = [a.house_number, a.road || a.neighbourhood || a.suburb, city, a.state].filter(Boolean).join(", ") || d?.display_name || "";
           if (line || city || pincode) return { address: line, city, pincode };
         }
       } catch (_e) {}
-
       try {
-        const res = await fetch(
-          `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`
-        );
+        const res = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`);
         if (res.ok) {
           const d = await res.json();
           const city = d.city || d.locality || d.principalSubdivision || "";
@@ -3221,7 +3196,6 @@
           return { address: parts.join(", "), city, pincode };
         }
       } catch (_e) {}
-
       return null;
     }
 
@@ -3233,18 +3207,9 @@
           const city = d.city || d.region || "";
           const pincode = String(d.postal || "").replace(/\D/g, "").slice(0, 6);
           const address = [d.city, d.region, d.country_name].filter(Boolean).join(", ");
-          if (address || city || pincode) {
-            return {
-              lat: Number(d.latitude) || 28.6139,
-              lng: Number(d.longitude) || 77.2090,
-              address,
-              city,
-              pincode
-            };
-          }
+          if (address || city || pincode) return { lat: Number(d.latitude) || 28.6139, lng: Number(d.longitude) || 77.2090, address, city, pincode };
         }
       } catch (_e) {}
-
       try {
         const res = await fetch("https://ipwho.is/");
         if (res.ok) {
@@ -3253,17 +3218,10 @@
             const city = d.city || d.region || "";
             const pincode = String(d.postal || "").replace(/\D/g, "").slice(0, 6);
             const address = [d.city, d.region, d.country].filter(Boolean).join(", ");
-            return {
-              lat: Number(d.latitude) || 28.6139,
-              lng: Number(d.longitude) || 77.2090,
-              address,
-              city,
-              pincode
-            };
+            return { lat: Number(d.latitude) || 28.6139, lng: Number(d.longitude) || 77.2090, address, city, pincode };
           }
         }
       } catch (_e) {}
-
       return null;
     }
 
@@ -3274,83 +3232,39 @@
       if (address && addrEl) { addrEl.value = address; addrEl.classList.remove("field-missing-focus"); }
       if (city && cityEl) { cityEl.value = city; cityEl.classList.remove("field-missing-focus"); }
       if (pincode && pinEl) { pinEl.value = pincode; pinEl.classList.remove("field-missing-focus"); }
-      currentExactLocation = [address, city, pincode ? `- ${pincode}` : ""]
-        .filter(Boolean)
-        .join(", ")
-        .replace(", - ", " - ");
+      currentExactLocation = [address, city, pincode ? `- ${pincode}` : ""].filter(Boolean).join(", ").replace(", - ", " - ");
       autoSaveProfileFromCheckout();
     }
 
     async function setPickedLocation(lat, lng, rev) {
       pickedLatLng = { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) };
       renderLeafletMap(pickedLatLng.lat, pickedLatLng.lng);
-
       const coordsEl = document.getElementById("picked-coords-label");
       if (coordsEl) coordsEl.textContent = `${pickedLatLng.lat}, ${pickedLatLng.lng}`;
       const linkWrap = document.getElementById("picked-map-link-wrap");
-      if (linkWrap) {
-        linkWrap.innerHTML = `<a target="_blank" href="https://www.openstreetmap.org/?mlat=${pickedLatLng.lat}&mlon=${pickedLatLng.lng}#map=16/${pickedLatLng.lat}/${pickedLatLng.lng}" class="text-[#2874f0] font-bold underline">Map</a>`;
-      }
+      if (linkWrap) linkWrap.innerHTML = `<a target="_blank" href="https://www.openstreetmap.org/?mlat=${pickedLatLng.lat}&mlon=${pickedLatLng.lng}#map=16/${pickedLatLng.lat}/${pickedLatLng.lng}" class="text-[#2874f0] font-bold underline">Map</a>`;
       forceHideCheckoutMeta();
-
       if (!rev) return;
-
       const geo = await reverseGeocodeCoords(pickedLatLng.lat, pickedLatLng.lng);
-      if (geo) {
-        applyLocationFields(geo);
-      } else {
-        const addrEl = document.getElementById("cust-address");
-        currentExactLocation = addrEl?.value?.trim() || "";
-      }
+      if (geo) applyLocationFields(geo);
+      else currentExactLocation = document.getElementById("cust-address")?.value?.trim() || "";
     }
 
     async function useCurrentGpsOnMap() {
       const btn = document.querySelector('button[onclick="useCurrentGpsOnMap()"]');
       const prevText = btn ? btn.textContent : "";
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = "Locating...";
-      }
-
-      const done = () => {
-        if (btn) {
-          btn.disabled = false;
-          btn.textContent = prevText || "Use Current GPS";
-        }
-      };
-
+      if (btn) { btn.disabled = true; btn.textContent = "Locating..."; }
+      const done = () => { if (btn) { btn.disabled = false; btn.textContent = prevText || "Use Current GPS"; } };
       const runIpFallback = async () => {
         const ipLoc = await fallbackLocationByIp();
-        if (ipLoc) {
-          pickedLatLng = { lat: ipLoc.lat, lng: ipLoc.lng };
-          applyLocationFields(ipLoc);
-          return true;
-        }
+        if (ipLoc) { pickedLatLng = { lat: ipLoc.lat, lng: ipLoc.lng }; applyLocationFields(ipLoc); return true; }
         document.getElementById("map-search-input")?.focus();
         return false;
       };
-
-      if (!navigator.geolocation) {
-        await runIpFallback();
-        done();
-        return;
-      }
-
+      if (!navigator.geolocation) { await runIpFallback(); done(); return; }
       navigator.geolocation.getCurrentPosition(
-        async (pos) => {
-          try {
-            await setPickedLocation(pos.coords.latitude, pos.coords.longitude, true);
-          } finally {
-            done();
-          }
-        },
-        async () => {
-          try {
-            await runIpFallback();
-          } finally {
-            done();
-          }
-        },
+        async (pos) => { try { await setPickedLocation(pos.coords.latitude, pos.coords.longitude, true); } finally { done(); } },
+        async () => { try { await runIpFallback(); } finally { done(); } },
         { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
       );
     }
@@ -3362,24 +3276,12 @@
       const hint = document.getElementById("payment-mode-hint");
       const card = document.getElementById("payment-method-card");
 
-      if (hint) {
-        hint.textContent = "";
-        hint.classList.add("hidden");
-        hint.style.setProperty("display", "none", "important");
-      }
-
+      if (hint) { hint.textContent = ""; hint.classList.add("hidden"); hint.style.setProperty("display", "none", "important"); }
       if (!method) {
-        if (btn) {
-          btn.disabled = false;
-          btn.textContent = "Select Payment Mode to Continue";
-        }
-        if (badge) {
-          badge.textContent = "REQUIRED";
-          badge.className = "px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold tracking-wide shadow-2xs shrink-0";
-        }
+        if (btn) { btn.disabled = false; btn.textContent = "Select Payment Mode to Continue"; }
+        if (badge) { badge.textContent = "REQUIRED"; badge.className = "px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold tracking-wide shadow-2xs shrink-0"; }
         return;
       }
-
       card?.classList.remove("payment-mode-alert", "ring-2", "ring-rose-400", "ring-amber-400");
       if (badge) {
         badge.textContent = method === "UPI" ? "INSTANT UPI" : "COD SELECTED";
@@ -3387,10 +3289,7 @@
           ? "px-2 py-0.5 rounded-full bg-[#ffe500] text-slate-950 text-[10px] font-extrabold tracking-wide shadow-2xs shrink-0"
           : "px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold tracking-wide shadow-2xs shrink-0";
       }
-      if (btn) {
-        btn.disabled = false;
-        btn.textContent = method === "UPI" ? "Place UPI Order" : "Place COD Order";
-      }
+      if (btn) { btn.disabled = false; btn.textContent = method === "UPI" ? "Place UPI Order" : "Place COD Order"; }
     }
 
     function openCheckout() {
@@ -3401,19 +3300,10 @@
           const art = getItemArticleCode(i, idx);
           const uan = getItemUanCode(i, idx);
           const sz = getItemSize(i, idx);
-          return {
-            ...i,
-            _cartKey: `${art}::${uan}::${sz}`,
-            size: sz,
-            article: art,
-            uan_code: uan,
-            qty: Math.min(Number(i.qty || 1), Math.max(1, Number(i.max_stock || 99)))
-          };
+          return { ...i, _cartKey: `${art}::${uan}::${sz}`, size: sz, article: art, uan_code: uan, qty: Math.min(Number(i.qty || 1), Math.max(1, Number(i.max_stock || 99))) };
         });
       saveCart();
-      if (!cart.length) {
-        return showEbuyToast("Your cart is empty.", "error");
-      }
+      if (!cart.length) return showEbuyToast("Your cart is empty.", "error");
       if (savedCustomer) {
         ["name", "email", "phone", "house", "street", "nearby", "address", "city", "pincode"].forEach(k => {
           const el = document.getElementById("cust-" + k);
@@ -3428,10 +3318,7 @@
       verifiedUpiRef = "";
       const b = document.getElementById("upi-status-badge");
       if (b) { b.textContent = "Pending"; b.className = "px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-extrabold text-[10px] shrink-0"; }
-      loadSyncedStoreCouponsAndFees(db).then(() => {
-        syncCouponChipsUi();
-        refreshCheckoutPriceSummary();
-      });
+      loadSyncedStoreCouponsAndFees(db).then(() => { syncCouponChipsUi(); refreshCheckoutPriceSummary(); });
       syncGiftVoucherButton();
       toggleGiftVoucherPanel(Boolean(appliedGiftVoucher));
       const pricing = computeCheckoutPricing();
@@ -3508,19 +3395,9 @@
       ].filter(Boolean);
 
       return {
-        mrpSubtotal,
-        itemsSubtotal,
-        platformFee,
-        netAmount,
-        discountAmt,
-        totalSavings,
-        gstRate,
-        gstHalf: gstRate / 2,
-        taxableAmt,
-        cgstAmt: halfGst,
-        sgstAmt: Math.round((totalGst - halfGst) * 100) / 100,
-        totalGst,
-        hasOffer,
+        mrpSubtotal, itemsSubtotal, platformFee, netAmount, discountAmt, totalSavings, gstRate,
+        gstHalf: gstRate / 2, taxableAmt, cgstAmt: halfGst, sgstAmt: Math.round((totalGst - halfGst) * 100) / 100,
+        totalGst, hasOffer,
         offerName: offerParts.length ? offerParts.join(" + ") : (hasOffer ? "Offer Applied: eBuy Instant Deal" : "No Coupon Applied"),
         savedLabel: hasOffer ? `You Saved &#8377;${totalSavings.toLocaleString("en-IN")}` : "Saved &#8377;0",
         gstin: SUPABASE_CONFIG.GSTIN || "07AABCE1234F1Z5"
@@ -3543,37 +3420,23 @@
         const sizeLabel = getItemSize(i, idx);
         const articleCode = getItemArticleCode(i, idx);
         const uanCode = getItemUanCode(i, idx);
-        return `<table width="100%" cellpadding="0" cellspacing="0" style="border-bottom:1px solid #e2e8f0;padding:8px 0;"><tr><td width="72" valign="middle" style="padding-right:10px;"><img src="${imgSrc}" alt="${i.name}" width="64" height="64" style="display:block;width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;" /></td><td valign="middle" style="font-size:12px;line-height:1.45;color:#0f172a;"><strong>${i.name}</strong>${itemDisc > 0 ? ` <span style="background:#dcfce7;color:#15803d;font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;">${itemDisc}% OFF</span>` : ""}<br/><span style="color:#64748b;">Article: ${articleCode} &bull; UAN: ${uanCode} &bull; Size: ${sizeLabel} &bull; Qty: ${i.qty}</span><br/><span>&#8377;${itemPrice}${itemMrp > itemPrice ? ` <s style="color:#94a3b8;">&#8377;${itemMrp}</s>` : ""} &times; ${i.qty} = <strong>&#8377;${itemPrice * i.qty}</strong></span></td></tr></table>`;
+        return `<table width="100%" cellpadding="0" cellspacing="0" style="border-bottom:1px solid #e2e8f0;padding:8px 0;"><tr><td width="72" valign="middle" style="padding-right:10px;"><img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(i.name)}" width="64" height="64" style="display:block;width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;" /></td><td valign="middle" style="font-size:12px;line-height:1.45;color:#0f172a;"><strong>${escapeHtml(i.name)}</strong>${itemDisc > 0 ? ` <span style="background:#dcfce7;color:#15803d;font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;">${itemDisc}% OFF</span>` : ""}<br/><span style="color:#64748b;">Article: ${escapeHtml(articleCode)} &bull; UAN: ${escapeHtml(uanCode)} &bull; Size: ${escapeHtml(sizeLabel)} &bull; Qty: ${Number(i.qty || 1)}</span><br/><span>&#8377;${itemPrice}${itemMrp > itemPrice ? ` <s style="color:#94a3b8;">&#8377;${itemMrp}</s>` : ""} &times; ${Number(i.qty || 1)} = <strong>&#8377;${itemPrice * Number(i.qty || 1)}</strong></span></td></tr></table>`;
       }).join("");
 
       const expectedDeliveryLabel = formatExpectedDeliveryLabel(orderObj);
       const params = {
-        to_email: orderObj.customer_email,
-        reply_to: orderObj.customer_email,
-        customer_name: orderObj.customer_name,
-        customer_phone: orderObj.phone || "N/A",
-        customer_email: orderObj.customer_email,
-        brand_name: SUPABASE_CONFIG.STORE_NAME || "eBuy.in",
-        gstin_number: b.gstin,
-        order_number: orderObj.order_number,
-        offer_name: b.offerName,
-        gift_voucher_code: orderObj.gift_voucher_code || "N/A",
+        to_email: orderObj.customer_email, reply_to: orderObj.customer_email, customer_name: orderObj.customer_name,
+        customer_phone: orderObj.phone || "N/A", customer_email: orderObj.customer_email,
+        brand_name: SUPABASE_CONFIG.STORE_NAME || "eBuy.in", gstin_number: b.gstin, order_number: orderObj.order_number,
+        offer_name: b.offerName, gift_voucher_code: orderObj.gift_voucher_code || "N/A",
         gift_voucher_discount: orderObj.gift_voucher_discount ? `₹${Number(orderObj.gift_voucher_discount).toLocaleString("en-IN")}` : "₹0",
-        expected_delivery: expectedDeliveryLabel,
-        subtotal_amount: `₹${b.mrpSubtotal.toLocaleString("en-IN")}`,
-        discount_amount: `₹${b.discountAmt.toLocaleString("en-IN")}`,
-        taxable_amount: `₹${b.taxableAmt.toLocaleString("en-IN")}`,
-        gst_rate_half: b.gstHalf,
-        cgst_amount: `₹${b.cgstAmt.toLocaleString("en-IN")}`,
-        sgst_amount: `₹${b.sgstAmt.toLocaleString("en-IN")}`,
-        gst_total_amount: `₹${b.totalGst.toLocaleString("en-IN")}`,
-        delivery_charge: "FREE",
-        total_amount: `₹${b.netAmount.toLocaleString("en-IN")}`,
-        payment_method: orderObj.payment_method,
-        payment_status: orderObj.payment_status,
-        delivery_address: `${formatSmartInvoiceAddress(orderObj)}`,
-        gps_coords: orderObj.gps_coords || "N/A",
-        items_html: itemsHtml
+        expected_delivery: expectedDeliveryLabel, subtotal_amount: `₹${b.mrpSubtotal.toLocaleString("en-IN")}`,
+        discount_amount: `₹${b.discountAmt.toLocaleString("en-IN")}`, taxable_amount: `₹${b.taxableAmt.toLocaleString("en-IN")}`,
+        gst_rate_half: b.gstHalf, cgst_amount: `₹${b.cgstAmt.toLocaleString("en-IN")}`, sgst_amount: `₹${b.sgstAmt.toLocaleString("en-IN")}`,
+        gst_total_amount: `₹${b.totalGst.toLocaleString("en-IN")}`, delivery_charge: "FREE",
+        total_amount: `₹${b.netAmount.toLocaleString("en-IN")}`, payment_method: orderObj.payment_method,
+        payment_status: orderObj.payment_status, delivery_address: `${formatSmartInvoiceAddress(orderObj)}`,
+        gps_coords: orderObj.gps_coords || "N/A", items_html: itemsHtml
       };
       try {
         await emailjs.send(SUPABASE_CONFIG.EMAILJS_SERVICE_ID, invoiceTemplateId, params);
@@ -3624,21 +3487,32 @@
         if (leftSec <= 0) clearInterval(upiCountdownInterval);
       }, 1000);
 
-      upiWatchTimer = setTimeout(() => {
-        cancelPendingUpiOrder("UPI timeout - payment not received");
-      }, 180000);
+      upiWatchTimer = setTimeout(() => { cancelPendingUpiOrder("UPI timeout - payment not received"); }, 180000);
     }
 
     async function confirmPendingUpiOrder() {
       const orderPayload = pendingUpiOrder;
       if (!orderPayload) return;
+
+      const utrInput = String(document.getElementById("upi-ref-input")?.value || "").replace(/\D/g, "");
+      if (/^\d{12}$/.test(utrInput) && (!upiVerifiedPaid || verifiedUpiRef !== utrInput)) {
+        upiVerifiedPaid = true;
+        verifiedUpiRef = utrInput;
+      }
+      if (!upiVerifiedPaid || !/^\d{12}$/.test(verifiedUpiRef)) {
+        const utrSec = document.getElementById("upi-utr-section");
+        if (utrSec) {
+          utrSec.classList.remove("hidden");
+          utrSec.style.setProperty("display", "block", "important");
+        }
+        return showEbuyToast("Please enter & verify your 12-digit UPI UTR first.", "error");
+      }
+
       clearUpiWatchers();
       document.getElementById("upi-confirm-modal").classList.add("hidden");
       syncBodyScrollLock();
 
-      if (orderPayload.coupon_code) {
-        markCouponUsed(orderPayload.coupon_code, orderPayload.customer_email, orderPayload.phone);
-      }
+      if (orderPayload.coupon_code) markCouponUsed(orderPayload.coupon_code, orderPayload.customer_email, orderPayload.phone);
       if (orderPayload._voucherObj && orderPayload._voucherObj.amountUsed > 0) {
         await persistGiftVoucherRedemption(orderPayload.order_number, orderPayload._voucherObj);
       }
@@ -3649,6 +3523,7 @@
 
       const confirmed = {
         ...orderPayload,
+        upi_ref: verifiedUpiRef,
         payment_status: "Paid",
         order_status: "Placed",
         tracking_history: [
@@ -3659,6 +3534,7 @@
 
       if (db) {
         db.from("orders").update({
+          upi_ref: verifiedUpiRef,
           payment_status: "Paid",
           order_status: "Placed",
           tracking_history: confirmed.tracking_history
@@ -3705,11 +3581,7 @@
       const street = document.getElementById("cust-street")?.value.trim() || "";
       const nearby = document.getElementById("cust-nearby")?.value.trim() || "";
       const baseAddress = document.getElementById("cust-address").value.trim();
-      const extraParts = [
-        house ? `House: ${house}` : "",
-        street ? `Street: ${street}` : "",
-        nearby ? `Nearby: ${nearby}` : ""
-      ].filter(Boolean);
+      const extraParts = [house ? `House: ${house}` : "", street ? `Street: ${street}` : "", nearby ? `Nearby: ${nearby}` : ""].filter(Boolean);
       const address = extraParts.length ? `${extraParts.join(", ")}, ${baseAddress}` : baseAddress;
       const city = document.getElementById("cust-city").value.trim();
       const pincode = document.getElementById("cust-pincode").value.trim();
@@ -3721,37 +3593,15 @@
       const exactLoc = currentExactLocation || `${address}, ${city} - ${pincode}`;
       const expectedDeliveryIso = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
       const pricing = computeCheckoutPricing();
-      const voucherSnapshot = appliedGiftVoucher && pricing.voucherDiscount > 0
-        ? { ...appliedGiftVoucher, amountUsed: pricing.voucherDiscount }
-        : null;
-      const normalizedItems = (cart || []).map((it, idx) => ({
-        ...it,
-        size: getItemSize(it, idx),
-        article: getItemArticleCode(it, idx),
-        uan_code: getItemUanCode(it, idx)
-      }));
+      const voucherSnapshot = appliedGiftVoucher && pricing.voucherDiscount > 0 ? { ...appliedGiftVoucher, amountUsed: pricing.voucherDiscount } : null;
+      const normalizedItems = (cart || []).map((it, idx) => ({ ...it, size: getItemSize(it, idx), article: getItemArticleCode(it, idx), uan_code: getItemUanCode(it, idx) }));
       return {
-        order_number: generateRandomOrderNumber(),
-        customer_email: email,
-        customer_name: name,
-        phone,
-        address,
-        city,
-        pincode,
-        items: normalizedItems,
-        total_amount: pricing.totalAmount,
-        coupon_code: appliedCoupon && pricing.couponDiscount > 0 ? appliedCoupon.code : null,
-        coupon_discount: pricing.couponDiscount,
-        gift_voucher_code: voucherSnapshot ? voucherSnapshot.code : null,
-        gift_voucher_discount: voucherSnapshot ? voucherSnapshot.amountUsed : 0,
-        _voucherObj: voucherSnapshot,
-        payment_method: method,
-        upi_ref: upiRef || null,
-        payment_status: payStatus,
-        order_status: "Placed",
-        expected_delivery_at: expectedDeliveryIso,
-        current_location: exactLoc,
-        gps_coords: gps,
+        order_number: generateRandomOrderNumber(), customer_email: email, customer_name: name, phone, address, city, pincode,
+        items: normalizedItems, total_amount: pricing.totalAmount,
+        coupon_code: appliedCoupon && pricing.couponDiscount > 0 ? appliedCoupon.code : null, coupon_discount: pricing.couponDiscount,
+        gift_voucher_code: voucherSnapshot ? voucherSnapshot.code : null, gift_voucher_discount: voucherSnapshot ? voucherSnapshot.amountUsed : 0,
+        _voucherObj: voucherSnapshot, payment_method: method, upi_ref: upiRef || null, payment_status: payStatus, order_status: "Placed",
+        expected_delivery_at: expectedDeliveryIso, current_location: exactLoc, gps_coords: gps,
         tracking_history: [{ status: "Placed", location: exactLoc, gps, time: new Date().toLocaleString() }]
       };
     }
@@ -3759,6 +3609,7 @@
     async function placeOrder(e) {
       e.preventDefault();
       if (!cart.length) return;
+      if (!db) return showEbuyToast("Database not ready. Please reload.", "error");
 
       const nameEl = document.getElementById("cust-name");
       const emailEl = document.getElementById("cust-email");
@@ -3792,31 +3643,30 @@
 
       const paymentSelect = document.getElementById("cust-payment");
       const paymentHint = document.getElementById("payment-mode-hint");
-      if (!validatePaymentModeSmart(paymentSelect, paymentHint)) {
-        return;
-      }
+      if (!validatePaymentModeSmart(paymentSelect, paymentHint)) return;
       const method = paymentSelect.value;
 
       const submitBtn = document.getElementById("place-order-btn");
       if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Placing Order..."; }
 
       try {
+        await loadSyncedStoreCouponsAndFees(db);
+        const recomputedPricing = computeCheckoutPricing();
+        if (appliedCoupon && recomputedPricing.couponDiscount <= 0) {
+          appliedCoupon = null;
+          syncCouponChipsUi();
+        }
+        refreshCheckoutPriceSummary();
+
         if (method === "UPI") {
           const payload = buildOrderPayload("UPI", "Pending Payment", null);
           payload.order_status = "Pending Payment";
           const dbPayload = { ...payload };
-          delete dbPayload.coupon_code;
-          delete dbPayload.coupon_discount;
-          delete dbPayload.gift_voucher_code;
-          delete dbPayload.gift_voucher_discount;
-          delete dbPayload._voucherObj;
+          delete dbPayload.coupon_code; delete dbPayload.coupon_discount; delete dbPayload.gift_voucher_code; delete dbPayload.gift_voucher_discount; delete dbPayload._voucherObj;
           const { error } = await db.from("orders").insert([dbPayload]);
           if (error) return showEbuyToast(error.message, "error");
 
-          cart = [];
-          saveCart();
-          closeCheckout();
-
+          cart = []; saveCart(); closeCheckout();
           const upiId = SUPABASE_CONFIG?.UPI_ID || "8882489089-2@axl";
           const upiName = SUPABASE_CONFIG?.UPI_NAME || "eBuy.in";
           openUpiConfirmModal(payload);
@@ -3826,27 +3676,14 @@
 
         const payload = buildOrderPayload("COD", "COD Pending", null);
         const dbPayload = { ...payload };
-        delete dbPayload.coupon_code;
-        delete dbPayload.coupon_discount;
-        delete dbPayload.gift_voucher_code;
-        delete dbPayload.gift_voucher_discount;
-        delete dbPayload._voucherObj;
+        delete dbPayload.coupon_code; delete dbPayload.coupon_discount; delete dbPayload.gift_voucher_code; delete dbPayload.gift_voucher_discount; delete dbPayload._voucherObj;
         const { error } = await db.from("orders").insert([dbPayload]);
         if (error) return showEbuyToast(error.message, "error");
 
-        if (payload.coupon_code) {
-          markCouponUsed(payload.coupon_code, payload.customer_email, payload.phone);
-        }
-        if (payload._voucherObj && payload._voucherObj.amountUsed > 0) {
-          await persistGiftVoucherRedemption(payload.order_number, payload._voucherObj);
-        }
-        appliedCoupon = null;
-        appliedGiftVoucher = null;
-        syncCouponChipsUi();
-        syncGiftVoucherButton();
-        cart = [];
-        saveCart();
-        closeCheckout();
+        if (payload.coupon_code) markCouponUsed(payload.coupon_code, payload.customer_email, payload.phone);
+        if (payload._voucherObj && payload._voucherObj.amountUsed > 0) await persistGiftVoucherRedemption(payload.order_number, payload._voucherObj);
+        appliedCoupon = null; appliedGiftVoucher = null; syncCouponChipsUi(); syncGiftVoucherButton();
+        cart = []; saveCart(); closeCheckout();
         sendEmailInvoiceBackground(payload);
         showEbuyInvoiceModal(payload, "");
         showSmartOrderSuccessPopup(payload);
@@ -3855,15 +3692,8 @@
       }
     }
 
-    function copyInvoiceAddressText(text) {
-      navigator.clipboard?.writeText(text || "").catch(() => {});
-      showEbuyToast("Address copied!");
-    }
-
-    function copyInvoiceOrderNo(orderNo) {
-      navigator.clipboard?.writeText(orderNo || "").catch(() => {});
-      showEbuyToast("Order ID copied!");
-    }
+    function copyInvoiceAddressText(text) { navigator.clipboard?.writeText(text || "").catch(() => {}); showEbuyToast("Address copied!"); }
+    function copyInvoiceOrderNo(orderNo) { navigator.clipboard?.writeText(orderNo || "").catch(() => {}); showEbuyToast("Order ID copied!"); }
 
     function openOrderInTracker() {
       const orderNo = activeInvoiceOrder?.order_number || "";
@@ -3871,10 +3701,7 @@
       syncBodyScrollLock();
       openMyOrders().then(() => {
         const inp = document.getElementById("modal-track-input");
-        if (inp && orderNo) {
-          inp.value = orderNo;
-          trackOrderFromModal();
-        }
+        if (inp && orderNo) { inp.value = orderNo; trackOrderFromModal(); }
       });
     }
 
@@ -3884,8 +3711,7 @@
       const win = window.open("", "_blank", "width=480,height=720");
       if (!win) return;
       win.document.write(`<!DOCTYPE html><html><head><title>eBuy.in Invoice</title><style>body{font-family:Inter,Arial,sans-serif;margin:12px;background:#fff;color:#0f172a;}@media print{body{margin:0;}}</style></head><body>${area.innerHTML}</body></html>`);
-      win.document.close();
-      win.focus();
+      win.document.close(); win.focus();
       setTimeout(() => { win.print(); win.close(); }, 250);
     }
 
@@ -3893,11 +3719,8 @@
       const o = activeInvoiceOrder;
       if (!o) return;
       const text = `eBuy.in GST Invoice ${o.order_number} | Total: ₹${Number(o.total_amount || 0).toLocaleString("en-IN")} | Status: ${o.order_status} (${o.payment_method})`;
-      if (navigator.share) {
-        navigator.share({ title: `eBuy.in Invoice ${o.order_number}`, text }).catch(() => {});
-      } else {
-        navigator.clipboard?.writeText(text).catch(() => {});
-      }
+      if (navigator.share) navigator.share({ title: `eBuy.in Invoice ${o.order_number}`, text }).catch(() => {});
+      else navigator.clipboard?.writeText(text).catch(() => {});
     }
 
     function getInvoiceSmartGuidance(o, displayPayStatus, netAmount) {
@@ -3907,59 +3730,13 @@
       const isRefundPending = /refund/i.test(displayPayStatus);
       const isPaid = /paid|verified/i.test(displayPayStatus);
 
-      if (isCancelled) {
-        return {
-          docLabel: "CANCELLED INVOICE",
-          headline: "Order Cancelled — No payment due",
-          detail: isRefundPending
-            ? "Refund is queued back to your original payment source."
-            : "Kept for billing record only.",
-          bannerBg: "#fef2f2",
-          bannerBorder: "#fecaca",
-          bannerFg: "#991b1b",
-          totalLabel: "Cancelled Total",
-          stepIndex: -1
-        };
-      }
-      if (isPaid) {
-        return {
-          docLabel: "PAID GST INVOICE",
-          headline: "Payment verified — Order confirmed",
-          detail: "Original tax invoice ready for billing & warranty.",
-          bannerBg: "#f0fdf4",
-          bannerBorder: "#bbf7d0",
-          bannerFg: "#166534",
-          totalLabel: `Grand Total (Paid via ${method || "UPI"})`,
-          stepIndex: /deliver/i.test(orderStatus) ? 3 : /out|ship/i.test(orderStatus) ? 2 : 1
-        };
-      }
-      if (method === "COD") {
-        return {
-          docLabel: "COD TAX INVOICE",
-          headline: `Pay ₹${Number(netAmount || 0).toLocaleString("en-IN")} at doorstep`,
-          detail: "Order confirmed; cash or UPI accepted on delivery.",
-          bannerBg: "#fffbeb",
-          bannerBorder: "#fde68a",
-          bannerFg: "#92400e",
-          totalLabel: "Payable on Delivery (COD)",
-          stepIndex: /deliver/i.test(orderStatus) ? 3 : /out|ship/i.test(orderStatus) ? 2 : 1
-        };
-      }
-      return {
-        docLabel: "PROVISIONAL INVOICE",
-        headline: "Awaiting UPI payment confirmation",
-        detail: "Complete UPI payment to lock order confirmation.",
-        bannerBg: "#eff6ff",
-        bannerBorder: "#bfdbfe",
-        bannerFg: "#1e40af",
-        totalLabel: "Amount Due (UPI)",
-        stepIndex: 0
-      };
+      if (isCancelled) return { docLabel: "CANCELLED INVOICE", headline: "Order Cancelled — No payment due", detail: isRefundPending ? "Refund is queued back to your original payment source." : "Kept for billing record only.", bannerBg: "#fef2f2", bannerBorder: "#fecaca", bannerFg: "#991b1b", totalLabel: "Cancelled Total", stepIndex: -1 };
+      if (isPaid) return { docLabel: "PAID GST INVOICE", headline: "Payment verified — Order confirmed", detail: "Original tax invoice ready for billing & warranty.", bannerBg: "#f0fdf4", bannerBorder: "#bbf7d0", bannerFg: "#166534", totalLabel: `Grand Total (Paid via ${method || "UPI"})`, stepIndex: /deliver/i.test(orderStatus) ? 3 : /out|ship/i.test(orderStatus) ? 2 : 1 };
+      if (method === "COD") return { docLabel: "COD TAX INVOICE", headline: `Pay ₹${Number(netAmount || 0).toLocaleString("en-IN")} at doorstep`, detail: "Order confirmed; cash or UPI accepted on delivery.", bannerBg: "#fffbeb", bannerBorder: "#fde68a", bannerFg: "#92400e", totalLabel: "Payable on Delivery (COD)", stepIndex: /deliver/i.test(orderStatus) ? 3 : /out|ship/i.test(orderStatus) ? 2 : 1 };
+      return { docLabel: "PROVISIONAL INVOICE", headline: "Awaiting UPI payment confirmation", detail: "Complete UPI payment to lock order confirmation.", bannerBg: "#eff6ff", bannerBorder: "#bfdbfe", bannerFg: "#1e40af", totalLabel: "Amount Due (UPI)", stepIndex: 0 };
     }
 
-    function renderFulfillmentStepper(_stepIndex) {
-      return "";
-    }
+    function renderFulfillmentStepper(_stepIndex) { return ""; }
 
     function showEbuyInvoiceModal(o, _mailText) {
       activeInvoiceOrder = o;
@@ -3976,56 +3753,48 @@
       const expectedDeliveryLabel = formatExpectedDeliveryLabel(o);
       const fullAddr = formatSmartInvoiceAddress(o);
       const escapedOrderNo = String(o.order_number || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-      const issuedDate = o.created_at
-        ? new Date(o.created_at).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
-        : new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
-      const mailHtml = "";
-      const riderLine = o.rider_name
-        ? `<div style="font-size:10px;color:#334155;font-weight:700;">Rider: ${o.rider_name}${o.rider_phone ? ` (${o.rider_phone})` : ""}</div>`
-        : "";
-      const payNoteLine = String(o.payment_method || "").toUpperCase() === "COD" && !isRefundOrCancel && !isPaid
-        ? `<div style="font-size:9.5px;color:#92400e;font-weight:700;">Payable on Delivery: &#8377;${b.netAmount.toLocaleString("en-IN")}</div>`
-        : "";
+      const issuedDate = o.created_at ? new Date(o.created_at).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+      const riderLine = o.rider_name ? `<div style="font-size:10px;color:#334155;font-weight:700;">Rider: ${escapeHtml(o.rider_name)}${o.rider_phone ? ` (${escapeHtml(o.rider_phone)})` : ""}</div>` : "";
+      const payNoteLine = String(o.payment_method || "").toUpperCase() === "COD" && !isRefundOrCancel && !isPaid ? `<div style="font-size:9.5px;color:#92400e;font-weight:700;">Payable on Delivery: &#8377;${b.netAmount.toLocaleString("en-IN")}</div>` : "";
 
       document.getElementById("invoice-printable-area").innerHTML = `
         <div style="background:linear-gradient(90deg,#2874f0 0%,#3b82f6 65%,#1e40af 100%);color:#fff;padding:12px 14px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
           <div style="min-width:0;">
             <div style="font-size:20px;font-weight:800;letter-spacing:-0.02em;line-height:1.05;">eBuy.in</div>
-            <div style="font-size:10.5px;color:#dbeafe;margin-top:3px;word-break:break-all;">${ADMIN_INVOICE_EMAIL}</div>
-            <div style="font-size:10px;color:#fde047;margin-top:2px;font-weight:700;">GSTIN: ${b.gstin} &bull; Issued ${issuedDate}</div>
+            <div style="font-size:10.5px;color:#dbeafe;margin-top:3px;word-break:break-all;">${escapeHtml(ADMIN_INVOICE_EMAIL)}</div>
+            <div style="font-size:10px;color:#fde047;margin-top:2px;font-weight:700;">GSTIN: ${escapeHtml(b.gstin)} &bull; Issued ${escapeHtml(issuedDate)}</div>
           </div>
           <div style="text-align:right;flex-shrink:0;">
-            <button type="button" onclick="copyInvoiceOrderNo('${escapedOrderNo}')" title="Copy Order ID" style="display:inline-block;background:#ffe500;color:#0f172a;font-weight:800;font-size:10px;padding:3px 9px;border-radius:999px;border:none;cursor:pointer;">${o.order_number}</button>
-            <div style="font-size:11px;color:#eff6ff;margin-top:5px;font-weight:800;">${o.payment_method}</div>
+            <button type="button" onclick="copyInvoiceOrderNo('${escapedOrderNo}')" title="Copy Order ID" style="display:inline-block;background:#ffe500;color:#0f172a;font-weight:800;font-size:10px;padding:3px 9px;border-radius:999px;border:none;cursor:pointer;">${escapeHtml(o.order_number)}</button>
+            <div style="font-size:11px;color:#eff6ff;margin-top:5px;font-weight:800;">${escapeHtml(o.payment_method)}</div>
           </div>
         </div>
 
         <div style="padding:8px 14px;background:${smart.bannerBg};border-bottom:1px solid ${smart.bannerBorder};display:flex;justify-content:space-between;align-items:center;gap:8px;">
           <div style="min-width:0;">
-            <div style="font-size:11px;font-weight:800;color:${smart.bannerFg};line-height:1.25;">${smart.headline}</div>
-            <div style="font-size:9.8px;color:#475569;margin-top:1px;">${smart.detail}</div>
+            <div style="font-size:11px;font-weight:800;color:${smart.bannerFg};line-height:1.25;">${escapeHtml(smart.headline)}</div>
+            <div style="font-size:9.8px;color:#475569;margin-top:1px;">${escapeHtml(smart.detail)}</div>
           </div>
-          <span style="font-size:9.5px;font-weight:800;color:${smart.bannerFg};white-space:nowrap;background:#fff;padding:2px 7px;border-radius:999px;border:1px solid ${smart.bannerBorder};">${smart.docLabel}</span>
+          <span style="font-size:9.5px;font-weight:800;color:${smart.bannerFg};white-space:nowrap;background:#fff;padding:2px 7px;border-radius:999px;border:1px solid ${smart.bannerBorder};">${escapeHtml(smart.docLabel)}</span>
         </div>
 
         <div style="padding:10px 14px;background:#eff6ff;border-bottom:1px solid #dbeafe;display:flex;justify-content:space-between;gap:10px;align-items:flex-start;">
           <div style="min-width:0;flex:1;">
             <div style="font-size:9.5px;font-weight:800;text-transform:uppercase;color:#2874f0;letter-spacing:0.04em;">Billed &amp; Shipped To</div>
-            <div style="font-weight:800;color:#0f172a;margin-top:2px;font-size:12px;">${o.customer_name} &bull; ${o.phone || "N/A"}</div>
-            <div style="color:#334155;font-size:10.5px;margin-top:1px;word-break:break-all;">${o.customer_email}</div>
-            <div style="color:#475569;font-size:10.5px;line-height:1.4;margin-top:3px;word-break:break-word;">${fullAddr}</div>
-            ${mailHtml}
+            <div style="font-weight:800;color:#0f172a;margin-top:2px;font-size:12px;">${escapeHtml(o.customer_name)} &bull; ${escapeHtml(o.phone || "N/A")}</div>
+            <div style="color:#334155;font-size:10.5px;margin-top:1px;word-break:break-all;">${escapeHtml(o.customer_email)}</div>
+            <div style="color:#475569;font-size:10.5px;line-height:1.4;margin-top:3px;word-break:break-word;">${escapeHtml(fullAddr)}</div>
           </div>
           <div style="text-align:right;flex-shrink:0;display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
-            <span style="display:inline-block;background:${statusBg};color:${statusFg};font-weight:800;font-size:10px;padding:3px 9px;border-radius:999px;">${displayPayStatus}</span>
+            <span style="display:inline-block;background:${statusBg};color:${statusFg};font-weight:800;font-size:10px;padding:3px 9px;border-radius:999px;">${escapeHtml(displayPayStatus)}</span>
             ${payNoteLine}
-            <div style="font-size:10.5px;color:#0f172a;font-weight:700;">Order: ${o.order_status}</div>
+            <div style="font-size:10.5px;color:#0f172a;font-weight:700;">Order: ${escapeHtml(o.order_status)}</div>
             ${riderLine}
           </div>
         </div>
 
         <div style="padding:7px 14px;background:#fefce8;border-bottom:1px solid #fef08a;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:10.5px;font-weight:800;">
-          <span style="color:#854d0e;">Offer Applied: ${b.offerName}</span>
+          <span style="color:#854d0e;">Offer Applied: ${escapeHtml(b.offerName)}</span>
           <span style="color:#15803d;white-space:nowrap;">${b.savedLabel}</span>
         </div>
 
@@ -4044,14 +3813,14 @@
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;border-bottom:1px dashed #e2e8f0;padding:9px 0;">
               <div style="display:flex;align-items:flex-start;gap:10px;min-width:0;flex:1;">
                 ${hasRealImg
-                  ? `<img src="${imgSrc}" alt="${i.name || "Product"}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" style="width:52px;height:52px;border-radius:9px;object-fit:cover;border:1px solid #e2e8f0;background:#f8fafc;flex-shrink:0;" /><div style="display:none;width:52px;height:52px;border-radius:9px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-weight:800;font-size:13px;align-items:center;justify-content:center;flex-shrink:0;">${monogram}</div>`
-                  : `<div style="display:flex;width:52px;height:52px;border-radius:9px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-weight:800;font-size:13px;align-items:center;justify-content:center;flex-shrink:0;">${monogram}</div>`
+                  ? `<img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(i.name || "Product")}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" style="width:52px;height:52px;border-radius:9px;object-fit:cover;border:1px solid #e2e8f0;background:#f8fafc;flex-shrink:0;" /><div style="display:none;width:52px;height:52px;border-radius:9px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-weight:800;font-size:13px;align-items:center;justify-content:center;flex-shrink:0;">${escapeHtml(monogram)}</div>`
+                  : `<div style="display:flex;width:52px;height:52px;border-radius:9px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-weight:800;font-size:13px;align-items:center;justify-content:center;flex-shrink:0;">${escapeHtml(monogram)}</div>`
                 }
                 <div style="min-width:0;flex:1;">
-                  <div style="font-weight:800;color:#0f172a;font-size:12px;line-height:1.3;word-break:break-word;">${i.name}</div>
+                  <div style="font-weight:800;color:#0f172a;font-size:12px;line-height:1.3;word-break:break-word;">${escapeHtml(i.name)}</div>
                   <div style="font-size:10px;color:#64748b;line-height:1.45;margin-top:2px;word-break:break-word;">
-                    Article: <b style="color:#0f172a;">${articleCode}</b> &bull; UAN: <b style="color:#0f172a;">${uanCode}</b><br/>
-                    Size: <span style="background:#eff6ff;color:#1d4ed8;font-weight:800;padding:0 5px;border-radius:4px;">${sizeLabel}</span> &bull; Qty: <span style="color:#2874f0;font-weight:800;">${qtyVal}</span> &bull; Rate: &#8377;${unitPrice.toLocaleString("en-IN")}
+                    Article: <b style="color:#0f172a;">${escapeHtml(articleCode)}</b> &bull; UAN: <b style="color:#0f172a;">${escapeHtml(uanCode)}</b><br/>
+                    Size: <span style="background:#eff6ff;color:#1d4ed8;font-weight:800;padding:0 5px;border-radius:4px;">${escapeHtml(sizeLabel)}</span> &bull; Qty: <span style="color:#2874f0;font-weight:800;">${qtyVal}</span> &bull; Rate: &#8377;${unitPrice.toLocaleString("en-IN")}
                   </div>
                 </div>
               </div>
@@ -4067,7 +3836,7 @@
             </div>
             <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:6px 8px;min-width:0;overflow:hidden;">
               <div style="font-weight:800;color:#0f172a;font-size:9.5px;text-transform:uppercase;">Expected Delivery</div>
-              <div style="margin-top:2px;font-weight:800;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${expectedDeliveryLabel}</div>
+              <div style="margin-top:2px;font-weight:800;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(expectedDeliveryLabel)}</div>
             </div>
           </div>
         </div>
@@ -4075,8 +3844,8 @@
         <div style="padding:9px 14px;background:#f8fafc;border-top:1px dashed #cbd5e1;font-size:11px;line-height:1.65;">
           <div style="display:flex;justify-content:space-between;"><span>Subtotal (MRP)</span><b>&#8377;${b.mrpSubtotal.toLocaleString("en-IN")}</b></div>
           <div style="display:flex;justify-content:space-between;color:#15803d;"><span>Offer Discount</span><b>- &#8377;${b.discountAmt.toLocaleString("en-IN")}</b></div>
-          ${o.coupon_code ? `<div style="display:flex;justify-content:space-between;color:#15803d;"><span>Coupon (${o.coupon_code})</span><b>- &#8377;${Number(o.coupon_discount || 0).toLocaleString("en-IN")}</b></div>` : ""}
-          ${o.gift_voucher_code ? `<div style="display:flex;justify-content:space-between;color:#1d4ed8;"><span>Gift Voucher (${o.gift_voucher_code})</span><b>- &#8377;${Number(o.gift_voucher_discount || 0).toLocaleString("en-IN")}</b></div>` : ""}
+          ${o.coupon_code ? `<div style="display:flex;justify-content:space-between;color:#15803d;"><span>Coupon (${escapeHtml(o.coupon_code)})</span><b>- &#8377;${Number(o.coupon_discount || 0).toLocaleString("en-IN")}</b></div>` : ""}
+          ${o.gift_voucher_code ? `<div style="display:flex;justify-content:space-between;color:#1d4ed8;"><span>Gift Voucher (${escapeHtml(o.gift_voucher_code)})</span><b>- &#8377;${Number(o.gift_voucher_discount || 0).toLocaleString("en-IN")}</b></div>` : ""}
           <div style="display:flex;justify-content:space-between;"><span>Platform Fee</span><b>${b.platformFee > 0 ? `&#8377;${b.platformFee.toLocaleString("en-IN")}` : "FREE"}</b></div>
           <div style="display:flex;justify-content:space-between;"><span>Taxable Value</span><b>&#8377;${b.taxableAmt.toLocaleString("en-IN")}</b></div>
           <div style="display:flex;justify-content:space-between;"><span>CGST (${b.gstHalf}%) + SGST (${b.gstHalf}%)</span><b style="color:#2874f0;">&#8377;${b.totalGst.toLocaleString("en-IN")}</b></div>
@@ -4084,7 +3853,7 @@
         </div>
 
         <div style="background:#eff6ff;border-top:2px solid #2874f0;padding:11px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
-          <span style="font-weight:800;color:#1e3a8a;font-size:12px;">${smart.totalLabel}</span>
+          <span style="font-weight:800;color:#1e3a8a;font-size:12px;">${escapeHtml(smart.totalLabel)}</span>
           <span style="font-weight:800;color:#2874f0;font-size:16px;white-space:nowrap;">&#8377;${b.netAmount.toLocaleString("en-IN")}</span>
         </div>
       `;
@@ -4128,12 +3897,7 @@
     function renderOrderTrackerBar(o) {
       const stageIdx = getOrderTrackingStageIndex(o);
       if (stageIdx < 0) {
-        return `
-          <div class="px-3 py-2 rounded-xl bg-red-50 border border-red-200 text-[11px] font-bold text-red-700 flex items-center justify-between gap-2">
-            <span>Tracking Stopped &bull; Order Cancelled</span>
-            <span class="text-[10px] font-extrabold uppercase">Closed</span>
-          </div>
-        `;
+        return `<div class="px-3 py-2 rounded-xl bg-red-50 border border-red-200 text-[11px] font-bold text-red-700 flex items-center justify-between gap-2"><span>Tracking Stopped &bull; Order Cancelled</span><span class="text-[10px] font-extrabold uppercase">Closed</span></div>`;
       }
       const stages = [
         { key: "Placed", note: "Order received" },
@@ -4142,29 +3906,16 @@
         { key: "Delivered", note: "Completed" }
       ];
       const pct = Math.round(((stageIdx + 1) / stages.length) * 100);
-      const latestLoc = o?.current_location && !/^cancelled/i.test(String(o.current_location))
-        ? String(o.current_location)
-        : stages[stageIdx].note;
-
+      const latestLoc = o?.current_location && !/^cancelled/i.test(String(o.current_location)) ? String(o.current_location) : stages[stageIdx].note;
       return `
         <div class="bg-white border border-slate-200 rounded-xl p-2.5 space-y-2">
           <div class="flex items-center justify-between gap-2 text-[11px]">
             <span class="font-extrabold text-slate-900">Live Tracking &bull; <span class="text-[#2874f0]">${stages[stageIdx].key}</span></span>
-            <span class="text-[10px] font-bold text-slate-500 truncate max-w-[55%]">${latestLoc}</span>
+            <span class="text-[10px] font-bold text-slate-500 truncate max-w-[55%]">${escapeHtml(latestLoc)}</span>
           </div>
-          <div class="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
-            <div class="h-full rounded-full bg-[#2874f0] transition-all" style="width:${pct}%"></div>
-          </div>
+          <div class="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden"><div class="h-full rounded-full bg-[#2874f0] transition-all" style="width:${pct}%"></div></div>
           <div class="grid grid-cols-4 gap-1 text-[10px]">
-            ${stages.map((st, i) => {
-              const done = i <= stageIdx;
-              const active = i === stageIdx;
-              return `
-                <div class="text-center ${active ? "text-[#1d4ed8] font-extrabold" : done ? "text-slate-800 font-bold" : "text-slate-400 font-medium"}">
-                  <span class="inline-block w-1.5 h-1.5 rounded-full mr-0.5 align-middle ${done ? "bg-[#2874f0]" : "bg-slate-300"}"></span>${st.key}
-                </div>
-              `;
-            }).join("")}
+            ${stages.map((st, i) => `<div class="text-center ${i === stageIdx ? "text-[#1d4ed8] font-extrabold" : i <= stageIdx ? "text-slate-800 font-bold" : "text-slate-400 font-medium"}"><span class="inline-block w-1.5 h-1.5 rounded-full mr-0.5 align-middle ${i <= stageIdx ? "bg-[#2874f0]" : "bg-slate-300"}"></span>${st.key}</div>`).join("")}
           </div>
         </div>
       `;
@@ -4182,15 +3933,13 @@
         const isDelivered = o.order_status === "Delivered";
         const cancelReason = o.order_status === "Cancelled" ? getOrderCancelReason(o) : "";
         const review = getOrderReview(o);
-        const starsHtml = [1, 2, 3, 4, 5].map(n => `
-          <button type="button" onclick="setOrderRatingDraft('${o.order_number}', ${n})"
-            class="text-lg leading-none ${n <= review.rating ? "text-amber-400" : "text-slate-300"} hover:text-amber-400">&#9733;</button>
-        `).join("");
+        const safeOrderNo = String(o.order_number || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+        const starsHtml = [1, 2, 3, 4, 5].map(n => `<button type="button" onclick="setOrderRatingDraft('${safeOrderNo}', ${n})" class="text-lg leading-none ${n <= review.rating ? "text-amber-400" : "text-slate-300"} hover:text-amber-400">&#9733;</button>`).join("");
         const itemsSummaryHtml = (Array.isArray(o.items) ? o.items : []).map((it, iIdx) => `
           <div class="flex items-center justify-between gap-2 text-[11px] bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
             <div class="min-w-0">
-              <div class="font-bold text-slate-900 truncate">${it.name}</div>
-              <div class="text-[10px] text-slate-500 truncate">Art: ${getItemArticleCode(it, iIdx)} &bull; UAN: ${getItemUanCode(it, iIdx)} &bull; Size: <b class="text-[#2874f0]">${getItemSize(it, iIdx)}</b> &bull; Qty: <b>${it.qty}</b></div>
+              <div class="font-bold text-slate-900 truncate">${escapeHtml(it.name)}</div>
+              <div class="text-[10px] text-slate-500 truncate">Size: <b class="text-[#2874f0]">${escapeHtml(getItemSize(it, iIdx))}</b> &bull; Qty: <b>${Number(it.qty || 1)}</b></div>
             </div>
             <div class="font-extrabold text-slate-900 shrink-0">&#8377;${Number((it.price || 0) * (it.qty || 1)).toLocaleString("en-IN")}</div>
           </div>
@@ -4200,34 +3949,48 @@
           <div class="border border-slate-200 rounded-2xl p-4 bg-slate-50/70 space-y-2.5">
             <div class="flex flex-wrap justify-between items-start gap-2">
               <div>
-                <p class="font-extrabold text-sm text-[#2874f0]">${o.order_number}</p>
-                <p class="text-xs text-slate-500">${o.customer_name} &bull; ${o.payment_method} &bull; ${getDisplayPaymentStatus(o)}</p>
-                <p class="text-[11px] font-semibold text-emerald-700 mt-0.5">Expected Delivery: ${formatExpectedDeliveryLabel(o)}</p>
-                ${o.rider_name ? `<p class="text-[11px] font-bold text-slate-700 mt-0.5">Rider: ${o.rider_name} (${o.rider_phone || "N/A"})</p>` : ""}
-                ${cancelReason ? `<p class="text-[11px] font-bold text-red-700 bg-red-50 border border-red-200 rounded-lg px-2 py-1 mt-1">Cancel Reason: ${cancelReason}</p>` : ""}
+                <p class="font-extrabold text-sm text-[#2874f0]">${escapeHtml(o.order_number)}</p>
+                <p class="text-xs text-slate-500">${escapeHtml(o.customer_name)} &bull; ${escapeHtml(o.payment_method)} &bull; ${escapeHtml(getDisplayPaymentStatus(o))}</p>
+                <p class="text-[11px] font-semibold text-emerald-700 mt-0.5">Expected Delivery: ${escapeHtml(formatExpectedDeliveryLabel(o))}</p>
+                ${o.rider_name ? `<p class="text-[11px] font-bold text-slate-700 mt-0.5">Rider: ${escapeHtml(o.rider_name)} (${escapeHtml(o.rider_phone || "N/A")})</p>` : ""}
+                ${cancelReason ? `<p class="text-xs font-semibold text-red-700 mt-1 bg-red-50 border border-red-200 rounded-lg px-2 py-1">Cancel Reason: ${escapeHtml(cancelReason)}</p>` : ""}
               </div>
               <div class="text-right">
                 <p class="font-extrabold text-sm">&#8377;${Number(o.total_amount).toLocaleString("en-IN")}</p>
-                <span class="inline-block text-[10px] font-extrabold px-2 py-0.5 rounded-full ${o.order_status === "Cancelled" ? "bg-red-100 text-red-700" : isDelivered ? "bg-emerald-100 text-emerald-700" : "bg-blue-100 text-blue-700"}">${o.order_status}</span>
+                <span class="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full ${o.order_status === "Cancelled" ? "bg-red-100 text-red-700" : o.order_status === "Delivered" ? "bg-emerald-100 text-emerald-700" : "bg-blue-100 text-blue-700"}">${escapeHtml(o.order_status)}</span>
               </div>
             </div>
+
             ${renderOrderTrackerBar(o)}
             ${itemsSummaryHtml ? `<div class="space-y-1.5">${itemsSummaryHtml}</div>` : ""}
+
             <div class="flex flex-wrap gap-2">
-              <button onclick="openInvoiceByIndex(${idx})" class="text-xs font-bold bg-[#2874f0] hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg">View Invoice</button>
-              ${canCancel ? `<button onclick="openCancelReasonModal('${o.order_number}')" class="text-xs font-bold bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded-lg">Cancel Order</button>` : ""}
+              <button onclick="openInvoiceByIndex(${idx})" class="px-3 py-1.5 rounded-lg bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-bold">Invoice</button>
+              ${canCancel ? `<button onclick="openCancelReasonModal('${safeOrderNo}')" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold">Cancel Order</button>` : ""}
             </div>
-            ${isDelivered && !review.submitted ? `
-              <div id="review-box-${o.order_number}" class="border-t border-slate-200 pt-2.5 space-y-2">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="text-xs font-bold text-slate-700">Rate your order:</span>
-                  <div class="flex items-center gap-0.5">${starsHtml}</div>
+
+            ${isDelivered ? `
+              ${review.submitted ? `
+                <div class="pt-2 border-t border-slate-200 text-xs text-slate-700 flex items-center justify-between gap-2">
+                  <div>
+                    <span class="font-bold text-slate-900">Your Rating:</span>
+                    <span class="text-amber-500 font-extrabold ml-1">${"★".repeat(review.rating || 5)}</span>
+                    ${review.comment ? `<p class="text-slate-600 mt-0.5">"${escapeHtml(review.comment)}"</p>` : ""}
+                  </div>
+                  <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 shrink-0">Submitted</span>
                 </div>
-                <div class="flex gap-2">
-                  <input id="review-comment-${o.order_number}" type="text" value="${review.comment.replace(/"/g, "&quot;")}" placeholder="Write your review comment..." class="flex-1 px-3 py-1.5 border rounded-xl text-xs bg-white" />
-                  <button onclick="saveOrderReview('${o.order_number}')" class="text-xs font-bold bg-slate-900 text-white px-3 py-1.5 rounded-xl">Submit</button>
+              ` : `
+                <div id="review-box-${escapeHtml(o.order_number)}" class="pt-2 border-t border-slate-200 space-y-2">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-slate-700">Rate &amp; Review</span>
+                    <div class="flex items-center gap-1">${starsHtml}</div>
+                  </div>
+                  <div class="flex gap-2">
+                    <input id="review-comment-${escapeHtml(o.order_number)}" type="text" value="${escapeHtml(review.comment)}" placeholder="Write a comment..." class="flex-1 px-3 py-1.5 border rounded-lg text-xs bg-white" />
+                    <button type="button" onclick="saveOrderReview('${safeOrderNo}')" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold">Submit</button>
+                  </div>
                 </div>
-              </div>
+              `}
             ` : ""}
           </div>
         `;
@@ -4238,6 +4001,59 @@
       const o = cachedOrdersList[idx];
       if (!o) return;
       showEbuyInvoiceModal(o, "");
+    }
+
+    async function openMyOrders() {
+      const reqSeq = ++ordersRequestSeq;
+      const sessionEmail = currentUser?.email || savedCustomer?.email || "";
+      document.getElementById("orders-modal-title").textContent = "My Orders & Tracking";
+      document.getElementById("orders-modal").classList.remove("hidden");
+      resetModalScroll("orders-modal");
+      syncBodyScrollLock();
+
+      if (!sessionEmail) {
+        document.getElementById("orders-modal-body").innerHTML = `<p class="text-sm text-slate-500">Enter an Order No above to track, or complete checkout/OTP login to view your orders.</p>`;
+        return;
+      }
+
+      document.getElementById("orders-modal-body").innerHTML = `<p class="text-sm text-slate-500">Loading orders...</p>`;
+      const { data, error } = await db.from("orders").select("*").ilike("customer_email", sessionEmail).order("created_at", { ascending: false });
+      if (reqSeq !== ordersRequestSeq) return;
+      if (error) {
+        document.getElementById("orders-modal-body").innerHTML = `<p class="text-sm text-red-600">${escapeHtml(error.message)}</p>`;
+        return;
+      }
+      const orders = (data || []).map(mergeLocalReviewIntoOrder);
+      renderOrderCards(orders);
+    }
+
+    function parseOrderMetadata(meta) {
+      if (!meta) return {};
+      if (typeof meta === "object") return meta;
+      if (typeof meta === "string") {
+        try { return JSON.parse(meta); } catch (_e) { return {}; }
+      }
+      return {};
+    }
+
+    function mergeLocalReviewIntoOrder(o) {
+      const local = orderReviewsMap[String(o?.order_number || "")];
+      const meta = parseOrderMetadata(o?.metadata);
+      const rating = Number(local?.rating ?? o?.rating ?? meta?.rating ?? 0) || 0;
+      const comment = String(local?.comment ?? o?.review_comment ?? meta?.review_comment ?? "");
+      const submitted = Boolean(local?.submitted ?? o?.review_submitted ?? meta?.review_submitted ?? (rating > 0 && comment.trim().length > 0));
+      return { ...o, rating, review_comment: comment, review_submitted: submitted };
+    }
+
+    async function trackOrderFromModal() {
+      const reqSeq = ++ordersRequestSeq;
+      const code = document.getElementById("modal-track-input").value.trim().toUpperCase();
+      if (!code) return openMyOrders();
+      const { data, error } = await db.from("orders").select("*").eq("order_number", code);
+      if (reqSeq !== ordersRequestSeq) return;
+      if (error) return showEbuyToast(error.message, "error");
+      const orders = (data || []).map(mergeLocalReviewIntoOrder);
+      renderOrderCards(orders);
     }
 
     function openCancelReasonModal(orderNumber) {
@@ -4259,22 +4075,10 @@
     function syncCancelReasonState() {
       const reason = document.getElementById("cancel-reason-input").value.trim();
       const valid = reason.length >= 3;
-      document.getElementById("confirm-cancel-order-btn").disabled = !valid;
-      document.getElementById("cancel-reason-error").classList.toggle("hidden", valid);
-    }
-
-    function parseOrderMetadata(meta) {
-      if (!meta) return {};
-      if (typeof meta === "object" && !Array.isArray(meta)) return meta;
-      if (typeof meta === "string") {
-        try {
-          const parsed = JSON.parse(meta);
-          return parsed && typeof parsed === "object" ? parsed : {};
-        } catch (_e) {
-          return {};
-        }
-      }
-      return {};
+      const btn = document.getElementById("confirm-cancel-order-btn");
+      const err = document.getElementById("cancel-reason-error");
+      btn.disabled = !valid;
+      err.classList.toggle("hidden", valid);
     }
 
     async function submitOrderCancellation() {
@@ -4286,141 +4090,43 @@
         return showEbuyToast("Please enter a valid cancellation reason (min 3 characters).", "error");
       }
 
-      const btn = document.getElementById("confirm-cancel-order-btn");
-      if (btn) { btn.disabled = true; btn.textContent = "Cancelling..."; }
+      const existing = cachedOrdersList.find(x => x.order_number === orderNumber);
+      const isPaid = /paid|verified/i.test(existing?.payment_status || "");
+      const nextPayStatus = isPaid ? "Refund Pending" : "Cancelled";
+      const nextHistory = [
+        ...(Array.isArray(existing?.tracking_history) ? existing.tracking_history : []),
+        { status: "Cancelled", reason, time: new Date().toLocaleString() }
+      ];
+      const nextMeta = { ...parseOrderMetadata(existing?.metadata), cancel_reason: reason, customer_cancel_reason: reason };
 
-      try {
-        const orderObj = cachedOrdersList.find(x => x.order_number === orderNumber);
-        const filterCol = orderObj?.id ? "id" : "order_number";
-        const filterVal = orderObj?.id ? orderObj.id : orderNumber;
+      let { error } = await db.from("orders")
+        .update({ order_status: "Cancelled", payment_status: nextPayStatus, cancel_reason: reason, current_location: `Cancelled (${reason})`, metadata: nextMeta, tracking_history: nextHistory })
+        .eq("order_number", orderNumber);
 
-        const isPaid = /paid|verified/i.test(String(orderObj?.payment_status || ""));
-        const nextPayStatus = isPaid ? "Refund Pending" : "Cancelled";
-        const existingMeta = parseOrderMetadata(orderObj?.metadata);
-        const nextMeta = {
-          ...existingMeta,
-          cancel_reason: reason,
-          customer_cancel_reason: reason,
-          cancelled_at: new Date().toISOString()
-        };
-        const nextHistory = [
-          ...(Array.isArray(orderObj?.tracking_history) ? orderObj.tracking_history : []),
-          { status: "Cancelled", reason, time: new Date().toLocaleString() }
-        ];
-
-        let updatedRow = null;
-        if (db) {
-          let res = await db
-            .from("orders")
-            .update({
-              order_status: "Cancelled",
-              payment_status: nextPayStatus,
-              cancel_reason: reason,
-              metadata: nextMeta,
-              current_location: `Cancelled (${reason})`,
-              tracking_history: nextHistory
-            })
-            .eq(filterCol, filterVal)
-            .select()
-            .maybeSingle();
-
-          if (res.error && /cancel_reason|metadata|column/i.test(res.error.message || "")) {
-            res = await db
-              .from("orders")
-              .update({
-                order_status: "Cancelled",
-                payment_status: nextPayStatus,
-                current_location: `Cancelled (${reason})`,
-                tracking_history: nextHistory
-              })
-              .eq(filterCol, filterVal)
-              .select()
-              .maybeSingle();
-          }
-
-          if (res.error) throw res.error;
-          updatedRow = res.data;
-        }
-
-        const mergedOrder = {
-          ...(orderObj || {}),
-          ...(updatedRow || {}),
-          order_status: "Cancelled",
-          payment_status: updatedRow?.payment_status || nextPayStatus,
-          cancel_reason: reason,
-          metadata: { ...parseOrderMetadata(updatedRow?.metadata || nextMeta), cancel_reason: reason },
-          current_location: `Cancelled (${reason})`,
-          tracking_history: updatedRow?.tracking_history || nextHistory
-        };
-
-        cachedOrdersList = cachedOrdersList.map(x => x.order_number === orderNumber ? mergedOrder : x);
-        renderOrderCards(cachedOrdersList);
-        closeCancelReasonModal();
-        showEbuyToast(`Order ${orderNumber} cancelled.`, "success", 1);
-
-        if (activeInvoiceOrder?.order_number === orderNumber) {
-          showEbuyInvoiceModal(mergedOrder, "");
-        }
-      } catch (e) {
-        showEbuyToast("Cancel failed: " + (e?.message || "Database error"), "error");
-      } finally {
-        if (btn) { btn.disabled = false; btn.textContent = "Confirm Cancel"; }
+      if (error && /cancel_reason|metadata|column/i.test(error.message || "")) {
+        const retry = await db.from("orders")
+          .update({ order_status: "Cancelled", payment_status: nextPayStatus, current_location: `Cancelled (${reason})`, tracking_history: nextHistory })
+          .eq("order_number", orderNumber);
+        error = retry.error;
       }
-    }
+      if (error) return showEbuyToast(error.message, "error");
 
-    async function openMyOrders() {
-      const reqId = ++ordersRequestSeq;
-      document.getElementById("orders-modal-title").textContent = "My Orders & Tracking";
-      document.getElementById("orders-modal").classList.remove("hidden");
-      resetModalScroll("orders-modal");
-      syncBodyScrollLock();
-
-      const email = currentUser?.email || savedCustomer?.email || "";
-      if (!email) {
-        document.getElementById("orders-modal-body").innerHTML = `<p class="text-sm text-slate-600">Enter an Order No above to track, or <button onclick="closeOrdersModal();openAuthModal();" class="text-[#2874f0] font-bold underline">login with Email OTP</button>.</p>`;
-        return;
-      }
-
-      document.getElementById("orders-modal-body").innerHTML = `<p class="text-sm text-slate-500">Loading your orders...</p>`;
-      const { data, error } = await db.from("orders").select("*").eq("customer_email", email).order("created_at", { ascending: false });
-      if (reqId !== ordersRequestSeq) return;
-      if (error) {
-        document.getElementById("orders-modal-body").innerHTML = `<p class="text-sm text-rose-600">${error.message}</p>`;
-        return;
-      }
-      renderOrderCards(data || []);
-    }
-
-    async function trackOrderFromModal() {
-      const reqId = ++ordersRequestSeq;
-      const orderNo = document.getElementById("modal-track-input").value.trim().toUpperCase();
-      if (!orderNo) return openMyOrders();
-      document.getElementById("orders-modal-body").innerHTML = `<p class="text-sm text-slate-500">Tracking ${orderNo}...</p>`;
-      const { data, error } = await db.from("orders").select("*").eq("order_number", orderNo).order("created_at", { ascending: false });
-      if (reqId !== ordersRequestSeq) return;
-      if (error) {
-        document.getElementById("orders-modal-body").innerHTML = `<p class="text-sm text-rose-600">${error.message}</p>`;
-        return;
-      }
-      renderOrderCards(data || []);
-    }
-
-    function closeOrdersModal() {
-      ordersRequestSeq += 1;
-      document.getElementById("orders-modal").classList.add("hidden");
-      syncBodyScrollLock();
+      closeCancelReasonModal();
+      const trackVal = document.getElementById("modal-track-input").value.trim();
+      if (trackVal) trackOrderFromModal();
+      else openMyOrders();
     }
 
     async function triggerSampleOfferNotification() {
       if ("Notification" in window && Notification.permission === "default") {
-        await Notification.requestPermission().catch(() => {});
+        await Notification.requestPermission();
       }
       showHeavyDiscountStack(5000);
       const topCard = buildHeavyDiscountDigestCards()[0];
-      await showOfferPush(`${topCard.headline} • Shop Now`, topCard.subline);
+      showOfferPush(`${topCard.headline} • Shop Now`, topCard.subline);
     }
 
-    window.addEventListener("DOMContentLoaded", initStore);
+    initStore();
   </script>
 </body>
 </html>
