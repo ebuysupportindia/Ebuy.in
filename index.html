@@ -40,16 +40,16 @@
     }
     .hurray-pop { animation: hurrayPop 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 
-    /* Smart Order Success Popup (Centered over Invoice) */
+    /* Smart Order Success Popup */
     #ebuy-order-success-popup {
       opacity: 0;
-      transform: translate(-50%, -50%) scale(0.92);
-      transition: opacity 0.24s ease, transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+      transform: translateY(-18px) scale(0.96);
+      transition: opacity 0.25s ease, transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
       pointer-events: none;
     }
     #ebuy-order-success-popup.success-open {
       opacity: 1;
-      transform: translate(-50%, -50%) scale(1);
+      transform: translateY(0) scale(1);
       pointer-events: auto;
     }
 
@@ -171,22 +171,22 @@
   <!-- Custom Non-URL Toast Popup (hidden) -->
   <div id="ebuy-toast" class="hidden fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[70] px-6 py-4 rounded-2xl bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white text-sm font-extrabold shadow-2xl border border-blue-200/50 max-w-[92vw] text-center" style="display:none !important;"></div>
 
-  <!-- Smart Order Success Popup (Centered over Invoice) -->
-  <div id="ebuy-order-success-popup" class="fixed top-1/2 left-1/2 z-[85] w-[min(92vw,24rem)] hidden">
-    <div class="bg-slate-950/95 backdrop-blur-md text-white rounded-3xl shadow-[0_24px_60px_rgba(2,6,23,0.65)] border border-emerald-400/50 overflow-hidden ring-4 ring-emerald-400/15">
-      <div class="h-1.5 bg-gradient-to-r from-emerald-400 via-[#ffe500] to-[#2874f0]"></div>
-      <div class="p-5 flex items-start gap-3.5">
-        <div class="w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-400/60 text-emerald-300 flex items-center justify-center text-2xl font-black shrink-0 shadow-inner">
+  <!-- Smart Order Success Popup -->
+  <div id="ebuy-order-success-popup" class="fixed top-4 inset-x-3 z-[85] max-w-md mx-auto hidden">
+    <div class="bg-slate-950 text-white rounded-2xl shadow-2xl border border-emerald-400/40 overflow-hidden">
+      <div class="h-1 bg-gradient-to-r from-emerald-400 via-[#ffe500] to-[#2874f0]"></div>
+      <div class="p-4 flex items-center gap-3.5">
+        <div class="w-11 h-11 rounded-2xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 flex items-center justify-center text-xl font-black shrink-0">
           &#10003;
         </div>
         <div class="min-w-0 flex-1">
-          <div class="flex items-center gap-2 flex-wrap">
+          <div class="flex items-center gap-2">
             <span class="text-sm font-extrabold tracking-tight text-white">Order Placed Successfully</span>
             <span id="success-popup-mode" class="px-2 py-0.5 rounded-full bg-[#ffe500] text-slate-950 text-[9px] font-extrabold uppercase">COD</span>
           </div>
-          <p id="success-popup-sub" class="text-[11.5px] text-slate-300 mt-1 leading-snug break-words">eBuy.in &bull; Invoice generated</p>
+          <p id="success-popup-sub" class="text-[11px] text-slate-300 mt-0.5 truncate">eBuy.in &bull; Invoice generated</p>
         </div>
-        <button type="button" onclick="dismissOrderSuccessPopup()" class="text-slate-400 hover:text-white text-xl font-bold px-1 leading-none">&times;</button>
+        <button type="button" onclick="dismissOrderSuccessPopup()" class="text-slate-400 hover:text-white text-lg font-bold px-1.5 leading-none">&times;</button>
       </div>
     </div>
   </div>
@@ -3672,7 +3672,6 @@
     }
 
     function continueToShopping() {
-      dismissOrderSuccessPopup();
       document.getElementById("invoice-modal").classList.add("hidden");
       closeOrdersModal();
       syncBodyScrollLock();
