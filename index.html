@@ -169,9 +169,9 @@
     .size-pill-soldout {
       position: relative;
       text-decoration: line-through;
-      opacity: 0.55;
+      opacity: 0.65;
       background: #f1f5f9 !important;
-      color: #94a3b8 !important;
+      color: #64748b !important;
     }
     .size-pill-soldout::after {
       content: "";
@@ -183,6 +183,29 @@
       background: #ef4444;
       transform: rotate(-14deg);
       pointer-events: none;
+    }
+    /* Single-line smart size strip */
+    .size-single-line-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+      white-space: nowrap;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    .size-single-line-row::-webkit-scrollbar { display: none; }
+    .modal-close-btn {
+      position: relative;
+      z-index: 30;
+      min-width: 36px;
+      min-height: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 9999px;
+      touch-action: manipulation;
+      cursor: pointer;
     }
   </style>
 </head>
@@ -381,7 +404,7 @@
     <div class="relative bg-white w-full max-w-sm rounded-2xl p-5 shadow-xl z-10 max-h-[90dvh] overflow-y-auto">
       <div class="flex justify-between items-center mb-3">
         <h3 class="text-lg font-extrabold">Login / Signup (Email OTP)</h3>
-        <button onclick="closeAuthModal()" class="text-xl font-bold text-slate-400">&times;</button>
+        <button type="button" onclick="closeAuthModal()" class="modal-close-btn text-xl font-bold text-slate-400">&times;</button>
       </div>
       <div id="otp-step-1" class="space-y-2.5">
         <div>
@@ -426,7 +449,7 @@
     <div class="absolute right-0 top-0 h-full w-full max-w-md bg-white shadow-2xl flex flex-col">
       <div class="p-4 border-b flex items-center justify-between">
         <h3 class="text-lg font-extrabold">Your Cart</h3>
-        <button onclick="toggleCart(false)" class="text-slate-500 font-bold text-xl px-2">&times;</button>
+        <button type="button" onclick="toggleCart(false)" class="modal-close-btn text-slate-500 font-bold text-xl px-2">&times;</button>
       </div>
       <div id="cart-items" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
       <div id="cart-footer" class="p-4 border-t bg-slate-50 hidden">
@@ -448,7 +471,7 @@
           <h3 class="text-base sm:text-lg font-extrabold tracking-tight truncate">Secure Checkout</h3>
           <p class="text-[11px] text-blue-100">eBuy.in &bull; 18% GST Tax Invoice &bull; UPI &amp; COD</p>
         </div>
-        <button onclick="closeCheckout()" class="text-2xl font-bold text-white/80 hover:text-white leading-none px-1">&times;</button>
+        <button type="button" onclick="closeCheckout()" class="modal-close-btn text-2xl font-bold text-white/80 hover:text-white leading-none px-1">&times;</button>
       </div>
 
       <form id="checkout-form" novalidate oninput="clearFieldMissingHighlight(event); autoSaveProfileFromCheckout();" onsubmit="placeOrder(event)" class="flex-1 flex flex-col min-h-0 overflow-hidden">
@@ -727,18 +750,18 @@
 
   <!-- Orders Modal -->
   <div id="orders-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-3 sm:p-4">
-    <div onclick="closeOrdersModal()" class="absolute inset-0 bg-black/50"></div>
+    <div onclick="closeOrdersModal()" class="absolute inset-0 bg-black/50 z-0"></div>
     <div class="relative bg-white w-full max-w-2xl rounded-2xl p-5 sm:p-6 shadow-xl z-10 max-h-[88dvh] overflow-y-auto">
-      <div class="flex justify-between items-center mb-3">
+      <div class="sticky top-0 z-20 -mx-5 -mt-5 sm:-mx-6 sm:-mt-6 px-5 pt-5 pb-3 sm:px-6 sm:pt-6 bg-white flex justify-between items-center mb-3 border-b border-slate-100">
         <h3 id="orders-modal-title" class="text-xl font-extrabold">My Orders &amp; Tracking</h3>
-        <div class="flex items-center gap-2">
-          <button onclick="closeOrdersModal();openAuthModal();" class="hidden text-xs font-bold text-[#2874f0] underline">OTP Login</button>
-          <button onclick="closeOrdersModal()" class="text-xl font-bold text-slate-400">&times;</button>
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" onclick="closeOrdersModal();openAuthModal();" class="hidden text-xs font-bold text-[#2874f0] underline">OTP Login</button>
+          <button type="button" aria-label="Close orders modal" onclick="closeOrdersModal()" class="modal-close-btn text-xl font-bold text-slate-500 hover:text-slate-900 hover:bg-slate-100">&times;</button>
         </div>
       </div>
       <div class="flex gap-2 mb-4">
         <input id="modal-track-input" type="text" placeholder="Search Order No (e.g. EBUY-849201)" class="w-full px-3 py-2 border rounded-xl text-xs" />
-        <button onclick="trackOrderFromModal()" class="bg-slate-900 text-white text-xs font-bold px-4 rounded-xl">Track</button>
+        <button type="button" onclick="trackOrderFromModal()" class="bg-slate-900 text-white text-xs font-bold px-4 rounded-xl shrink-0">Track</button>
       </div>
       <div id="orders-modal-body" class="space-y-4"></div>
     </div>
@@ -750,7 +773,7 @@
     <div class="relative bg-white w-full max-w-sm rounded-2xl p-5 shadow-xl z-10 space-y-3">
       <div class="flex justify-between items-center">
         <h3 class="text-base font-extrabold text-slate-900">Cancel Order</h3>
-        <button type="button" onclick="closeCancelReasonModal()" class="text-xl font-bold text-slate-400">&times;</button>
+        <button type="button" onclick="closeCancelReasonModal()" class="modal-close-btn text-xl font-bold text-slate-400">&times;</button>
       </div>
       <p class="text-xs text-slate-600">
         Please enter a reason to cancel order <strong id="cancel-order-number-label" class="text-[#2874f0]"></strong>.
@@ -787,7 +810,7 @@
           <button type="button" onclick="openOrderInTracker()" class="hidden px-2 py-0.5 rounded-md bg-[#ffe500] text-slate-950 text-[10px] font-extrabold">Track</button>
           <button type="button" onclick="printInvoiceModal()" class="px-2 py-0.5 rounded-md bg-white/15 hover:bg-white/25 text-[10px] font-extrabold">Print</button>
           <button type="button" onclick="shareInvoiceSummary()" class="px-2 py-0.5 rounded-md bg-white/15 hover:bg-white/25 text-[10px] font-extrabold">Share</button>
-          <button onclick="continueToShopping()" class="text-xl font-bold text-white/90 hover:text-white leading-none px-1">&times;</button>
+          <button type="button" onclick="continueToShopping()" class="modal-close-btn text-xl font-bold text-white/90 hover:text-white leading-none px-1">&times;</button>
         </div>
       </div>
       <div class="p-2.5 sm:p-3 flex-1 min-h-0 flex flex-col gap-2.5 overflow-y-auto bg-slate-50/60">
@@ -813,7 +836,7 @@
           </div>
           <p id="discount-count-label" class="text-[11px] text-red-100 mt-0.5">Loading deals...</p>
         </div>
-        <button onclick="closeDiscountPage()" class="text-2xl font-bold text-white/90 hover:text-white leading-none px-1">&times;</button>
+        <button type="button" onclick="closeDiscountPage()" class="modal-close-btn text-2xl font-bold text-white/90 hover:text-white leading-none px-1">&times;</button>
       </div>
 
       <div class="bg-white border-b border-slate-200 px-3 sm:px-5 py-2.5 flex gap-2 overflow-x-auto no-scrollbar shrink-0">
@@ -841,7 +864,7 @@
           </div>
           <p id="mobile-acc-count-label" class="text-[11px] text-blue-100 mt-0.5">Loading accessories...</p>
         </div>
-        <button onclick="closeMobileAccessoriesPage()" class="text-2xl font-bold text-white/90 hover:text-white leading-none px-1">&times;</button>
+        <button type="button" onclick="closeMobileAccessoriesPage()" class="modal-close-btn text-2xl font-bold text-white/90 hover:text-white leading-none px-1">&times;</button>
       </div>
 
       <div class="bg-white border-b border-slate-200 px-3 sm:px-5 py-2.5 flex gap-2 overflow-x-auto no-scrollbar shrink-0">
@@ -945,6 +968,13 @@
     let appliedGiftVoucher = null;
     let couponUsageMap = readJsonSafe(COUPON_USAGE_STORAGE_KEY, {});
 
+    function closeOrdersModal() {
+      ordersRequestSeq++;
+      const modal = document.getElementById("orders-modal");
+      if (modal) modal.classList.add("hidden");
+      syncBodyScrollLock();
+    }
+
     /* ==================== SMART SIZE / ARTICLE / UAN / QTY ENGINE ==================== */
     const selectedSizeByGroup = {};
     const groupedCatalogMap = new Map();
@@ -1019,13 +1049,18 @@
       const rawMap = p?.size_stock || p?.sizes_qty || p?.size_qty || meta?.size_stock || meta?.sizes_qty || meta?.size_qty || null;
       const entries = [];
 
+      const disabledRaw = p?.disabled_sizes || p?.unavailable_sizes || p?.out_of_stock_sizes || meta?.disabled_sizes || meta?.unavailable_sizes || meta?.out_of_stock_sizes || [];
+      const disabledSet = new Set(splitSizeTokens(disabledRaw).map(s => normalizeSizeLabel(s)));
+
       if (rawMap && typeof rawMap === "object" && !Array.isArray(rawMap)) {
         Object.entries(rawMap).forEach(([sz, qty]) => {
           const tokens = splitSizeTokens(sz);
-          const q = Math.max(0, Number(qty ?? 0) || 0);
+          const isExplicitZero = qty === 0 || qty === false || String(qty).trim().toLowerCase() === "out" || String(qty).trim().toLowerCase() === "na";
+          const q = isExplicitZero ? 0 : Math.max(0, Number(qty ?? 0) || 0);
           (tokens.length ? tokens : [sz]).forEach(tok => {
             const lbl = normalizeSizeLabel(tok);
-            entries.push({ label: lbl, qty: q, available: q > 0 && p?.in_stock !== false });
+            const avail = !isExplicitZero && !disabledSet.has(lbl) && q > 0 && p?.in_stock !== false;
+            entries.push({ label: lbl, qty: avail ? q : 0, available: avail });
           });
         });
       }
@@ -1036,14 +1071,18 @@
         const baseStock = p?.in_stock === false ? 0 : Math.max(0, Number(p?.stock_qty ?? p?.stock ?? 1) || 0);
         if (tokens.length > 0) {
           tokens.forEach((tok, idx) => {
-            const match = tok.match(/^(.+?)\s*[:=\-]\s*(\d+)$/);
-            const lbl = normalizeSizeLabel(match ? match[1] : tok);
-            const qty = match ? Math.max(0, Number(match[2])) : (baseStock > 0 ? baseStock : (idx === 0 ? 0 : 1));
-            entries.push({ label: lbl, qty, available: qty > 0 && p?.in_stock !== false });
+            const isMarkedOut = /\(\s*(out|na|sold\s*out|unavailable|0)\s*\)|\[x\]|^-|!$/i.test(tok);
+            const cleanedTok = tok.replace(/\(\s*(out|na|sold\s*out|unavailable|0)\s*\)|\[x\]|!$/gi, "").trim();
+            const match = cleanedTok.match(/^(.+?)\s*[:=\-]\s*(\d+)$/);
+            const lbl = normalizeSizeLabel(match ? match[1] : cleanedTok);
+            const parsedQty = match ? Math.max(0, Number(match[2])) : (baseStock > 0 ? baseStock : (idx === 0 ? 0 : 1));
+            const avail = !isMarkedOut && !disabledSet.has(lbl) && parsedQty > 0 && p?.in_stock !== false;
+            entries.push({ label: lbl, qty: avail ? parsedQty : 0, available: avail });
           });
         } else {
           const lbl = normalizeSizeLabel(p?.size || "Standard");
-          entries.push({ label: lbl, qty: baseStock, available: baseStock > 0 && p?.in_stock !== false });
+          const avail = !disabledSet.has(lbl) && baseStock > 0 && p?.in_stock !== false;
+          entries.push({ label: lbl, qty: avail ? baseStock : 0, available: avail });
         }
       }
 
@@ -1096,8 +1135,9 @@
               });
             } else {
               const mergedQty = Math.max(existing.qty, entry.qty);
-              existing.qty = mergedQty;
-              existing.inStock = existing.inStock || (entry.available && p?.in_stock !== false);
+              const mergedInStock = existing.inStock || (entry.available && p?.in_stock !== false);
+              existing.qty = mergedInStock ? mergedQty : 0;
+              existing.inStock = mergedInStock;
               if (!existing.product?.in_stock && p?.in_stock !== false) {
                 existing.product = p;
               }
@@ -1105,16 +1145,19 @@
           });
         });
 
-        const sizes = Array.from(bySize.values()).sort((a, b) => {
-          const r = sizeSortRank(a.label) - sizeSortRank(b.label);
-          return r !== 0 ? r : a.label.localeCompare(b.label);
-        });
+        // Smart admin-size cutoff: if admin specifies explicit available sizes (via sizes/size_stock),
+        // only keep sizes that are actually in stock (cut out unavailable/missing sizes automatically).
+        const sizes = Array.from(bySize.values())
+          .filter(s => s.inStock && Number(s.qty || 0) > 0)
+          .sort((a, b) => {
+            const r = sizeSortRank(a.label) - sizeSortRank(b.label);
+            return r !== 0 ? r : a.label.localeCompare(b.label);
+          });
 
         const rep = items[0];
-        const firstAvailable = sizes.find(s => s.inStock) || sizes[0];
-        const preferred = selectedSizeByGroup[key] && bySize.has(selectedSizeByGroup[key])
-          ? bySize.get(selectedSizeByGroup[key])
-          : firstAvailable;
+        const preferred = selectedSizeByGroup[key] && sizes.some(s => s.label === selectedSizeByGroup[key])
+          ? sizes.find(s => s.label === selectedSizeByGroup[key])
+          : sizes[0];
 
         const chosenLbl = preferred?.label || normalizeSizeLabel(rep?.size);
         const activeProduct = preferred?.product || rep;
@@ -2412,8 +2455,10 @@
 
       grid.innerHTML = deals.map(p => {
         const saveAmt = p.mrp > p._price ? Math.round(Number(p.mrp) - Number(p._price)) : 0;
-        const sizeEntries = parseSizeMapFromProduct(p).sort((a, b) => sizeSortRank(a.label) - sizeSortRank(b.label));
-        const sizeText = sizeEntries.map(s => s.available ? escapeHtml(s.label) : `<span class="line-through text-rose-500">${escapeHtml(s.label)}</span>`).join(", ");
+        const sizeEntries = parseSizeMapFromProduct(p)
+          .filter(s => s.available && Number(s.qty || 0) > 0)
+          .sort((a, b) => sizeSortRank(a.label) - sizeSortRank(b.label));
+        const sizeText = sizeEntries.map(s => escapeHtml(s.label)).join(", ");
         const safeId = String(p.id).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
         return `
           <div class="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between shadow-2xs">
@@ -2949,7 +2994,7 @@
         const effPrice = p.id ? getEffectiveProductPrice(p) : p.price;
         const priceText = typeof effPrice === "number" ? `₹${effPrice.toLocaleString("en-IN")}` : effPrice;
         const sizeList = p.id
-          ? [...new Set(parseSizeMapFromProduct(p).map(s => s.label))].sort((a, b) => sizeSortRank(a) - sizeSortRank(b)).join(", ")
+          ? [...new Set(parseSizeMapFromProduct(p).filter(s => s.available && Number(s.qty || 0) > 0).map(s => s.label))].sort((a, b) => sizeSortRank(a) - sizeSortRank(b)).join(", ")
           : "";
         const safeId = String(p.id || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
         return `
@@ -3005,10 +3050,11 @@
         const merch = getAdminProductMerch(p);
         const effPrice = getEffectiveProductPrice(p);
         const strikeMrp = merch.special_discount > 0 ? Math.max(Number(p.mrp || 0), Number(p.price || 0)) : Number(p.mrp || 0);
-        const sizeLabelsText = (grp.sizes || []).map(s => s.inStock ? s.label : `${s.label} (Out)`).join(", ");
-        const hasAnyStock = (grp.sizes || []).some(s => s.inStock && Number(s.qty ?? 1) > 0);
+        const availSizes = grp.sizes || [];
+        const sizeLabelsText = availSizes.length ? availSizes.map(s => s.label).join(", ") : "Standard";
+        const hasAnyStock = availSizes.some(s => s.inStock && Number(s.qty ?? 1) > 0);
 
-        const sizePillsHtml = (grp.sizes || []).map(sz => {
+        const sizePillsHtml = (availSizes.length ? availSizes : [{ label: normalizeSizeLabel(p.size || "Standard"), inStock: hasAnyStock }]).map(sz => {
           const isSelected = sz.label === grp.activeSizeLabel && sz.inStock;
           const pillCls = isSelected
             ? "bg-[#2874f0] text-white"
@@ -3020,7 +3066,7 @@
               type="button"
               ${sz.inStock ? "" : 'aria-disabled="true" title="Out of stock"'}
               onclick="selectGroupSize('${grp.encKey}', '${safeLbl}', event)"
-              class="px-2.5 py-0.5 rounded-full text-[11px] font-bold leading-snug transition ${pillCls} ${stockCls}">
+              class="px-2 py-0.5 rounded-full text-[10.5px] font-bold leading-snug shrink-0 transition ${pillCls} ${stockCls}">
               ${escapeHtml(sz.label)}
             </button>
           `;
@@ -3040,8 +3086,8 @@
                   ${merch.admin_rating > 0 ? `<span class="text-[10px] font-extrabold text-amber-700">&#9733; ${merch.admin_rating}</span>` : ""}
                 </div>
                 <h3 class="text-xs font-bold line-clamp-2 mt-0.5">${escapeHtml(p.name)}</h3>
-                <p class="text-[10px] text-slate-500 mt-0.5 truncate">Sizes: ${escapeHtml(sizeLabelsText || normalizeSizeLabel(p.size || "Standard"))}</p>
-                <div class="flex flex-wrap gap-1 mt-1.5">${sizePillsHtml}</div>
+                <p class="text-[10px] text-slate-500 mt-0.5 truncate">Sizes: ${escapeHtml(sizeLabelsText)}</p>
+                <div class="size-single-line-row mt-1.5">${sizePillsHtml}</div>
                 ${merch.admin_comment ? `<p class="text-[10px] text-amber-900 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 mt-1.5 line-clamp-1">${escapeHtml(merch.admin_comment)}</p>` : ""}
               </div>
             </div>
@@ -3063,8 +3109,10 @@
       const p = allProducts.find(x => x.id === id);
       if (!p) return;
       const effPrice = getEffectiveProductPrice(p);
-      const sizeEntries = parseSizeMapFromProduct(p).sort((a, b) => sizeSortRank(a.label) - sizeSortRank(b.label));
-      const firstAvail = sizeEntries.find(s => s.available && Number(s.qty ?? 1) > 0);
+      const sizeEntries = parseSizeMapFromProduct(p)
+        .filter(s => s.available && Number(s.qty ?? 1) > 0)
+        .sort((a, b) => sizeSortRank(a.label) - sizeSortRank(b.label));
+      const firstAvail = sizeEntries[0];
       if (!firstAvail) {
         return showEbuyToast("This product is currently out of stock.", "error");
       }
@@ -3104,7 +3152,7 @@
       item.qty += d;
       if (item.qty <= 0) {
         const targetKey = item._cartKey || `${getItemArticleCode(item)}::${getItemUanCode(item)}::${item.size || ""}`;
-        cart = cart.filter(i => (i._cartKey || `${getItemArticleCode(i)}::${getItemUanCode(i)}::${i.size || ""}`) !== targetKey);
+        cart = cart.filter(i => (i._cartKey || `${getItemArticleCode(i)}::${getItemUanCode(i)}::${item.size || ""}`) !== targetKey);
       }
       saveCart();
     }
@@ -3935,125 +3983,53 @@
         const review = getOrderReview(o);
         const safeOrderNo = String(o.order_number || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
         const starsHtml = [1, 2, 3, 4, 5].map(n => `<button type="button" onclick="setOrderRatingDraft('${safeOrderNo}', ${n})" class="text-lg leading-none ${n <= review.rating ? "text-amber-400" : "text-slate-300"} hover:text-amber-400">&#9733;</button>`).join("");
-        const itemsSummaryHtml = (Array.isArray(o.items) ? o.items : []).map((it, iIdx) => `
-          <div class="flex items-center justify-between gap-2 text-[11px] bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
-            <div class="min-w-0">
-              <div class="font-bold text-slate-900 truncate">${escapeHtml(it.name)}</div>
-              <div class="text-[10px] text-slate-500 truncate">Size: <b class="text-[#2874f0]">${escapeHtml(getItemSize(it, iIdx))}</b> &bull; Qty: <b>${Number(it.qty || 1)}</b></div>
-            </div>
-            <div class="font-extrabold text-slate-900 shrink-0">&#8377;${Number((it.price || 0) * (it.qty || 1)).toLocaleString("en-IN")}</div>
-          </div>
-        `).join("");
+        const reviewBoxHtml = isDelivered ? (review.submitted ? `<div class="mt-2.5 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900 flex items-center justify-between gap-2"><span class="font-bold">&#10003; Review Submitted${review.rating ? ` • ${review.rating}★` : ""}</span>${review.comment ? `<span class="truncate text-emerald-800">"${escapeHtml(review.comment)}"</span>` : ""}</div>` : `<div id="review-box-${escapeHtml(o.order_number)}" class="mt-2.5 p-2.5 rounded-xl bg-white border border-slate-200 space-y-2"><div class="flex items-center justify-between gap-2"><span class="text-[11px] font-bold text-slate-700">Rate &amp; Review</span><div class="flex items-center gap-0.5">${starsHtml}</div></div><div class="flex gap-1.5"><input id="review-comment-${escapeHtml(o.order_number)}" type="text" value="${escapeHtml(review.comment)}" placeholder="Write a comment..." class="flex-1 min-w-0 px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs outline-none focus:border-[#2874f0]" /><button type="button" onclick="saveOrderReview('${safeOrderNo}')" class="px-3 py-1.5 rounded-lg bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-bold shrink-0">Submit</button></div></div>`) : "";
+        const itemsPreviewHtml = (Array.isArray(o.items) ? o.items : []).map((it, itIdx) => {
+          const imgSrc = resolveInvoiceItemImage(it);
+          const sz = getItemSize(it, itIdx);
+          const art = getItemArticleCode(it, itIdx);
+          const uan = getItemUanCode(it, itIdx);
+          return `<div class="flex items-center gap-2.5 py-1.5 border-b border-slate-100 last:border-b-0"><img src="${escapeHtml(imgSrc)}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0" /><div class="min-w-0 flex-1"><div class="text-xs font-bold text-slate-900 truncate">${escapeHtml(it.name || "Item")}</div><div class="text-[10px] text-slate-500 truncate">Art: ${escapeHtml(art)} &bull; UAN: ${escapeHtml(uan)} &bull; Size: <b class="text-[#2874f0]">${escapeHtml(sz)}</b> &bull; Qty: <b>${Number(it.qty || 1)}</b></div></div><div class="text-xs font-extrabold text-slate-900 shrink-0">&#8377;${(Number(it.price || 0) * Number(it.qty || 1)).toLocaleString("en-IN")}</div></div>`;
+        }).join("");
 
         return `
-          <div class="border border-slate-200 rounded-2xl p-4 bg-slate-50/70 space-y-2.5">
-            <div class="flex flex-wrap justify-between items-start gap-2">
-              <div>
-                <p class="font-extrabold text-sm text-[#2874f0]">${escapeHtml(o.order_number)}</p>
-                <p class="text-xs text-slate-500">${escapeHtml(o.customer_name)} &bull; ${escapeHtml(o.payment_method)} &bull; ${escapeHtml(getDisplayPaymentStatus(o))}</p>
-                <p class="text-[11px] font-semibold text-emerald-700 mt-0.5">Expected Delivery: ${escapeHtml(formatExpectedDeliveryLabel(o))}</p>
-                ${o.rider_name ? `<p class="text-[11px] font-bold text-slate-700 mt-0.5">Rider: ${escapeHtml(o.rider_name)} (${escapeHtml(o.rider_phone || "N/A")})</p>` : ""}
-                ${cancelReason ? `<p class="text-xs font-semibold text-red-700 mt-1 bg-red-50 border border-red-200 rounded-lg px-2 py-1">Cancel Reason: ${escapeHtml(cancelReason)}</p>` : ""}
-              </div>
-              <div class="text-right">
-                <p class="font-extrabold text-sm">&#8377;${Number(o.total_amount).toLocaleString("en-IN")}</p>
-                <span class="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full ${o.order_status === "Cancelled" ? "bg-red-100 text-red-700" : o.order_status === "Delivered" ? "bg-emerald-100 text-emerald-700" : "bg-blue-100 text-blue-700"}">${escapeHtml(o.order_status)}</span>
-              </div>
+          <div class="border rounded-2xl p-4 bg-slate-50/70 space-y-2.5">
+            <div class="flex flex-wrap justify-between gap-2">
+              <div><p class="font-extrabold text-sm text-[#2874f0]">${escapeHtml(o.order_number)}</p><p class="text-xs text-slate-500">${new Date(o.created_at).toLocaleString()}</p></div>
+              <div class="text-right"><p class="font-extrabold text-sm">&#8377;${Number(o.total_amount).toLocaleString("en-IN")}</p><p class="text-[11px] font-bold text-slate-700">${escapeHtml(o.order_status)} &bull; ${escapeHtml(getDisplayPaymentStatus(o))}</p></div>
             </div>
-
+            <p class="text-xs text-slate-700"><b>Expected Delivery:</b> ${escapeHtml(formatExpectedDeliveryLabel(o))}</p>
+            ${itemsPreviewHtml ? `<div class="bg-white border border-slate-200 rounded-xl px-2.5 py-1">${itemsPreviewHtml}</div>` : ""}
             ${renderOrderTrackerBar(o)}
-            ${itemsSummaryHtml ? `<div class="space-y-1.5">${itemsSummaryHtml}</div>` : ""}
-
-            <div class="flex flex-wrap gap-2">
-              <button onclick="openInvoiceByIndex(${idx})" class="px-3 py-1.5 rounded-lg bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-bold">Invoice</button>
-              ${canCancel ? `<button onclick="openCancelReasonModal('${safeOrderNo}')" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold">Cancel Order</button>` : ""}
+            ${cancelReason ? `<p class="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5"><b>Cancel Reason:</b> ${escapeHtml(cancelReason)}</p>` : ""}
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button type="button" onclick="openOrderInvoiceByIndex(${idx})" class="px-3 py-1.5 rounded-lg bg-[#2874f0] text-white text-xs font-bold">Invoice</button>
+              ${canCancel ? `<button type="button" onclick="cancelOrderByCustomer('${safeOrderNo}')" class="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-bold">Cancel Order</button>` : ""}
             </div>
-
-            ${isDelivered ? `
-              ${review.submitted ? `
-                <div class="pt-2 border-t border-slate-200 text-xs text-slate-700 flex items-center justify-between gap-2">
-                  <div>
-                    <span class="font-bold text-slate-900">Your Rating:</span>
-                    <span class="text-amber-500 font-extrabold ml-1">${"★".repeat(review.rating || 5)}</span>
-                    ${review.comment ? `<p class="text-slate-600 mt-0.5">"${escapeHtml(review.comment)}"</p>` : ""}
-                  </div>
-                  <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 shrink-0">Submitted</span>
-                </div>
-              ` : `
-                <div id="review-box-${escapeHtml(o.order_number)}" class="pt-2 border-t border-slate-200 space-y-2">
-                  <div class="flex items-center justify-between">
-                    <span class="text-xs font-bold text-slate-700">Rate &amp; Review</span>
-                    <div class="flex items-center gap-1">${starsHtml}</div>
-                  </div>
-                  <div class="flex gap-2">
-                    <input id="review-comment-${escapeHtml(o.order_number)}" type="text" value="${escapeHtml(review.comment)}" placeholder="Write a comment..." class="flex-1 px-3 py-1.5 border rounded-lg text-xs bg-white" />
-                    <button type="button" onclick="saveOrderReview('${safeOrderNo}')" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold">Submit</button>
-                  </div>
-                </div>
-              `}
-            ` : ""}
+            ${reviewBoxHtml}
           </div>
         `;
       }).join("");
     }
 
-    function openInvoiceByIndex(idx) {
-      const o = cachedOrdersList[idx];
-      if (!o) return;
-      showEbuyInvoiceModal(o, "");
-    }
-
-    async function openMyOrders() {
-      const reqSeq = ++ordersRequestSeq;
-      const sessionEmail = currentUser?.email || savedCustomer?.email || "";
-      document.getElementById("orders-modal-title").textContent = "My Orders & Tracking";
-      document.getElementById("orders-modal").classList.remove("hidden");
-      resetModalScroll("orders-modal");
-      syncBodyScrollLock();
-
-      if (!sessionEmail) {
-        document.getElementById("orders-modal-body").innerHTML = `<p class="text-sm text-slate-500">Enter an Order No above to track, or complete checkout/OTP login to view your orders.</p>`;
-        return;
-      }
-
-      document.getElementById("orders-modal-body").innerHTML = `<p class="text-sm text-slate-500">Loading orders...</p>`;
-      const { data, error } = await db.from("orders").select("*").ilike("customer_email", sessionEmail).order("created_at", { ascending: false });
-      if (reqSeq !== ordersRequestSeq) return;
-      if (error) {
-        document.getElementById("orders-modal-body").innerHTML = `<p class="text-sm text-red-600">${escapeHtml(error.message)}</p>`;
-        return;
-      }
-      const orders = (data || []).map(mergeLocalReviewIntoOrder);
-      renderOrderCards(orders);
-    }
+    function openOrderInvoiceByIndex(idx) { const o = cachedOrdersList[idx]; if (o) showEbuyInvoiceModal(o, ""); }
 
     function parseOrderMetadata(meta) {
       if (!meta) return {};
       if (typeof meta === "object") return meta;
-      if (typeof meta === "string") {
-        try { return JSON.parse(meta); } catch (_e) { return {}; }
-      }
+      if (typeof meta === "string") { try { return JSON.parse(meta); } catch (_e) { return {}; } }
       return {};
     }
 
-    function mergeLocalReviewIntoOrder(o) {
-      const local = orderReviewsMap[String(o?.order_number || "")];
-      const meta = parseOrderMetadata(o?.metadata);
-      const rating = Number(local?.rating ?? o?.rating ?? meta?.rating ?? 0) || 0;
-      const comment = String(local?.comment ?? o?.review_comment ?? meta?.review_comment ?? "");
-      const submitted = Boolean(local?.submitted ?? o?.review_submitted ?? meta?.review_submitted ?? (rating > 0 && comment.trim().length > 0));
-      return { ...o, rating, review_comment: comment, review_submitted: submitted };
-    }
-
-    async function trackOrderFromModal() {
-      const reqSeq = ++ordersRequestSeq;
-      const code = document.getElementById("modal-track-input").value.trim().toUpperCase();
-      if (!code) return openMyOrders();
-      const { data, error } = await db.from("orders").select("*").eq("order_number", code);
-      if (reqSeq !== ordersRequestSeq) return;
-      if (error) return showEbuyToast(error.message, "error");
-      const orders = (data || []).map(mergeLocalReviewIntoOrder);
-      renderOrderCards(orders);
+    function syncCancelReasonState() {
+      const reason = document.getElementById("cancel-reason-input").value.trim();
+      const btn = document.getElementById("confirm-cancel-order-btn");
+      const err = document.getElementById("cancel-reason-error");
+      const valid = reason.length >= 3;
+      btn.disabled = !valid;
+      err.classList.toggle("text-emerald-700", valid);
+      err.classList.toggle("text-red-600", !valid);
+      err.textContent = valid ? "Reason looks good. Click Confirm Cancel to proceed." : "An order cannot be cancelled without a reason (min 3 characters).";
     }
 
     function openCancelReasonModal(orderNumber) {
@@ -4072,59 +4048,105 @@
       syncBodyScrollLock();
     }
 
-    function syncCancelReasonState() {
-      const reason = document.getElementById("cancel-reason-input").value.trim();
-      const valid = reason.length >= 3;
-      const btn = document.getElementById("confirm-cancel-order-btn");
-      const err = document.getElementById("cancel-reason-error");
-      btn.disabled = !valid;
-      err.classList.toggle("hidden", valid);
-    }
+    function cancelOrderByCustomer(orderNumber) { openCancelReasonModal(orderNumber); }
 
     async function submitOrderCancellation() {
       const orderNumber = pendingCancelOrderNumber;
       const reason = document.getElementById("cancel-reason-input").value.trim();
       if (!orderNumber) return;
-      if (reason.length < 3) {
-        syncCancelReasonState();
-        return showEbuyToast("Please enter a valid cancellation reason (min 3 characters).", "error");
-      }
+      if (!reason || reason.length < 3) { syncCancelReasonState(); return showEbuyToast("Please enter a valid cancellation reason (min 3 characters).", "error"); }
 
       const existing = cachedOrdersList.find(x => x.order_number === orderNumber);
-      const isPaid = /paid|verified/i.test(existing?.payment_status || "");
-      const nextPayStatus = isPaid ? "Refund Pending" : "Cancelled";
-      const nextHistory = [
-        ...(Array.isArray(existing?.tracking_history) ? existing.tracking_history : []),
-        { status: "Cancelled", reason, time: new Date().toLocaleString() }
-      ];
-      const nextMeta = { ...parseOrderMetadata(existing?.metadata), cancel_reason: reason, customer_cancel_reason: reason };
-
-      let { error } = await db.from("orders")
-        .update({ order_status: "Cancelled", payment_status: nextPayStatus, cancel_reason: reason, current_location: `Cancelled (${reason})`, metadata: nextMeta, tracking_history: nextHistory })
-        .eq("order_number", orderNumber);
-
-      if (error && /cancel_reason|metadata|column/i.test(error.message || "")) {
-        const retry = await db.from("orders")
-          .update({ order_status: "Cancelled", payment_status: nextPayStatus, current_location: `Cancelled (${reason})`, tracking_history: nextHistory })
-          .eq("order_number", orderNumber);
-        error = retry.error;
+      if (existing && (existing.order_status === "Cancelled" || existing.order_status === "Delivered")) {
+        closeCancelReasonModal();
+        return showEbuyToast(`Order is already ${existing.order_status}.`, "error");
       }
-      if (error) return showEbuyToast(error.message, "error");
+
+      const btn = document.getElementById("confirm-cancel-order-btn");
+      btn.disabled = true; btn.textContent = "Cancelling...";
+
+      const isPaid = existing && /paid|verified/i.test(existing.payment_status || "");
+      const nextPaymentStatus = isPaid ? "Refund Pending" : "Cancelled";
+      const nextHistory = [...(Array.isArray(existing?.tracking_history) ? existing.tracking_history : []), { status: "Cancelled", reason, time: new Date().toLocaleString() }];
+      const nextMetadata = { ...parseOrderMetadata(existing?.metadata), cancel_reason: reason, cancelled_by: "customer", cancelled_at: new Date().toISOString() };
+
+      let updateData = { order_status: "Cancelled", payment_status: nextPaymentStatus, current_location: `Cancelled (${reason})`, cancel_reason: reason, metadata: nextMetadata, tracking_history: nextHistory };
+      let { data, error } = await db.from("orders").update(updateData).eq("order_number", orderNumber).neq("order_status", "Delivered").select();
+      if (error && /cancel_reason|metadata|column/i.test(error.message || "")) {
+        const fallbackPayload = { order_status: "Cancelled", payment_status: nextPaymentStatus, current_location: `Cancelled (${reason})`, tracking_history: nextHistory };
+        const retry = await db.from("orders").update(fallbackPayload).eq("order_number", orderNumber).neq("order_status", "Delivered").select();
+        data = retry.data; error = retry.error;
+      }
+      btn.disabled = false; btn.textContent = "Confirm Cancel";
+      if (error) return showEbuyToast("Cancel failed: " + error.message, "error");
+      if (!data || !data.length) return showEbuyToast("Order could not be cancelled (check RLS policy or status).", "error");
 
       closeCancelReasonModal();
-      const trackVal = document.getElementById("modal-track-input").value.trim();
-      if (trackVal) trackOrderFromModal();
-      else openMyOrders();
+      const updated = data[0];
+      cachedOrdersList = cachedOrdersList.map(x => x.order_number === orderNumber ? { ...x, ...updated, cancel_reason: updated.cancel_reason || reason } : x);
+      renderOrderCards(cachedOrdersList);
+      showEbuyInvoiceModal({ ...updated, cancel_reason: updated.cancel_reason || reason }, "");
     }
 
-    async function triggerSampleOfferNotification() {
-      if ("Notification" in window && Notification.permission === "default") {
-        await Notification.requestPermission();
+    async function openMyOrders() {
+      const reqSeq = ++ordersRequestSeq;
+      if (!db) return showEbuyToast("Supabase not ready.", "error");
+      document.getElementById("orders-modal").classList.remove("hidden");
+      resetModalScroll("orders-modal");
+      syncBodyScrollLock();
+      const titleEl = document.getElementById("orders-modal-title");
+      const bodyEl = document.getElementById("orders-modal-body");
+      if (titleEl) titleEl.textContent = "My Orders & Tracking";
+      if (bodyEl) bodyEl.innerHTML = `<p class="text-sm text-slate-500">Loading orders...</p>`;
+
+      let email = currentUser?.email || savedCustomer?.email || "";
+      if (!email) {
+        try {
+          const { data: { session } } = await db.auth.getSession();
+          if (reqSeq !== ordersRequestSeq) return;
+          if (session?.user?.email) { handleSessionUpdate(session.user); email = session.user.email; }
+        } catch (_e) {}
       }
-      showHeavyDiscountStack(5000);
-      const topCard = buildHeavyDiscountDigestCards()[0];
-      showOfferPush(`${topCard.headline} • Shop Now`, topCard.subline);
+      if (!email) {
+        if (reqSeq !== ordersRequestSeq) return;
+        if (bodyEl) bodyEl.innerHTML = `<div class="p-4 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 space-y-2.5"><p class="font-bold">Please login with Email OTP or enter an Order No above to track your orders.</p><button type="button" onclick="closeOrdersModal();openAuthModal();" class="px-3.5 py-1.5 rounded-lg bg-[#2874f0] text-white font-bold">Login with Email OTP</button></div>`;
+        return;
+      }
+      const { data, error } = await db.from("orders").select("*").eq("customer_email", email).order("created_at", { ascending: false });
+      if (reqSeq !== ordersRequestSeq) return;
+      if (error) { if (bodyEl) bodyEl.innerHTML = `<p class="text-sm text-red-600">${escapeHtml(error.message)}</p>`; return; }
+      renderOrderCards(data || []);
     }
+
+    async function trackOrderFromModal() {
+      const reqSeq = ++ordersRequestSeq;
+      const code = document.getElementById("modal-track-input").value.trim().toUpperCase();
+      if (!code) return openMyOrders();
+      document.getElementById("orders-modal-title").textContent = `Tracking: ${code}`;
+      const { data, error } = await db.from("orders").select("*").eq("order_number", code);
+      if (reqSeq !== ordersRequestSeq) return;
+      if (error) return showEbuyToast(error.message, "error");
+      renderOrderCards(data || []);
+    }
+
+    function triggerSampleOfferNotification() {
+      if (allProducts.length) { showHeavyDiscountStack(5000); return; }
+      const stack = document.getElementById("ebuy-promo-stack");
+      const list = document.getElementById("ebuy-promo-items");
+      if (!stack || !list) return;
+      list.innerHTML = `<button type="button" onclick="dismissPromoStack();openDiscountPage(1);" class="w-full text-left px-5 py-4 hover:bg-[#fee2e2] transition-colors flex items-center justify-between gap-3"><div class="min-w-0"><div class="text-sm font-extrabold text-[#b91c1c] truncate">Dil se picked for you... <span class="font-semibold text-slate-600">&bull; Shop Now... &bull; now</span></div><div class="text-[15px] font-bold text-slate-900 truncate mt-1">Up To 80% Off | Deals 365 &amp; Specials</div></div><span class="w-5 h-5 rounded-full bg-[#fde047] text-[#1d4ed8] text-xs font-black flex items-center justify-center italic shrink-0 leading-none">e</span></button>`;
+      hasPromoDigest = true;
+      stack.classList.remove("promo-open");
+      requestAnimationFrame(() => { requestAnimationFrame(() => { stack.classList.add("promo-open"); }); });
+      clearTimeout(promoHideTimer);
+      promoHideTimer = setTimeout(() => dismissPromoStack(), 5000);
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        dismissPromoStack(); dismissOrderSuccessPopup(); closeCancelReasonModal(); closeAuthModal(); closeCheckout(); closeDiscountPage(); closeMobileAccessoriesPage(); closeOrdersModal();
+      }
+    });
 
     initStore();
   </script>
