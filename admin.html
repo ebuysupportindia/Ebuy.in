@@ -198,7 +198,7 @@
         <form id="add-product-form" onsubmit="addSingleProduct(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <input id="p-name" type="text" required placeholder="Product Name *" class="sm:col-span-2 w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
           <input id="p-category" type="text" required placeholder="Category (e.g. Fashion) *" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
-          <input id="p-size" type="text" placeholder="Size (e.g. S,M,L,XL,XXL or 38,40,42)" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
+          <input id="p-size" type="text" placeholder="Size (e.g. S,M,L,XL or UK 8)" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
           <input id="p-uan" type="text" placeholder="UAN Code" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
           <input id="p-sku" type="text" placeholder="SKU" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
           <input id="p-article" type="text" placeholder="Article No" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
@@ -552,6 +552,19 @@
           </div>
         </div>
 
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <label class="font-bold text-slate-700">Sizes &amp; Auto Qty Rows</label>
+              <span class="text-[10px] text-slate-500 ml-1">(e.g. S, M, L ya S:2, M:3 likhne par auto row &amp; qty)</span>
+            </div>
+            <button type="button" onclick="addEditSizeRow('', 1)" class="px-2.5 py-1 rounded-lg bg-[#2874f0] hover:bg-blue-700 text-white text-[11px] font-extrabold">
+              + Add Size Row
+            </button>
+          </div>
+          <div id="ep-size-rows" class="space-y-2"></div>
+        </div>
+
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div>
             <label class="font-bold text-slate-700 block mb-1">Size</label>
@@ -727,14 +740,6 @@
     let activeInvoiceOrder = null;
 
     /* ---------------- EXACT ARTICLE + SIZE + UAN + QTY HELPERS ---------------- */
-    function normalizeSizeToken(tok) {
-      const t = String(tok || "").replace(/^sizes?\s*:\s*/i, "").trim().toUpperCase();
-      if (!t) return "";
-      if (t === "2XL") return "XXL";
-      if (t === "3XL") return "XXXL";
-      return t;
-    }
-
     function parseSizesArray(raw) {
       if (!raw) return [];
       if (Array.isArray(raw)) return raw.flatMap(parseSizesArray);
@@ -743,12 +748,12 @@
       if (s.startsWith("[") && s.endsWith("]")) {
         try { return parseSizesArray(JSON.parse(s)); } catch (_e) {}
       }
-      return s.split(/[,/|;]+/).map(normalizeSizeToken).filter(Boolean);
+      return s.split(/[,/|;]+/).map(x => x.trim().toUpperCase()).filter(Boolean);
     }
 
     function normalizeAdminArticleKey(p) {
       const raw = String(p?.article || p?.sku || "").trim().toUpperCase();
-      if (raw) return raw.split("/")[0].trim();
+      if (raw) return raw;
       return String(p?.id || p?.name || "").trim().toUpperCase();
     }
 
@@ -768,7 +773,6 @@
         }
         const entry = map.get(key);
         entry._variantCount += 1;
-        if (!entry.image_url && r.image_url) entry.image_url = r.image_url;
         const qty = parseStockQty(r.stock_qty);
         const tokens = parseSizesArray(r.size);
         for (const sz of tokens) {
@@ -1549,6 +1553,150 @@
       return { styleClass: local.styleClass || "", styleCss: local.styleCss || "", badge: local.badge || "" };
     }
 
+    function parseSmartSizeEntries(raw) {
+      const tokens = parseSizesArray(raw);
+      const entries = [];
+      for (const tok of tokens) {
+        const m = tok.match(/^([A-Z0-9.\-\s]+?)\s*[:=\-xX*]\s*(\d+)$/);
+        if (m) {
+          entries.push({ size: m[1].trim(), stock_qty: parseStockQty(m[2]), hasExplicitQty: true });
+        } else {
+          entries.push({ size: tok.trim(), stock_qty: 1, hasExplicitQty: false });
+        }
+      }
+      return entries;
+    }
+
+    function renderEditSizeRows(rows = []) {
+      const container = document.getElementById("ep-size-rows");
+      if (!container) return;
+      const list = Array.isArray(rows) && rows.length ? rows : [{ size: "", stock_qty: 1 }];
+      container.innerHTML = list.map((r) => `
+        <div class="ep-size-row flex items-center gap-2">
+          <input type="text" value="${escapeHtml(r.size ?? "")}" placeholder="Size (e.g. S, M, L or S:2)" oninput="handleSmartSizeRowInput(this)"
+            class="ep-row-size flex-1 px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" />
+          <input type="number" min="0" step="1" data-auto-qty="${r.stock_qty === undefined ? "1" : "0"}" value="${parseStockQty(r.stock_qty ?? r.qty ?? 1)}" placeholder="Qty" oninput="markManualQty(this); syncSizeFieldsFromRows();"
+            class="ep-row-stock w-24 px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" />
+          <button type="button" onclick="removeEditSizeRow(this)" class="px-2.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-extrabold text-xs">
+            &times;
+          </button>
+        </div>
+      `).join("");
+      syncSizeFieldsFromRows();
+    }
+
+    function markManualQty(qtyInput) {
+      if (qtyInput) qtyInput.dataset.autoQty = "0";
+    }
+
+    function handleSmartSizeRowInput(sizeInput) {
+      if (!sizeInput) return;
+      const row = sizeInput.closest(".ep-size-row");
+      const qtyInput = row?.querySelector(".ep-row-stock");
+      const rawVal = String(sizeInput.value || "");
+
+      if (/[,/|;]+/.test(rawVal)) {
+        const parsed = parseSmartSizeEntries(rawVal);
+        if (parsed.length > 1) {
+          const container = document.getElementById("ep-size-rows");
+          const currentRows = Array.from(container.querySelectorAll(".ep-size-row"));
+          const startIdx = currentRows.indexOf(row);
+          sizeInput.value = parsed[0].size;
+          if (qtyInput && (qtyInput.dataset.autoQty === "1" || parsed[0].hasExplicitQty)) {
+            qtyInput.value = String(parsed[0].stock_qty);
+            qtyInput.dataset.autoQty = parsed[0].hasExplicitQty ? "0" : "1";
+          }
+          for (let i = 1; i < parsed.length; i++) {
+            const newRow = document.createElement("div");
+            newRow.className = "ep-size-row flex items-center gap-2";
+            newRow.innerHTML = `
+              <input type="text" value="${escapeHtml(parsed[i].size)}" placeholder="Size (e.g. S, M, L or S:2)" oninput="handleSmartSizeRowInput(this)"
+                class="ep-row-size flex-1 px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" />
+              <input type="number" min="0" step="1" data-auto-qty="${parsed[i].hasExplicitQty ? "0" : "1"}" value="${parseStockQty(parsed[i].stock_qty)}" placeholder="Qty" oninput="markManualQty(this); syncSizeFieldsFromRows();"
+                class="ep-row-stock w-24 px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" />
+              <button type="button" onclick="removeEditSizeRow(this)" class="px-2.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-extrabold text-xs">
+                &times;
+              </button>
+            `;
+            if (startIdx >= 0 && container.children[startIdx + i]) {
+              container.insertBefore(newRow, container.children[startIdx + i]);
+            } else {
+              container.appendChild(newRow);
+            }
+          }
+          syncSizeFieldsFromRows();
+          return;
+        }
+      }
+
+      const inlineMatch = rawVal.trim().match(/^([A-Za-z0-9.\-\s]+?)\s*[:=]\s*(\d+)$/);
+      if (inlineMatch && qtyInput) {
+        sizeInput.value = inlineMatch[1].trim().toUpperCase();
+        qtyInput.value = String(parseStockQty(inlineMatch[2]));
+        qtyInput.dataset.autoQty = "0";
+      } else if (rawVal.trim() && qtyInput && qtyInput.dataset.autoQty === "1" && parseStockQty(qtyInput.value) === 0) {
+        qtyInput.value = "1";
+      }
+      syncSizeFieldsFromRows();
+    }
+
+    function addEditSizeRow(sizeVal = "", stockVal = 1) {
+      const container = document.getElementById("ep-size-rows");
+      if (!container) return;
+      const row = document.createElement("div");
+      row.className = "ep-size-row flex items-center gap-2";
+      row.innerHTML = `
+        <input type="text" value="${escapeHtml(sizeVal)}" placeholder="Size (e.g. S, M, L or S:2)" oninput="handleSmartSizeRowInput(this)"
+          class="ep-row-size flex-1 px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" />
+        <input type="number" min="0" step="1" data-auto-qty="1" value="${parseStockQty(stockVal)}" placeholder="Qty" oninput="markManualQty(this); syncSizeFieldsFromRows();"
+          class="ep-row-stock w-24 px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" />
+        <button type="button" onclick="removeEditSizeRow(this)" class="px-2.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-extrabold text-xs">
+          &times;
+        </button>
+      `;
+      container.appendChild(row);
+      syncSizeFieldsFromRows();
+      row.querySelector(".ep-row-size")?.focus();
+    }
+
+    function removeEditSizeRow(btn) {
+      const container = document.getElementById("ep-size-rows");
+      if (!container) return;
+      const rows = container.querySelectorAll(".ep-size-row");
+      if (rows.length <= 1) {
+        const sInp = rows[0]?.querySelector(".ep-row-size");
+        const qInp = rows[0]?.querySelector(".ep-row-stock");
+        if (sInp) sInp.value = "";
+        if (qInp) { qInp.value = "0"; qInp.dataset.autoQty = "1"; }
+      } else {
+        btn?.closest(".ep-size-row")?.remove();
+      }
+      syncSizeFieldsFromRows();
+    }
+
+    function syncSizeFieldsFromRows() {
+      const container = document.getElementById("ep-size-rows");
+      const sizeInput = document.getElementById("ep-size");
+      const stockInput = document.getElementById("ep-stock");
+      if (!container || !sizeInput || !stockInput) return;
+      const rows = Array.from(container.querySelectorAll(".ep-size-row"));
+      const sizes = [];
+      let totalStock = 0;
+      for (const r of rows) {
+        const sz = String(r.querySelector(".ep-row-size")?.value || "").trim().toUpperCase();
+        const qtyInp = r.querySelector(".ep-row-stock");
+        let qty = parseStockQty(qtyInp?.value);
+        if (sz && qtyInp && qtyInp.dataset.autoQty === "1" && qty === 0) {
+          qty = 1;
+          qtyInp.value = "1";
+        }
+        if (sz && !sizes.includes(sz)) sizes.push(sz);
+        totalStock += qty;
+      }
+      sizeInput.value = sizes.join(", ");
+      stockInput.value = String(totalStock);
+    }
+
     function openEditProductModal(id) {
       if (!isUnlocked) return lockAdminPanel();
       const p = adminProducts.find((item) => String(item.id) === String(id));
@@ -1563,6 +1711,15 @@
       document.getElementById("ep-article").value = p.article || "";
       document.getElementById("ep-size").value = p.size || "";
       document.getElementById("ep-stock").value = String(parseStockQty(p.stock_qty));
+      const parsedSizes = parseSizesArray(p.size);
+      const totalStock = parseStockQty(p.stock_qty);
+      if (parsedSizes.length > 1) {
+        const baseQty = Math.max(1, Math.floor(totalStock / parsedSizes.length));
+        const remainder = totalStock - baseQty * parsedSizes.length;
+        renderEditSizeRows(parsedSizes.map((sz, idx) => ({ size: sz, stock_qty: baseQty + (idx === 0 ? remainder : 0) })));
+      } else {
+        renderEditSizeRows([{ size: parsedSizes[0] || String(p.size || "").trim(), stock_qty: totalStock }]);
+      }
       document.getElementById("ep-mrp").value = Number(p.mrp || p.price || 0);
       document.getElementById("ep-price").value = Number(p.price || 0);
       document.getElementById("ep-bestseller").checked = merch.best_seller;
@@ -1596,6 +1753,7 @@
     async function saveEditedProduct(e) {
       e.preventDefault();
       if (!isUnlocked) return lockAdminPanel();
+      syncSizeFieldsFromRows();
       const btn = document.getElementById("save-edit-product-btn");
       btn.disabled = true; btn.textContent = "Saving...";
       const id = document.getElementById("ep-id").value;
@@ -1835,7 +1993,7 @@
     function downloadSampleCsv() {
       const csv = [
         "name,category,uan_code,sku,article,size,mrp,price,stock_qty,image_url",
-        "Classic White Shirt,Fashion,UAN101,SKU-101,ART-1,S,M,L,XL,XXL,1499,899,15,https://placehold.co/400x400?text=Shirt",
+        "Classic White Shirt,Fashion,UAN101,SKU-101,ART-1,S,M,L,XL,1499,899,15,https://placehold.co/400x400?text=Shirt",
         "Fast Charger 65W,Mobile Accessories,UAN102,SKU-102,ART-2,Universal,1299,699,0,https://placehold.co/400x400?text=Charger"
       ].join("\n");
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
@@ -2020,9 +2178,8 @@
         const st = getProductStyle(p);
         const merch = getProductMerchMeta(p);
         const sizesList = Array.isArray(p._sizes) ? p._sizes : [];
-        const sizesSummary = sizesList.length ? `Sizes: ${sizesList.map(s => s.size).join(", ")}` : "";
         const pillsHtml = sizesList.length
-          ? `<div class="text-[10px] font-semibold text-slate-600 mt-1">${escapeHtml(sizesSummary)}</div><div class="size-pills">${sizesList.map(s => `<span class="size-pill ${s.qty <= 0 ? "is-out" : ""}">${escapeHtml(s.size)}</span>`).join("")}</div>`
+          ? `<div class="size-pills">${sizesList.map(s => `<span class="size-pill ${s.qty <= 0 ? "is-out" : ""}">${escapeHtml(s.size)}</span>`).join("")}</div>`
           : "";
         return `
         <div class="border border-slate-200 rounded-2xl p-3 flex flex-col justify-between gap-2 bg-slate-50/80 ${escapeHtml(st.styleClass)}" style="${escapeHtml(st.styleCss)}">
