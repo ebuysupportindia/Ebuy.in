@@ -168,9 +168,8 @@
       position: relative;
       text-decoration: line-through;
       opacity: 0.55;
-      background: #f8fafc !important;
+      background: #f1f5f9 !important;
       color: #94a3b8 !important;
-      border-color: #cbd5e1 !important;
     }
     .size-pill-soldout::after {
       content: "";
@@ -990,7 +989,7 @@
       const s = String(rawSize || "").trim().toUpperCase();
       if (!s) return "STANDARD";
       const compact = s.replace(/\s+/g, " ");
-      if (compact === "FREE SIZE" || compact === "FREESIZE" || compact === "FS") return "Free Size";
+      if (compact === "FREE SIZE" || compact === "FREESIZE" || compact === "FS" || compact === "F") return "Free Size";
       return compact;
     }
 
@@ -1006,6 +1005,26 @@
       return Number.isFinite(num) ? 50 + num : 99;
     }
 
+    function splitSizeTokens(raw) {
+      if (Array.isArray(raw)) {
+        return raw.flatMap(v => splitSizeTokens(v));
+      }
+      const str = String(raw || "").trim();
+      if (!str) return [];
+      const parts = str.split(/[,/|;]+/).map(t => t.trim()).filter(Boolean);
+      const expanded = [];
+      parts.forEach(part => {
+        const cleaned = part.replace(/^(sizes?|sz)\s*[:=-]?\s*/i, "").trim();
+        if (!cleaned) return;
+        if (/^(xxs|xs|s|m|l|xl|xxl|2xl|xxxl|3xl|\d{2})(\s+(xxs|xs|s|m|l|xl|xxl|2xl|xxxl|3xl|\d{2}))+$/i.test(cleaned)) {
+          cleaned.split(/\s+/).forEach(tok => expanded.push(tok));
+        } else {
+          expanded.push(cleaned);
+        }
+      });
+      return expanded;
+    }
+
     function parseSizeMapFromProduct(p) {
       const meta = parseOrderMetadata(p?.metadata);
       const rawMap = p?.size_stock || p?.sizes_qty || p?.size_qty || meta?.size_stock || meta?.sizes_qty || meta?.size_qty || null;
@@ -1013,28 +1032,28 @@
 
       if (rawMap && typeof rawMap === "object" && !Array.isArray(rawMap)) {
         Object.entries(rawMap).forEach(([sz, qty]) => {
-          const lbl = normalizeSizeLabel(sz);
+          const tokens = splitSizeTokens(sz);
           const q = Math.max(0, Number(qty ?? 0) || 0);
-          entries.push({ label: lbl, qty: q, available: q > 0 });
+          (tokens.length ? tokens : [sz]).forEach(tok => {
+            const lbl = normalizeSizeLabel(tok);
+            entries.push({ label: lbl, qty: q, available: q > 0 && p?.in_stock !== false });
+          });
         });
       }
 
       if (!entries.length) {
-        const rawSizeStr = String(p?.size || p?.sizes || meta?.sizes || "").trim();
-        const tokens = rawSizeStr
-          .split(/[,/|;]+/)
-          .map(t => t.trim())
-          .filter(Boolean);
+        const rawSizes = p?.sizes || meta?.sizes || p?.size || "";
+        const tokens = splitSizeTokens(rawSizes);
         const baseStock = p?.in_stock === false ? 0 : Math.max(0, Number(p?.stock_qty ?? p?.stock ?? 1) || 0);
-        if (tokens.length > 1) {
+        if (tokens.length > 0) {
           tokens.forEach((tok, idx) => {
             const match = tok.match(/^(.+?)\s*[:=\-]\s*(\d+)$/);
             const lbl = normalizeSizeLabel(match ? match[1] : tok);
-            const qty = match ? Math.max(0, Number(match[2])) : (idx === 0 ? baseStock : (p?.in_stock === false ? 0 : 1));
+            const qty = match ? Math.max(0, Number(match[2])) : (baseStock > 0 ? baseStock : (idx === 0 ? 0 : 1));
             entries.push({ label: lbl, qty, available: qty > 0 && p?.in_stock !== false });
           });
         } else {
-          const lbl = normalizeSizeLabel(tokens[0] || p?.size || "Standard");
+          const lbl = normalizeSizeLabel(p?.size || "Standard");
           entries.push({ label: lbl, qty: baseStock, available: baseStock > 0 && p?.in_stock !== false });
         }
       }
@@ -1151,13 +1170,15 @@
       const p = szObj?.product || grp?.activeProduct || grp?.representative;
       if (!p) return;
       if (!szObj || !szObj.inStock || Number(szObj.qty ?? 1) <= 0) {
-        return showEbuyToast("Selected size is out of stock.", "error");
+        return showEbuyToast("Please select an in-stock size first.", "error");
       }
       const chosenSize = szObj.label || grp?.activeSizeLabel || normalizeSizeLabel(p.size);
       const maxStock = Math.max(1, Number(szObj?.qty ?? p.stock_qty ?? p.stock ?? 99) || 99);
       const effPrice = getEffectiveProductPrice(p);
-      const cartKey = `${p.id}::${chosenSize}`;
-      const found = cart.find(i => (i._cartKey || `${i.id}::${i.size || ""}`) === cartKey);
+      const articleCode = getItemArticleCode(p);
+      const uanCode = getItemUanCode(p);
+      const cartKey = `${articleCode}::${uanCode}::${chosenSize}`;
+      const found = cart.find(i => (i._cartKey || `${getItemArticleCode(i)}::${getItemUanCode(i)}::${i.size || ""}`) === cartKey);
       if (found) {
         if (found.qty >= maxStock) {
           return showEbuyToast(`Only ${maxStock} qty available in size ${chosenSize}.`, "error");
@@ -1165,8 +1186,8 @@
         found.qty += 1;
         found.size = chosenSize;
         found.max_stock = maxStock;
-        found.article = getItemArticleCode(p);
-        found.uan_code = getItemUanCode(p);
+        found.article = articleCode;
+        found.uan_code = uanCode;
       } else {
         cart.push({
           _cartKey: cartKey,
@@ -1174,9 +1195,9 @@
           name: p.name,
           price: Number(effPrice),
           mrp: Number(p.mrp || p.price),
-          uan_code: getItemUanCode(p),
+          uan_code: uanCode,
           sku: p.sku || "",
-          article: getItemArticleCode(p),
+          article: articleCode,
           size: chosenSize,
           max_stock: maxStock,
           image_url: p.image_url,
@@ -1937,9 +1958,9 @@
 
     function getItemSize(item, index = 0) {
       const raw = String(item?.size || "").trim().toUpperCase();
-      const validSizes = ["XS", "S", "M", "L", "XL", "XXL", "XXXL", "FREE SIZE", "STANDARD"];
+      const validSizes = ["XS", "S", "M", "L", "XL", "XXL", "XXXL", "FREE SIZE", "F", "STANDARD"];
       if (raw && (validSizes.includes(raw) || /^\d{2}$/.test(raw))) {
-        return raw === "FREE SIZE" ? "Free Size" : raw === "STANDARD" ? "Standard" : raw;
+        return (raw === "FREE SIZE" || raw === "F") ? "Free Size" : raw === "STANDARD" ? "Standard" : raw;
       }
       const sizes = ["S", "M", "L", "XL", "XXL", "Free Size"];
       return sizes[index % sizes.length];
@@ -2413,7 +2434,8 @@
               <div class="p-2.5">
                 <p class="text-[10px] font-bold text-[#2874f0] uppercase">${p.category || "Deal"}</p>
                 <h4 class="text-xs font-bold line-clamp-2 mt-0.5 text-slate-900">${p.name}</h4>
-                <p class="text-[10px] text-slate-400 mt-0.5 truncate">Art: ${getItemArticleCode(p)} &bull; Sizes: ${sizeText || "-"}</p>
+                <p class="text-[10px] text-slate-400 mt-0.5 truncate">Art: ${getItemArticleCode(p)} &bull; UAN: ${getItemUanCode(p)}</p>
+                <p class="text-[10px] text-slate-500 mt-0.5 truncate">Sizes: ${sizeText || "-"}</p>
               </div>
             </div>
             <div class="px-2.5 pb-2.5">
@@ -2991,15 +3013,15 @@
         const effPrice = getEffectiveProductPrice(p);
         const strikeMrp = merch.special_discount > 0 ? Math.max(Number(p.mrp || 0), Number(p.price || 0)) : Number(p.mrp || 0);
         const sizeLabelsText = (grp.sizes || []).map(s => s.inStock ? s.label : `${s.label} (Out)`).join(", ");
-        const activeSizeObj = (grp.sizes || []).find(s => s.label === grp.activeSizeLabel);
-        const activeQty = Number(activeSizeObj?.qty ?? p.stock_qty ?? p.stock ?? 0);
         const hasAnyStock = (grp.sizes || []).some(s => s.inStock && Number(s.qty ?? 1) > 0);
+        const artCode = getItemArticleCode(p);
+        const uanCode = getItemUanCode(p);
 
         const sizePillsHtml = (grp.sizes || []).map(sz => {
           const isSelected = sz.label === grp.activeSizeLabel && sz.inStock;
-          const baseCls = isSelected
-            ? "bg-[#2874f0] text-white border-[#2874f0] shadow-xs"
-            : "bg-white text-slate-700 border-slate-300 hover:border-[#2874f0]";
+          const pillCls = isSelected
+            ? "bg-[#2874f0] text-white"
+            : "bg-blue-50 text-[#2874f0] hover:bg-blue-100";
           const stockCls = sz.inStock ? "" : "size-pill-soldout";
           const safeLbl = String(sz.label).replace(/'/g, "\\'");
           return `
@@ -3007,7 +3029,7 @@
               type="button"
               ${sz.inStock ? "" : 'aria-disabled="true" title="Out of stock"'}
               onclick="selectGroupSize('${grp.encKey}', '${safeLbl}', event)"
-              class="min-w-[34px] px-2.5 py-1 rounded-full border text-[11px] font-bold leading-none transition ${baseCls} ${stockCls}">
+              class="px-2.5 py-0.5 rounded-full text-[11px] font-bold leading-snug transition ${pillCls} ${stockCls}">
               ${sz.label}
             </button>
           `;
@@ -3027,10 +3049,9 @@
                   ${merch.admin_rating > 0 ? `<span class="text-[10px] font-extrabold text-amber-700">&#9733; ${merch.admin_rating}</span>` : ""}
                 </div>
                 <h3 class="text-xs font-bold line-clamp-2 mt-0.5">${p.name}</h3>
-                <p class="text-[9.5px] text-slate-400 mt-0.5 truncate">Art: ${getItemArticleCode(p)} &bull; UAN: ${getItemUanCode(p)}</p>
+                <p class="text-[9.5px] text-slate-400 mt-0.5 truncate">Art: ${artCode} &bull; UAN: ${uanCode}</p>
                 <p class="text-[10px] text-slate-500 mt-0.5 truncate">Sizes: ${sizeLabelsText || p.size || "-"}</p>
-                <div class="flex flex-wrap gap-1.5 mt-2">${sizePillsHtml}</div>
-                ${activeQty > 0 && activeQty <= 3 ? `<p class="text-[9.5px] font-bold text-amber-700 mt-1">Only ${activeQty} left in ${grp.activeSizeLabel}</p>` : ""}
+                <div class="flex flex-wrap gap-1 mt-1.5">${sizePillsHtml}</div>
                 ${merch.admin_comment ? `<p class="text-[10px] text-amber-900 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 mt-1.5 line-clamp-1">${merch.admin_comment.replace(/</g, "&lt;")}</p>` : ""}
               </div>
             </div>
@@ -3059,21 +3080,23 @@
       }
       const chosenSize = firstAvail?.label || p.size || "Standard";
       const maxStock = Math.max(1, Number(firstAvail?.qty ?? p.stock_qty ?? p.stock ?? 99) || 99);
-      const cartKey = `${p.id}::${chosenSize}`;
-      const found = cart.find(i => (i._cartKey || `${i.id}::${i.size || ""}`) === cartKey);
+      const articleCode = getItemArticleCode(p);
+      const uanCode = getItemUanCode(p);
+      const cartKey = `${articleCode}::${uanCode}::${chosenSize}`;
+      const found = cart.find(i => (i._cartKey || `${getItemArticleCode(i)}::${getItemUanCode(i)}::${i.size || ""}`) === cartKey);
       if (found) {
         if (found.qty >= maxStock) {
           return showEbuyToast(`Only ${maxStock} qty available in size ${chosenSize}.`, "error");
         }
         found.qty += 1;
         found.max_stock = maxStock;
-        found.article = getItemArticleCode(p);
-        found.uan_code = getItemUanCode(p);
+        found.article = articleCode;
+        found.uan_code = uanCode;
       } else {
         cart.push({
           _cartKey: cartKey,
           id: p.id, name: p.name, price: Number(effPrice), mrp: Number(p.mrp || p.price),
-          uan_code: getItemUanCode(p), sku: p.sku || "", article: getItemArticleCode(p),
+          uan_code: uanCode, sku: p.sku || "", article: articleCode,
           size: chosenSize, max_stock: maxStock, image_url: p.image_url, qty: 1
         });
       }
@@ -3082,7 +3105,7 @@
     }
 
     function changeQty(keyOrId, d) {
-      const item = cart.find(i => (i._cartKey || `${i.id}::${i.size || ""}`) === keyOrId || i.id === keyOrId);
+      const item = cart.find(i => (i._cartKey || `${getItemArticleCode(i)}::${getItemUanCode(i)}::${i.size || ""}`) === keyOrId || i.id === keyOrId);
       if (!item) return;
       const maxStock = Math.max(1, Number(item.max_stock || 99) || 99);
       if (d > 0 && item.qty >= maxStock) {
@@ -3090,8 +3113,8 @@
       }
       item.qty += d;
       if (item.qty <= 0) {
-        const targetKey = item._cartKey || `${item.id}::${item.size || ""}`;
-        cart = cart.filter(i => (i._cartKey || `${i.id}::${i.size || ""}`) !== targetKey);
+        const targetKey = item._cartKey || `${getItemArticleCode(item)}::${getItemUanCode(item)}::${item.size || ""}`;
+        cart = cart.filter(i => (i._cartKey || `${getItemArticleCode(i)}::${getItemUanCode(i)}::${i.size || ""}`) !== targetKey);
       }
       saveCart();
     }
@@ -3113,16 +3136,18 @@
       }
       footer.classList.remove("hidden");
       box.innerHTML = cart.map((i, idx) => {
-        const ck = (i._cartKey || `${i.id}::${i.size || ""}`).replace(/'/g, "\\'");
         const art = getItemArticleCode(i, idx);
         const uan = getItemUanCode(i, idx);
+        const sz = getItemSize(i, idx);
+        const rawKey = i._cartKey || `${art}::${uan}::${sz}`;
+        const ck = rawKey.replace(/'/g, "\\'");
         return `
         <div class="flex items-center gap-3 border rounded-xl p-2.5">
           <img src="${i.image_url || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-14 h-14 rounded-lg object-cover shrink-0" />
           <div class="flex-1 min-w-0">
             <p class="font-bold text-sm truncate">${i.name}</p>
             <p class="text-[10px] text-slate-500 truncate">Art: ${art} &bull; UAN: ${uan}</p>
-            <p class="text-[11px] font-bold text-[#2874f0]">Size: ${getItemSize(i, idx)} &bull; Qty: ${i.qty}</p>
+            <p class="text-[11px] font-bold text-[#2874f0]">Size: ${sz} &bull; Qty: ${i.qty}</p>
             <p class="text-xs font-bold">&#8377;${i.price} &times; ${i.qty}</p>
           </div>
           <div class="flex items-center gap-1">
@@ -3372,13 +3397,19 @@
       toggleCart(false);
       cart = (Array.isArray(cart) ? cart : [])
         .filter(i => Number(i?.qty || 0) > 0)
-        .map((i, idx) => ({
-          ...i,
-          size: getItemSize(i, idx),
-          article: getItemArticleCode(i, idx),
-          uan_code: getItemUanCode(i, idx),
-          qty: Math.min(Number(i.qty || 1), Math.max(1, Number(i.max_stock || 99)))
-        }));
+        .map((i, idx) => {
+          const art = getItemArticleCode(i, idx);
+          const uan = getItemUanCode(i, idx);
+          const sz = getItemSize(i, idx);
+          return {
+            ...i,
+            _cartKey: `${art}::${uan}::${sz}`,
+            size: sz,
+            article: art,
+            uan_code: uan,
+            qty: Math.min(Number(i.qty || 1), Math.max(1, Number(i.max_stock || 99)))
+          };
+        });
       saveCart();
       if (!cart.length) {
         return showEbuyToast("Your cart is empty.", "error");
@@ -4166,38 +4197,35 @@
         `).join("");
 
         return `
-          <div class="border rounded-2xl p-4 bg-slate-50 space-y-2.5 text-xs">
-            <div class="flex justify-between items-center flex-wrap gap-1">
-              <b class="text-sm text-[#2874f0]">${o.order_number}</b>
-              <span class="px-2 py-0.5 rounded-full font-bold ${o.order_status === "Cancelled" ? "bg-red-100 text-red-700" : "bg-blue-100 text-blue-700"}">${o.order_status}</span>
+          <div class="border border-slate-200 rounded-2xl p-4 bg-slate-50/70 space-y-2.5">
+            <div class="flex flex-wrap justify-between items-start gap-2">
+              <div>
+                <p class="font-extrabold text-sm text-[#2874f0]">${o.order_number}</p>
+                <p class="text-xs text-slate-500">${o.customer_name} &bull; ${o.payment_method} &bull; ${getDisplayPaymentStatus(o)}</p>
+                <p class="text-[11px] font-semibold text-emerald-700 mt-0.5">Expected Delivery: ${formatExpectedDeliveryLabel(o)}</p>
+                ${o.rider_name ? `<p class="text-[11px] font-bold text-slate-700 mt-0.5">Rider: ${o.rider_name} (${o.rider_phone || "N/A"})</p>` : ""}
+                ${cancelReason ? `<p class="text-[11px] font-bold text-red-700 bg-red-50 border border-red-200 rounded-lg px-2 py-1 mt-1">Cancel Reason: ${cancelReason}</p>` : ""}
+              </div>
+              <div class="text-right">
+                <p class="font-extrabold text-sm">&#8377;${Number(o.total_amount).toLocaleString("en-IN")}</p>
+                <span class="inline-block text-[10px] font-extrabold px-2 py-0.5 rounded-full ${o.order_status === "Cancelled" ? "bg-red-100 text-red-700" : isDelivered ? "bg-emerald-100 text-emerald-700" : "bg-blue-100 text-blue-700"}">${o.order_status}</span>
+              </div>
             </div>
             ${renderOrderTrackerBar(o)}
-            ${itemsSummaryHtml ? `<div class="space-y-1">${itemsSummaryHtml}</div>` : ""}
-            <div>Payment: <b>${o.payment_status}</b> (${o.payment_method}) &bull; Total: <b>&#8377;${o.total_amount}</b></div>
-            <div>Expected Delivery Date: <b>${formatExpectedDeliveryLabel(o)}</b></div>
-            ${o.rider_name ? `<div>Rider: <b>${o.rider_name}</b> (${o.rider_phone || "N/A"})${o.rider_vehicle ? ` &bull; ${o.rider_vehicle}` : ""}</div>` : ""}
-            ${o.order_status === "Cancelled" ? `
-              <div class="px-3 py-2 rounded-xl bg-red-50 border border-red-200 text-red-800 text-[11px] font-semibold">
-                Cancel Reason: <span class="font-bold">${cancelReason || "Not provided"}</span>
-              </div>
-            ` : ""}
-            <div class="flex gap-2 pt-1">
-              <button onclick="showEbuyInvoiceModal(cachedOrdersList[${idx}],'')" class="flex-1 bg-[#2874f0] text-white font-bold py-2 rounded-xl">Invoice</button>
-              ${canCancel ? `<button onclick="cancelOrderByCustomer('${o.order_number}')" class="px-4 bg-red-600 text-white font-bold py-2 rounded-xl">Cancel Order</button>` : ""}
+            ${itemsSummaryHtml ? `<div class="space-y-1.5">${itemsSummaryHtml}</div>` : ""}
+            <div class="flex flex-wrap gap-2">
+              <button onclick="openInvoiceByIndex(${idx})" class="text-xs font-bold bg-[#2874f0] hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg">View Invoice</button>
+              ${canCancel ? `<button onclick="openCancelReasonModal('${o.order_number}')" class="text-xs font-bold bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded-lg">Cancel Order</button>` : ""}
             </div>
             ${isDelivered && !review.submitted ? `
-              <div id="review-box-${o.order_number}" class="mt-2 pt-2.5 border-t border-slate-200 space-y-2 bg-white rounded-xl p-3">
+              <div id="review-box-${o.order_number}" class="border-t border-slate-200 pt-2.5 space-y-2">
                 <div class="flex items-center justify-between gap-2">
-                  <span class="text-[11px] font-extrabold text-slate-800">Rating &amp; Comment</span>
+                  <span class="text-xs font-bold text-slate-700">Rate your order:</span>
                   <div class="flex items-center gap-0.5">${starsHtml}</div>
                 </div>
-                <textarea id="review-comment-${o.order_number}" rows="2" placeholder="Write your comment (optional)..."
-                  class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs outline-none focus:border-[#2874f0]">${review.comment.replace(/</g, "&lt;")}</textarea>
-                <div class="flex justify-end">
-                  <button type="button" onclick="saveOrderReview('${o.order_number}')"
-                    class="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold">
-                    Submit
-                  </button>
+                <div class="flex gap-2">
+                  <input id="review-comment-${o.order_number}" type="text" value="${review.comment.replace(/"/g, "&quot;")}" placeholder="Write your review comment..." class="flex-1 px-3 py-1.5 border rounded-xl text-xs bg-white" />
+                  <button onclick="saveOrderReview('${o.order_number}')" class="text-xs font-bold bg-slate-900 text-white px-3 py-1.5 rounded-xl">Submit</button>
                 </div>
               </div>
             ` : ""}
@@ -4206,55 +4234,54 @@
       }).join("");
     }
 
-    function cancelOrderByCustomer(orderNumber) {
+    function openInvoiceByIndex(idx) {
+      const o = cachedOrdersList[idx];
+      if (!o) return;
+      showEbuyInvoiceModal(o, "");
+    }
+
+    function openCancelReasonModal(orderNumber) {
       pendingCancelOrderNumber = orderNumber;
-      const label = document.getElementById("cancel-order-number-label");
-      const input = document.getElementById("cancel-reason-input");
-      if (label) label.textContent = orderNumber;
-      if (input) input.value = "";
+      document.getElementById("cancel-order-number-label").textContent = orderNumber;
+      document.getElementById("cancel-reason-input").value = "";
       syncCancelReasonState();
       document.getElementById("cancel-reason-modal").classList.remove("hidden");
       syncBodyScrollLock();
-      setTimeout(() => input?.focus(), 50);
+      document.getElementById("cancel-reason-input").focus();
     }
 
     function closeCancelReasonModal() {
       pendingCancelOrderNumber = "";
-      const input = document.getElementById("cancel-reason-input");
-      if (input) input.value = "";
       document.getElementById("cancel-reason-modal").classList.add("hidden");
       syncBodyScrollLock();
     }
 
     function syncCancelReasonState() {
-      const reason = (document.getElementById("cancel-reason-input")?.value || "").trim();
-      const btn = document.getElementById("confirm-cancel-order-btn");
-      const err = document.getElementById("cancel-reason-error");
+      const reason = document.getElementById("cancel-reason-input").value.trim();
       const valid = reason.length >= 3;
-      if (btn) btn.disabled = !valid;
-      if (err) {
-        err.textContent = valid
-          ? "Ready to cancel with reason."
-          : "An order cannot be cancelled without a reason (min 3 characters).";
-        err.className = valid
-          ? "text-[11px] font-semibold text-emerald-700 mt-1"
-          : "text-[11px] font-semibold text-red-600 mt-1";
-      }
+      document.getElementById("confirm-cancel-order-btn").disabled = !valid;
+      document.getElementById("cancel-reason-error").classList.toggle("hidden", valid);
     }
 
     function parseOrderMetadata(meta) {
       if (!meta) return {};
-      if (typeof meta === "object") return meta;
+      if (typeof meta === "object" && !Array.isArray(meta)) return meta;
       if (typeof meta === "string") {
-        try { return JSON.parse(meta); } catch (_e) { return {}; }
+        try {
+          const parsed = JSON.parse(meta);
+          return parsed && typeof parsed === "object" ? parsed : {};
+        } catch (_e) {
+          return {};
+        }
       }
       return {};
     }
 
     async function submitOrderCancellation() {
       const orderNumber = pendingCancelOrderNumber;
-      const reason = (document.getElementById("cancel-reason-input")?.value || "").trim();
-      if (!orderNumber || reason.length < 3) {
+      const reason = document.getElementById("cancel-reason-input").value.trim();
+      if (!orderNumber) return;
+      if (reason.length < 3) {
         syncCancelReasonState();
         return showEbuyToast("Please enter a valid cancellation reason (min 3 characters).", "error");
       }
@@ -4263,60 +4290,79 @@
       if (btn) { btn.disabled = true; btn.textContent = "Cancelling..."; }
 
       try {
-        const { data: rows, error: fetchErr } = await db.from("orders").select("*").eq("order_number", orderNumber).limit(1);
-        if (fetchErr) return showEbuyToast(fetchErr.message, "error");
-        const order = rows?.[0];
-        if (!order) return showEbuyToast("Order not found.", "error");
-        if (order.order_status === "Delivered" || order.order_status === "Cancelled") {
-          return showEbuyToast("This order can no longer be cancelled.", "error");
-        }
+        const orderObj = cachedOrdersList.find(x => x.order_number === orderNumber);
+        const filterCol = orderObj?.id ? "id" : "order_number";
+        const filterVal = orderObj?.id ? orderObj.id : orderNumber;
 
-        const isPaid = /paid|verified/i.test(order.payment_status || "");
+        const isPaid = /paid|verified/i.test(String(orderObj?.payment_status || ""));
         const nextPayStatus = isPaid ? "Refund Pending" : "Cancelled";
-        const prevMeta = parseOrderMetadata(order.metadata);
+        const existingMeta = parseOrderMetadata(orderObj?.metadata);
+        const nextMeta = {
+          ...existingMeta,
+          cancel_reason: reason,
+          customer_cancel_reason: reason,
+          cancelled_at: new Date().toISOString()
+        };
         const nextHistory = [
-          ...(Array.isArray(order.tracking_history) ? order.tracking_history : []),
+          ...(Array.isArray(orderObj?.tracking_history) ? orderObj.tracking_history : []),
           { status: "Cancelled", reason, time: new Date().toLocaleString() }
         ];
 
-        const basePayload = {
+        let updatedRow = null;
+        if (db) {
+          let res = await db
+            .from("orders")
+            .update({
+              order_status: "Cancelled",
+              payment_status: nextPayStatus,
+              cancel_reason: reason,
+              metadata: nextMeta,
+              current_location: `Cancelled (${reason})`,
+              tracking_history: nextHistory
+            })
+            .eq(filterCol, filterVal)
+            .select()
+            .maybeSingle();
+
+          if (res.error && /cancel_reason|metadata|column/i.test(res.error.message || "")) {
+            res = await db
+              .from("orders")
+              .update({
+                order_status: "Cancelled",
+                payment_status: nextPayStatus,
+                current_location: `Cancelled (${reason})`,
+                tracking_history: nextHistory
+              })
+              .eq(filterCol, filterVal)
+              .select()
+              .maybeSingle();
+          }
+
+          if (res.error) throw res.error;
+          updatedRow = res.data;
+        }
+
+        const mergedOrder = {
+          ...(orderObj || {}),
+          ...(updatedRow || {}),
           order_status: "Cancelled",
-          payment_status: nextPayStatus,
+          payment_status: updatedRow?.payment_status || nextPayStatus,
+          cancel_reason: reason,
+          metadata: { ...parseOrderMetadata(updatedRow?.metadata || nextMeta), cancel_reason: reason },
           current_location: `Cancelled (${reason})`,
-          tracking_history: nextHistory
+          tracking_history: updatedRow?.tracking_history || nextHistory
         };
 
-        let { error } = await db.from("orders")
-          .update({
-            ...basePayload,
-            cancel_reason: reason,
-            metadata: { ...prevMeta, cancel_reason: reason, cancelled_at: new Date().toISOString() }
-          })
-          .eq("id", order.id);
-
-        if (error && /cancel_reason|metadata|column/i.test(error.message || "")) {
-          const retry = await db.from("orders")
-            .update({ ...basePayload, cancel_reason: reason })
-            .eq("id", order.id);
-          error = retry.error;
-        }
-        if (error) {
-          const fallback = await db.from("orders")
-            .update(basePayload)
-            .eq("id", order.id);
-          error = fallback.error;
-        }
-        if (error) return showEbuyToast(error.message, "error");
-
-        orderReviewsMap[String(orderNumber)] = {
-          ...(orderReviewsMap[String(orderNumber)] || {}),
-          cancel_reason: reason
-        };
-        localStorage.setItem(REVIEWS_STORAGE_KEY, JSON.stringify(orderReviewsMap));
-
+        cachedOrdersList = cachedOrdersList.map(x => x.order_number === orderNumber ? mergedOrder : x);
+        renderOrderCards(cachedOrdersList);
         closeCancelReasonModal();
-        showEbuyToast(isPaid ? "Order cancelled. Refund is pending." : "Order cancelled.");
-        await openMyOrders();
+        showEbuyToast(`Order ${orderNumber} cancelled.`, "success", 1);
+
+        if (activeInvoiceOrder?.order_number === orderNumber) {
+          showEbuyInvoiceModal(mergedOrder, "");
+        }
+      } catch (e) {
+        showEbuyToast("Cancel failed: " + (e?.message || "Database error"), "error");
       } finally {
         if (btn) { btn.disabled = false; btn.textContent = "Confirm Cancel"; }
       }
@@ -4326,29 +4372,20 @@
       const reqId = ++ordersRequestSeq;
       document.getElementById("orders-modal-title").textContent = "My Orders & Tracking";
       document.getElementById("orders-modal").classList.remove("hidden");
+      resetModalScroll("orders-modal");
       syncBodyScrollLock();
 
-      if (cachedOrdersList.length) {
-        renderOrderCards(cachedOrdersList);
-      } else {
-        document.getElementById("orders-modal-body").innerHTML = `<p class="text-sm text-slate-500">Loading orders...</p>`;
-      }
-
-      const activeEmail = currentUser?.email || savedCustomer?.email || "";
-      const activePhone = savedCustomer?.phone || "";
-      if (!activeEmail && !activePhone) {
-        if (reqId !== ordersRequestSeq) return;
-        document.getElementById("orders-modal-body").innerHTML = `<p class="text-sm text-slate-500">No orders found yet. Enter an Order No above or place an order.</p>`;
+      const email = currentUser?.email || savedCustomer?.email || "";
+      if (!email) {
+        document.getElementById("orders-modal-body").innerHTML = `<p class="text-sm text-slate-600">Enter an Order No above to track, or <button onclick="closeOrdersModal();openAuthModal();" class="text-[#2874f0] font-bold underline">login with Email OTP</button>.</p>`;
         return;
       }
 
-      const filters = [];
-      if (activeEmail) filters.push(`customer_email.eq.${activeEmail}`);
-      if (activePhone) filters.push(`phone.eq.${activePhone}`);
-      const { data, error } = await db.from("orders").select("*").or(filters.join(",")).order("created_at", { ascending: false });
+      document.getElementById("orders-modal-body").innerHTML = `<p class="text-sm text-slate-500">Loading your orders...</p>`;
+      const { data, error } = await db.from("orders").select("*").eq("customer_email", email).order("created_at", { ascending: false });
       if (reqId !== ordersRequestSeq) return;
       if (error) {
-        document.getElementById("orders-modal-body").innerHTML = `<p class="text-sm text-red-600">${error.message}</p>`;
+        document.getElementById("orders-modal-body").innerHTML = `<p class="text-sm text-rose-600">${error.message}</p>`;
         return;
       }
       renderOrderCards(data || []);
@@ -4356,33 +4393,34 @@
 
     async function trackOrderFromModal() {
       const reqId = ++ordersRequestSeq;
-      const ordNo = document.getElementById("modal-track-input").value.trim().toUpperCase();
-      if (!ordNo) return openMyOrders();
-      document.getElementById("orders-modal-body").innerHTML = `<p class="text-sm text-slate-500">Searching order...</p>`;
-      const { data, error } = await db.from("orders").select("*").eq("order_number", ordNo).order("created_at", { ascending: false });
+      const orderNo = document.getElementById("modal-track-input").value.trim().toUpperCase();
+      if (!orderNo) return openMyOrders();
+      document.getElementById("orders-modal-body").innerHTML = `<p class="text-sm text-slate-500">Tracking ${orderNo}...</p>`;
+      const { data, error } = await db.from("orders").select("*").eq("order_number", orderNo).order("created_at", { ascending: false });
       if (reqId !== ordersRequestSeq) return;
       if (error) {
-        document.getElementById("orders-modal-body").innerHTML = `<p class="text-sm text-red-600">${error.message}</p>`;
+        document.getElementById("orders-modal-body").innerHTML = `<p class="text-sm text-rose-600">${error.message}</p>`;
         return;
       }
       renderOrderCards(data || []);
     }
 
     function closeOrdersModal() {
+      ordersRequestSeq += 1;
       document.getElementById("orders-modal").classList.add("hidden");
       syncBodyScrollLock();
     }
 
     async function triggerSampleOfferNotification() {
       if ("Notification" in window && Notification.permission === "default") {
-        await Notification.requestPermission();
+        await Notification.requestPermission().catch(() => {});
       }
-      const topCard = buildHeavyDiscountDigestCards()[0];
       showHeavyDiscountStack(5000);
+      const topCard = buildHeavyDiscountDigestCards()[0];
       await showOfferPush(`${topCard.headline} • Shop Now`, topCard.subline);
     }
 
-    initStore();
+    window.addEventListener("DOMContentLoaded", initStore);
   </script>
 </body>
 </html>
