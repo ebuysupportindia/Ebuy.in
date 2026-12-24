@@ -40,7 +40,6 @@
     }
     .hurray-pop { animation: hurrayPop 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 
-    /* Smart Order Success Popup */
     #ebuy-order-success-popup {
       opacity: 0;
       transform: translateY(-18px) scale(0.96);
@@ -53,7 +52,6 @@
       pointer-events: auto;
     }
 
-    /* Myntra-style Notification Slide Down / Slide Up */
     #ebuy-promo-stack {
       transform: translateY(-135%);
       opacity: 0;
@@ -66,7 +64,6 @@
       pointer-events: auto;
     }
 
-    /* Coupon Pill/Box Style */
     .coupon-dashed-chip {
       position: relative;
       display: inline-flex;
@@ -122,7 +119,6 @@
       display: none;
     }
 
-    /* Flipkart-style Gift Voucher Card (Collapsible Slide-Down) */
     .fk-voucher-card {
       background: linear-gradient(135deg, #eff6ff 0%, #ffffff 58%, #fefce8 100%);
       border: 1.5px solid #93c5fd;
@@ -168,10 +164,8 @@
 </head>
 <body class="text-slate-900 pb-24">
 
-  <!-- Custom Non-URL Toast Popup (hidden) -->
   <div id="ebuy-toast" class="hidden fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[70] px-6 py-4 rounded-2xl bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white text-sm font-extrabold shadow-2xl border border-blue-200/50 max-w-[92vw] text-center" style="display:none !important;"></div>
 
-  <!-- Smart Order Success Popup -->
   <div id="ebuy-order-success-popup" class="fixed top-4 inset-x-3 z-[85] max-w-md mx-auto hidden">
     <div class="bg-slate-950 text-white rounded-2xl shadow-2xl border border-emerald-400/40 overflow-hidden">
       <div class="h-1 bg-gradient-to-r from-emerald-400 via-[#ffe500] to-[#2874f0]"></div>
@@ -191,7 +185,6 @@
     </div>
   </div>
 
-  <!-- Dil Se Specials Notification Stack (80% OFF Red Banner Theme) -->
   <div id="ebuy-promo-stack" class="fixed top-3 inset-x-2.5 z-[75] max-w-lg mx-auto">
     <div class="bg-[#fef2f2] border-2 border-[#dc2626] rounded-2xl shadow-2xl overflow-hidden text-slate-900">
       <div class="px-5 py-3.5 flex items-center justify-between bg-gradient-to-r from-[#b91c1c] via-[#dc2626] to-[#ef4444] border-b border-red-900/30">
@@ -205,7 +198,6 @@
     </div>
   </div>
 
-  <!-- Top Flipkart-Style Header -->
   <header class="sticky top-0 z-30 bg-gradient-to-b from-[#2874f0] via-[#4d8ff7] to-[#dcebff] px-3 pt-2.5 pb-3 shadow-xs">
     <div class="max-w-6xl mx-auto space-y-2.5">
       <div class="grid grid-cols-4 gap-2">
@@ -353,7 +345,6 @@
     </div>
   </nav>
 
-  <!-- Login / Signup Modal (Supabase Auth Email OTP via Gmail SMTP) -->
   <div id="auth-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-3 sm:p-4">
     <div onclick="closeAuthModal()" class="absolute inset-0 bg-black/50"></div>
     <div class="relative bg-white w-full max-w-sm rounded-2xl p-5 shadow-xl z-10 max-h-[90dvh] overflow-y-auto">
@@ -398,7 +389,6 @@
     </div>
   </div>
 
-  <!-- Cart Drawer -->
   <div id="cart-modal" class="fixed inset-0 z-50 hidden">
     <div onclick="toggleCart(false)" class="absolute inset-0 bg-black/40"></div>
     <div class="absolute right-0 top-0 h-full w-full max-w-md bg-white shadow-2xl flex flex-col">
@@ -417,7 +407,6 @@
     </div>
   </div>
 
-  <!-- Checkout Modal -->
   <div id="checkout-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-2 sm:p-4">
     <div onclick="closeCheckout()" class="absolute inset-0 bg-slate-950/60 backdrop-blur-[1px]"></div>
     <div class="relative bg-white w-full max-w-4xl h-[92dvh] sm:h-auto sm:max-h-[90dvh] rounded-2xl shadow-2xl z-10 flex flex-col overflow-hidden border border-slate-200">
@@ -494,7 +483,6 @@
               </div>
             </div>
 
-            <!-- Estimated Delivery Date -->
             <div class="bg-white border border-slate-200 rounded-2xl p-3 space-y-2">
               <div class="flex items-center justify-between">
                 <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Estimated Delivery</span>
@@ -507,7 +495,6 @@
           <div class="space-y-3 min-w-0">
             <div class="text-xs font-extrabold uppercase tracking-wider text-[#1d4ed8]">2. Coupons, Gift Voucher &amp; Payment</div>
 
-            <!-- Coupons Card (100% Admin Panel / Supabase Synced) -->
             <div class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2.5 shadow-2xs">
               <div class="flex items-center justify-between gap-2">
                 <span class="text-xs font-extrabold text-slate-900">Coupons &amp; Bank Offers</span>
@@ -530,7 +517,6 @@
               <p id="coupon-feedback" class="text-[11px] font-semibold text-slate-600"></p>
             </div>
 
-            <!-- Flipkart-Style Gift Voucher Redemption Card (Slide Down on Click + Optional PIN) -->
             <div id="gift-voucher-card" class="fk-voucher-card rounded-2xl p-3.5 shadow-2xs">
               <button type="button" onclick="toggleGiftVoucherPanel()" aria-expanded="false" id="gift-voucher-toggle-btn"
                 class="w-full flex items-center justify-between gap-2 text-left">
@@ -572,7 +558,6 @@
               </div>
             </div>
 
-            <!-- PRICE DETAILS Breakdown -->
             <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-1.5 text-xs">
               <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-600 mb-1" id="price-details-heading">
                 PRICE DETAILS (0 Items)
@@ -680,7 +665,6 @@
     </div>
   </div>
 
-  <!-- UPI Payment Confirmation / Auto-Cancel Modal -->
   <div id="upi-confirm-modal" class="fixed inset-0 z-[60] hidden flex items-center justify-center p-3 sm:p-4">
     <div class="absolute inset-0 bg-slate-950/65 backdrop-blur-[1px]"></div>
     <div class="relative bg-white w-full max-w-sm rounded-2xl p-5 shadow-2xl z-10 space-y-3 border border-blue-200">
@@ -703,7 +687,6 @@
     </div>
   </div>
 
-  <!-- Orders Modal -->
   <div id="orders-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-3 sm:p-4">
     <div onclick="closeOrdersModal()" class="absolute inset-0 bg-black/50"></div>
     <div class="relative bg-white w-full max-w-2xl rounded-2xl p-5 sm:p-6 shadow-xl z-10 max-h-[88dvh] overflow-y-auto">
@@ -722,7 +705,6 @@
     </div>
   </div>
 
-  <!-- Cancel Order Reason Modal -->
   <div id="cancel-reason-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-3 sm:p-4">
     <div onclick="closeCancelReasonModal()" class="absolute inset-0 bg-black/50"></div>
     <div class="relative bg-white w-full max-w-sm rounded-2xl p-5 shadow-xl z-10 space-y-3">
@@ -752,7 +734,6 @@
     </div>
   </div>
 
-  <!-- eBuy.in Smart Original Invoice Modal -->
   <div id="invoice-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-2.5 sm:p-4">
     <div onclick="continueToShopping()" class="absolute inset-0 bg-slate-950/65 backdrop-blur-[1px]"></div>
     <div class="relative bg-white w-full max-w-md max-h-[94dvh] rounded-2xl overflow-hidden shadow-2xl z-10 flex flex-col border border-blue-200">
@@ -779,7 +760,6 @@
     </div>
   </div>
 
-  <!-- Discount Deals Page Modal -->
   <div id="discount-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-2 sm:p-4">
     <div onclick="closeDiscountPage()" class="absolute inset-0 bg-slate-950/60 backdrop-blur-[1px]"></div>
     <div class="relative bg-slate-50 w-full max-w-5xl h-[92dvh] rounded-2xl shadow-2xl z-10 flex flex-col overflow-hidden border border-red-200">
@@ -807,7 +787,6 @@
     </div>
   </div>
 
-  <!-- Mobile Accessories Modal -->
   <div id="mobile-accessories-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-2 sm:p-4">
     <div onclick="closeMobileAccessoriesPage()" class="absolute inset-0 bg-slate-950/60 backdrop-blur-[1px]"></div>
     <div class="relative bg-slate-50 w-full max-w-5xl h-[92dvh] rounded-2xl shadow-2xl z-10 flex flex-col overflow-hidden border border-blue-200">
@@ -849,6 +828,7 @@
     const COUPON_USAGE_STORAGE_KEY = "ebuy_coupon_usage_v1";
     const STORE_COUPONS_KEY = "ebuy_store_coupons_v1";
     const STORE_FEES_KEY = "ebuy_store_fees_v1";
+    const PENDING_UPI_ORDER_KEY = "ebuy_pending_upi_order_v1";
     const SVG_STROKE = `stroke="#0f172a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`;
     const CATEGORY_ICONS = {
       All: `<svg viewBox="0 0 36 36" class="w-7 h-7" fill="none"><rect x="8" y="11" width="20" height="18" rx="3.5" ${SVG_STROKE}/><path d="M12.5 14.5C13.5 18 22.5 18 23.5 14.5" fill="#ffe500" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round"/><path d="M14.5 11V8.5a3.5 3.5 0 0 1 7 0V11" ${SVG_STROKE}/></svg>`,
@@ -913,8 +893,48 @@
     let appliedCoupon = null;
     let appliedGiftVoucher = null;
     let couponUsageMap = readJsonSafe(COUPON_USAGE_STORAGE_KEY, {});
-    let activeDiscountMin = 1;
-    let activeMobileAccFilter = "all";
+
+    /* ==================== PENDING UPI STORAGE & DB INSERT FALLBACK ==================== */
+    function savePendingUpiOrderStorage(orderPayload) {
+      try {
+        const safe = { ...orderPayload };
+        delete safe._voucherObj;
+        sessionStorage.setItem(PENDING_UPI_ORDER_KEY, JSON.stringify({ order: safe, savedAt: Date.now() }));
+      } catch (_e) {}
+    }
+
+    function clearPendingUpiOrderStorage() {
+      try { sessionStorage.removeItem(PENDING_UPI_ORDER_KEY); } catch (_e) {}
+    }
+
+    function resumePendingUpiOrderIfAny() {
+      try {
+        const raw = sessionStorage.getItem(PENDING_UPI_ORDER_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        const order = parsed?.order;
+        const savedAt = Number(parsed?.savedAt || 0);
+        if (!order?.order_number || !savedAt) return clearPendingUpiOrderStorage();
+        const elapsedMs = Date.now() - savedAt;
+        const remainingSec = Math.floor((180000 - elapsedMs) / 1000);
+        if (remainingSec <= 0) {
+          pendingUpiOrder = order;
+          cancelPendingUpiOrder("UPI timeout - payment not received");
+          return;
+        }
+        openUpiConfirmModal(order, remainingSec);
+      } catch (_e) {}
+    }
+
+    async function insertOrderWithSchemaFallback(dbPayload) {
+      let res = await db.from("orders").insert([dbPayload]);
+      if (res.error && /expected_delivery_at|column/i.test(res.error.message || "")) {
+        const fallbackPayload = { ...dbPayload };
+        delete fallbackPayload.expected_delivery_at;
+        res = await db.from("orders").insert([fallbackPayload]);
+      }
+      return res;
+    }
 
     /* ==================== 2ND-PHOTO STYLE SIZE GROUPING & SELECTION ==================== */
     const selectedSizeByGroup = {};
@@ -1009,32 +1029,22 @@
       return groups;
     }
 
-    function rerenderAllProductViews() {
-      applyProductFilters();
-      if (!document.getElementById("discount-modal")?.classList.contains("hidden")) {
-        renderDiscountProducts(activeDiscountMin);
-      }
-      if (!document.getElementById("mobile-accessories-modal")?.classList.contains("hidden")) {
-        renderMobileAccessories(activeMobileAccFilter);
-      }
-    }
-
     function selectGroupSize(encodedKey, sizeLabel, e) {
       if (e) { e.preventDefault(); e.stopPropagation(); }
       const key = decodeURIComponent(encodedKey);
       selectedSizeByGroup[key] = sizeLabel;
-      rerenderAllProductViews();
+      applyProductFilters();
     }
 
-    function addGroupToCart(encodedKey, e, closeModalId = "") {
+    function addGroupToCart(encodedKey, e) {
       if (e) { e.preventDefault(); e.stopPropagation(); }
       const grp = groupedCatalogMap.get(encodedKey) || groupedCatalogMap.get(decodeURIComponent(encodedKey));
       const p = grp?.activeProduct || grp?.representative;
       if (!p) return;
-      const chosenSize = grp?.activeSizeLabel || normalizeSizeLabel(p.size);
+      const chosenSize = normalizeSizeLabel(grp?.activeSizeLabel || p.size);
       const effPrice = getEffectiveProductPrice(p);
       const cartKey = `${p.id}::${chosenSize}`;
-      const found = cart.find(i => (i._cartKey || `${i.id}::${i.size || ""}`) === cartKey);
+      const found = cart.find(i => (i._cartKey || `${i.id}::${normalizeSizeLabel(i.size)}`) === cartKey);
       if (found) {
         found.qty += 1;
         found.size = chosenSize;
@@ -1054,30 +1064,7 @@
         });
       }
       saveCart();
-      if (closeModalId === "discount") closeDiscountPage();
-      if (closeModalId === "mobile-acc") closeMobileAccessoriesPage();
       toggleCart(true);
-    }
-
-    function renderSizePillsHtml(grp) {
-      const sizeLabelsText = (grp.sizes || []).map(s => s.label).join(", ");
-      const pills = (grp.sizes || []).map(sz => {
-        const isSelected = sz.label === grp.activeSizeLabel;
-        const baseCls = isSelected
-          ? "bg-[#2874f0] text-white border-[#2874f0] shadow-xs"
-          : "bg-white text-slate-700 border-slate-300 hover:border-[#2874f0]";
-        const stockCls = sz.inStock ? "" : "line-through opacity-45";
-        const safeLbl = String(sz.label).replace(/'/g, "\\'");
-        return `
-          <button
-            type="button"
-            onclick="selectGroupSize('${grp.encKey}', '${safeLbl}', event)"
-            class="min-w-[34px] px-2.5 py-1 rounded-full border text-[11px] font-bold leading-none transition ${baseCls} ${stockCls}">
-            ${sz.label}
-          </button>
-        `;
-      }).join("");
-      return { sizeLabelsText, pills };
     }
 
     function clearFieldMissingHighlight(e) {
@@ -2263,7 +2250,6 @@
     }
 
     function renderDiscountProducts(minPercent = 1) {
-      activeDiscountMin = minPercent;
       document.querySelectorAll(".disc-chip").forEach(btn => {
         const active = Number(btn.getAttribute("data-disc-min")) === minPercent;
         btn.className = active
@@ -2276,42 +2262,36 @@
         .filter(p => p._disc >= minPercent)
         .sort((a, b) => b._disc - a._disc);
 
-      const groups = buildGroupedCatalog(deals);
-      document.getElementById("discount-count-label").textContent = `${groups.length} discounted items available`;
+      document.getElementById("discount-count-label").textContent = `${deals.length} discounted items available`;
 
       const grid = document.getElementById("discount-products-grid");
-      if (!groups.length) {
+      if (!deals.length) {
         grid.innerHTML = `<div class="col-span-full text-center py-12 text-slate-500 text-sm font-semibold">No products are available in this range (${minPercent}%+ OFF) right now.</div>`;
         return;
       }
 
-      grid.innerHTML = groups.map(grp => {
-        const p = grp.activeProduct || grp.representative;
-        const disc = getProductDiscount(p);
-        const effPrice = getEffectiveProductPrice(p);
-        const saveAmt = p.mrp > effPrice ? Math.round(Number(p.mrp) - Number(effPrice)) : 0;
-        const { sizeLabelsText, pills } = renderSizePillsHtml(grp);
+      grid.innerHTML = deals.map(p => {
+        const saveAmt = p.mrp > p._price ? Math.round(Number(p.mrp) - Number(p._price)) : 0;
         return `
           <div class="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between shadow-2xs">
             <div>
               <div class="relative aspect-square bg-slate-100">
                 <img src="${p.image_url || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${p.name}" class="w-full h-full object-cover" loading="lazy" />
-                <span class="absolute top-1.5 left-1.5 bg-[#dc2626] text-white text-[10px] font-extrabold px-2 py-0.5 rounded-md shadow-2xs">&darr; ${disc}% OFF</span>
+                <span class="absolute top-1.5 left-1.5 bg-[#dc2626] text-white text-[10px] font-extrabold px-2 py-0.5 rounded-md shadow-2xs">&darr; ${p._disc}% OFF</span>
               </div>
               <div class="p-2.5">
                 <p class="text-[10px] font-bold text-[#2874f0] uppercase">${p.category || "Deal"}</p>
                 <h4 class="text-xs font-bold line-clamp-2 mt-0.5 text-slate-900">${p.name}</h4>
-                <p class="text-[10px] text-slate-500 mt-0.5 truncate">Sizes: ${sizeLabelsText || p.size || "-"}</p>
-                <div class="flex flex-wrap gap-1.5 mt-2">${pills}</div>
+                <p class="text-[10px] text-slate-400 mt-0.5">${p.size || "-"} &bull; ${p.sku || "-"}</p>
               </div>
             </div>
             <div class="px-2.5 pb-2.5">
               <div class="flex items-baseline gap-1.5 mb-0.5">
-                <span class="text-sm font-extrabold text-slate-900">&#8377;${Number(effPrice).toLocaleString("en-IN")}</span>
-                ${p.mrp > effPrice ? `<span class="text-[10px] text-slate-400 line-through">&#8377;${Number(p.mrp).toLocaleString("en-IN")}</span>` : ""}
+                <span class="text-sm font-extrabold text-slate-900">&#8377;${Number(p._price).toLocaleString("en-IN")}</span>
+                ${p.mrp > p._price ? `<span class="text-[10px] text-slate-400 line-through">&#8377;${Number(p.mrp).toLocaleString("en-IN")}</span>` : ""}
               </div>
               ${saveAmt > 0 ? `<p class="text-[10px] font-bold text-emerald-700 mb-1.5">You save &#8377;${saveAmt.toLocaleString("en-IN")}</p>` : `<div class="mb-1.5"></div>`}
-              <button onclick="addGroupToCart('${grp.encKey}', event, 'discount')" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-bold py-1.5 rounded-lg">
+              <button onclick="addToCart('${p.id}'); closeDiscountPage();" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-bold py-1.5 rounded-lg">
                 Add to Cart
               </button>
             </div>
@@ -2333,7 +2313,6 @@
     }
 
     function renderMobileAccessories(subFilter = "all") {
-      activeMobileAccFilter = subFilter;
       document.querySelectorAll(".acc-chip").forEach(btn => {
         const active = btn.getAttribute("data-acc-filter") === subFilter;
         btn.className = active
@@ -2360,11 +2339,10 @@
         });
       }
 
-      const groups = buildGroupedCatalog(list);
-      document.getElementById("mobile-acc-count-label").textContent = `${groups.length} mobile accessories available`;
+      document.getElementById("mobile-acc-count-label").textContent = `${list.length} mobile accessories available`;
 
       const grid = document.getElementById("mobile-accessories-grid");
-      if (!groups.length) {
+      if (!list.length) {
         grid.innerHTML = `
           <div class="col-span-full text-center py-12 space-y-2">
             <p class="text-slate-600 text-sm font-bold">No mobile accessories match this filter right now.</p>
@@ -2377,11 +2355,9 @@
         return;
       }
 
-      grid.innerHTML = groups.map(grp => {
-        const p = grp.activeProduct || grp.representative;
+      grid.innerHTML = list.map(p => {
         const disc = getProductDiscount(p);
         const effPrice = getEffectiveProductPrice(p);
-        const { sizeLabelsText, pills } = renderSizePillsHtml(grp);
         return `
           <div class="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between shadow-2xs">
             <div>
@@ -2392,8 +2368,7 @@
               <div class="p-2.5">
                 <p class="text-[10px] font-bold text-[#2874f0] uppercase">${p.category || "Mobile Accessories"}</p>
                 <h4 class="text-xs font-bold line-clamp-2 mt-0.5 text-slate-900">${p.name}</h4>
-                <p class="text-[10px] text-slate-500 mt-0.5 truncate">Sizes: ${sizeLabelsText || p.size || "-"}</p>
-                <div class="flex flex-wrap gap-1.5 mt-2">${pills}</div>
+                <p class="text-[10px] text-slate-400 mt-0.5">${p.size || "-"} &bull; ${p.sku || "-"}</p>
               </div>
             </div>
             <div class="px-2.5 pb-2.5">
@@ -2401,7 +2376,7 @@
                 <span class="text-sm font-extrabold text-slate-900">&#8377;${Number(effPrice).toLocaleString("en-IN")}</span>
                 ${p.mrp > effPrice ? `<span class="text-[10px] text-slate-400 line-through">&#8377;${Number(p.mrp).toLocaleString("en-IN")}</span>` : ""}
               </div>
-              <button onclick="addGroupToCart('${grp.encKey}', event, 'mobile-acc')" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-bold py-1.5 rounded-lg">
+              <button onclick="addToCart('${p.id}'); closeMobileAccessoriesPage();" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-bold py-1.5 rounded-lg">
                 Add to Cart
               </button>
             </div>
@@ -2534,6 +2509,8 @@
       db = window.supabase.createClient(supabaseUrl, supabaseKey, {
         auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
       });
+
+      resumePendingUpiOrderIfAny();
 
       loadSyncedStoreCouponsAndFees(db).then(() => {
         syncCouponChipsUi();
@@ -2827,9 +2804,8 @@
         const disc = getProductDiscount(p);
         const effPrice = p.id ? getEffectiveProductPrice(p) : p.price;
         const priceText = typeof effPrice === "number" ? `₹${effPrice.toLocaleString("en-IN")}` : effPrice;
-        const grpKey = p.id ? encodeURIComponent(normalizeGroupKey(p)) : "";
         return `
-          <div ${p.id ? `onclick="addGroupToCart('${grpKey}', event)"` : ""} class="min-w-[122px] max-w-[122px] bg-white text-slate-900 rounded-xl p-1.5 cursor-pointer shrink-0 shadow-xs">
+          <div ${p.id ? `onclick="addToCart('${p.id}')"` : ""} class="min-w-[122px] max-w-[122px] bg-white text-slate-900 rounded-xl p-1.5 cursor-pointer shrink-0 shadow-xs">
             <div class="relative aspect-square rounded-lg overflow-hidden bg-slate-100">
               <img src="${p.image_url || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${p.name}" class="w-full h-full object-cover" />
               ${disc > 0 ? `<span class="absolute top-1.5 left-1.5 bg-[#2874f0] text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded">&darr;${disc}%</span>` : ""}
@@ -2862,7 +2838,23 @@
         const merch = getAdminProductMerch(p);
         const effPrice = getEffectiveProductPrice(p);
         const strikeMrp = merch.special_discount > 0 ? Math.max(Number(p.mrp || 0), Number(p.price || 0)) : Number(p.mrp || 0);
-        const { sizeLabelsText, pills: sizePillsHtml } = renderSizePillsHtml(grp);
+        const sizeLabelsText = (grp.sizes || []).map(s => s.label).join(", ");
+        const sizePillsHtml = (grp.sizes || []).map(sz => {
+          const isSelected = sz.label === grp.activeSizeLabel;
+          const baseCls = isSelected
+            ? "bg-[#2874f0] text-white border-[#2874f0] shadow-xs"
+            : "bg-white text-slate-700 border-slate-300 hover:border-[#2874f0]";
+          const stockCls = sz.inStock ? "" : "line-through opacity-45";
+          const safeLbl = String(sz.label).replace(/'/g, "\\'");
+          return `
+            <button
+              type="button"
+              onclick="selectGroupSize('${grp.encKey}', '${safeLbl}', event)"
+              class="min-w-[34px] px-2.5 py-1 rounded-full border text-[11px] font-bold leading-none transition ${baseCls} ${stockCls}">
+              ${sz.label}
+            </button>
+          `;
+        }).join("");
 
         return `
           <div class="border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between bg-white">
@@ -2896,12 +2888,12 @@
     }
 
     function addToCart(id) {
-      const p = allProducts.find(x => x.id === id);
+      const p = allProducts.find(x => String(x.id) === String(id));
       if (!p) return;
       const effPrice = getEffectiveProductPrice(p);
-      const chosenSize = p.size || "";
+      const chosenSize = normalizeSizeLabel(p.size);
       const cartKey = `${p.id}::${chosenSize}`;
-      const found = cart.find(i => (i._cartKey || `${i.id}::${i.size || ""}`) === cartKey);
+      const found = cart.find(i => (i._cartKey || `${i.id}::${normalizeSizeLabel(i.size)}`) === cartKey);
       if (found) found.qty += 1;
       else cart.push({
         _cartKey: cartKey,
@@ -2914,12 +2906,12 @@
     }
 
     function changeQty(keyOrId, d) {
-      const item = cart.find(i => (i._cartKey || `${i.id}::${i.size || ""}`) === keyOrId || i.id === keyOrId);
+      const item = cart.find(i => (i._cartKey || `${i.id}::${normalizeSizeLabel(i.size)}`) === keyOrId || i.id === keyOrId);
       if (!item) return;
       item.qty += d;
       if (item.qty <= 0) {
-        const targetKey = item._cartKey || `${item.id}::${item.size || ""}`;
-        cart = cart.filter(i => (i._cartKey || `${i.id}::${i.size || ""}`) !== targetKey);
+        const targetKey = item._cartKey || `${item.id}::${normalizeSizeLabel(item.size)}`;
+        cart = cart.filter(i => (i._cartKey || `${i.id}::${normalizeSizeLabel(i.size)}`) !== targetKey);
       }
       saveCart();
     }
@@ -2941,7 +2933,7 @@
       }
       footer.classList.remove("hidden");
       box.innerHTML = cart.map(i => {
-        const ck = (i._cartKey || `${i.id}::${i.size || ""}`).replace(/'/g, "\\'");
+        const ck = (i._cartKey || `${i.id}::${normalizeSizeLabel(i.size)}`).replace(/'/g, "\\'");
         return `
         <div class="flex items-center gap-3 border rounded-xl p-2.5">
           <img src="${i.image_url || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-14 h-14 rounded-lg object-cover" />
@@ -3383,15 +3375,16 @@
       upiCountdownInterval = null;
     }
 
-    function openUpiConfirmModal(orderPayload) {
+    function openUpiConfirmModal(orderPayload, initialSeconds = 180) {
       pendingUpiOrder = orderPayload;
+      savePendingUpiOrderStorage(orderPayload);
       document.getElementById("upi-confirm-order-no").textContent = orderPayload.order_number;
       document.getElementById("upi-confirm-amount").textContent = `₹${Number(orderPayload.total_amount).toLocaleString("en-IN")}`;
       document.getElementById("upi-confirm-modal").classList.remove("hidden");
       syncBodyScrollLock();
 
       clearUpiWatchers();
-      let leftSec = 180;
+      let leftSec = Math.max(1, Number(initialSeconds) || 180);
       const timerEl = document.getElementById("upi-confirm-timer");
       const paint = () => {
         const m = String(Math.floor(leftSec / 60)).padStart(2, "0");
@@ -3407,13 +3400,14 @@
 
       upiWatchTimer = setTimeout(() => {
         cancelPendingUpiOrder("UPI timeout - payment not received");
-      }, 180000);
+      }, leftSec * 1000);
     }
 
     async function confirmPendingUpiOrder() {
       const orderPayload = pendingUpiOrder;
       if (!orderPayload) return;
       clearUpiWatchers();
+      clearPendingUpiOrderStorage();
       document.getElementById("upi-confirm-modal").classList.add("hidden");
       syncBodyScrollLock();
 
@@ -3456,6 +3450,7 @@
       const orderPayload = pendingUpiOrder;
       if (!orderPayload) return;
       clearUpiWatchers();
+      clearPendingUpiOrderStorage();
       document.getElementById("upi-confirm-modal").classList.add("hidden");
       syncBodyScrollLock();
 
@@ -3585,7 +3580,7 @@
           delete dbPayload.gift_voucher_code;
           delete dbPayload.gift_voucher_discount;
           delete dbPayload._voucherObj;
-          const { error } = await db.from("orders").insert([dbPayload]);
+          const { error } = await insertOrderWithSchemaFallback(dbPayload);
           if (error) return showEbuyToast(error.message, "error");
 
           cart = [];
@@ -3594,7 +3589,7 @@
 
           const upiId = SUPABASE_CONFIG?.UPI_ID || "8882489089-2@axl";
           const upiName = SUPABASE_CONFIG?.UPI_NAME || "eBuy.in";
-          openUpiConfirmModal(payload);
+          openUpiConfirmModal(payload, 180);
           window.location.href = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(upiName)}&am=${payload.total_amount}&cu=INR&tn=${encodeURIComponent(payload.order_number)}`;
           return;
         }
@@ -3606,7 +3601,7 @@
         delete dbPayload.gift_voucher_code;
         delete dbPayload.gift_voucher_discount;
         delete dbPayload._voucherObj;
-        const { error } = await db.from("orders").insert([dbPayload]);
+        const { error } = await insertOrderWithSchemaFallback(dbPayload);
         if (error) return showEbuyToast(error.message, "error");
 
         if (payload.coupon_code) {
