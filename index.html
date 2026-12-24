@@ -913,6 +913,8 @@
     let appliedCoupon = null;
     let appliedGiftVoucher = null;
     let couponUsageMap = readJsonSafe(COUPON_USAGE_STORAGE_KEY, {});
+    let activeDiscountMin = 1;
+    let activeMobileAccFilter = "all";
 
     /* ==================== 2ND-PHOTO STYLE SIZE GROUPING & SELECTION ==================== */
     const selectedSizeByGroup = {};
@@ -1007,14 +1009,24 @@
       return groups;
     }
 
+    function rerenderAllProductViews() {
+      applyProductFilters();
+      if (!document.getElementById("discount-modal")?.classList.contains("hidden")) {
+        renderDiscountProducts(activeDiscountMin);
+      }
+      if (!document.getElementById("mobile-accessories-modal")?.classList.contains("hidden")) {
+        renderMobileAccessories(activeMobileAccFilter);
+      }
+    }
+
     function selectGroupSize(encodedKey, sizeLabel, e) {
       if (e) { e.preventDefault(); e.stopPropagation(); }
       const key = decodeURIComponent(encodedKey);
       selectedSizeByGroup[key] = sizeLabel;
-      applyProductFilters();
+      rerenderAllProductViews();
     }
 
-    function addGroupToCart(encodedKey, e) {
+    function addGroupToCart(encodedKey, e, closeModalId = "") {
       if (e) { e.preventDefault(); e.stopPropagation(); }
       const grp = groupedCatalogMap.get(encodedKey) || groupedCatalogMap.get(decodeURIComponent(encodedKey));
       const p = grp?.activeProduct || grp?.representative;
@@ -1042,7 +1054,30 @@
         });
       }
       saveCart();
+      if (closeModalId === "discount") closeDiscountPage();
+      if (closeModalId === "mobile-acc") closeMobileAccessoriesPage();
       toggleCart(true);
+    }
+
+    function renderSizePillsHtml(grp) {
+      const sizeLabelsText = (grp.sizes || []).map(s => s.label).join(", ");
+      const pills = (grp.sizes || []).map(sz => {
+        const isSelected = sz.label === grp.activeSizeLabel;
+        const baseCls = isSelected
+          ? "bg-[#2874f0] text-white border-[#2874f0] shadow-xs"
+          : "bg-white text-slate-700 border-slate-300 hover:border-[#2874f0]";
+        const stockCls = sz.inStock ? "" : "line-through opacity-45";
+        const safeLbl = String(sz.label).replace(/'/g, "\\'");
+        return `
+          <button
+            type="button"
+            onclick="selectGroupSize('${grp.encKey}', '${safeLbl}', event)"
+            class="min-w-[34px] px-2.5 py-1 rounded-full border text-[11px] font-bold leading-none transition ${baseCls} ${stockCls}">
+            ${sz.label}
+          </button>
+        `;
+      }).join("");
+      return { sizeLabelsText, pills };
     }
 
     function clearFieldMissingHighlight(e) {
@@ -2228,6 +2263,7 @@
     }
 
     function renderDiscountProducts(minPercent = 1) {
+      activeDiscountMin = minPercent;
       document.querySelectorAll(".disc-chip").forEach(btn => {
         const active = Number(btn.getAttribute("data-disc-min")) === minPercent;
         btn.className = active
@@ -2240,36 +2276,42 @@
         .filter(p => p._disc >= minPercent)
         .sort((a, b) => b._disc - a._disc);
 
-      document.getElementById("discount-count-label").textContent = `${deals.length} discounted items available`;
+      const groups = buildGroupedCatalog(deals);
+      document.getElementById("discount-count-label").textContent = `${groups.length} discounted items available`;
 
       const grid = document.getElementById("discount-products-grid");
-      if (!deals.length) {
+      if (!groups.length) {
         grid.innerHTML = `<div class="col-span-full text-center py-12 text-slate-500 text-sm font-semibold">No products are available in this range (${minPercent}%+ OFF) right now.</div>`;
         return;
       }
 
-      grid.innerHTML = deals.map(p => {
-        const saveAmt = p.mrp > p._price ? Math.round(Number(p.mrp) - Number(p._price)) : 0;
+      grid.innerHTML = groups.map(grp => {
+        const p = grp.activeProduct || grp.representative;
+        const disc = getProductDiscount(p);
+        const effPrice = getEffectiveProductPrice(p);
+        const saveAmt = p.mrp > effPrice ? Math.round(Number(p.mrp) - Number(effPrice)) : 0;
+        const { sizeLabelsText, pills } = renderSizePillsHtml(grp);
         return `
           <div class="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between shadow-2xs">
             <div>
               <div class="relative aspect-square bg-slate-100">
                 <img src="${p.image_url || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${p.name}" class="w-full h-full object-cover" loading="lazy" />
-                <span class="absolute top-1.5 left-1.5 bg-[#dc2626] text-white text-[10px] font-extrabold px-2 py-0.5 rounded-md shadow-2xs">&darr; ${p._disc}% OFF</span>
+                <span class="absolute top-1.5 left-1.5 bg-[#dc2626] text-white text-[10px] font-extrabold px-2 py-0.5 rounded-md shadow-2xs">&darr; ${disc}% OFF</span>
               </div>
               <div class="p-2.5">
                 <p class="text-[10px] font-bold text-[#2874f0] uppercase">${p.category || "Deal"}</p>
                 <h4 class="text-xs font-bold line-clamp-2 mt-0.5 text-slate-900">${p.name}</h4>
-                <p class="text-[10px] text-slate-400 mt-0.5">${p.size || "-"} &bull; ${p.sku || "-"}</p>
+                <p class="text-[10px] text-slate-500 mt-0.5 truncate">Sizes: ${sizeLabelsText || p.size || "-"}</p>
+                <div class="flex flex-wrap gap-1.5 mt-2">${pills}</div>
               </div>
             </div>
             <div class="px-2.5 pb-2.5">
               <div class="flex items-baseline gap-1.5 mb-0.5">
-                <span class="text-sm font-extrabold text-slate-900">&#8377;${Number(p._price).toLocaleString("en-IN")}</span>
-                ${p.mrp > p._price ? `<span class="text-[10px] text-slate-400 line-through">&#8377;${Number(p.mrp).toLocaleString("en-IN")}</span>` : ""}
+                <span class="text-sm font-extrabold text-slate-900">&#8377;${Number(effPrice).toLocaleString("en-IN")}</span>
+                ${p.mrp > effPrice ? `<span class="text-[10px] text-slate-400 line-through">&#8377;${Number(p.mrp).toLocaleString("en-IN")}</span>` : ""}
               </div>
               ${saveAmt > 0 ? `<p class="text-[10px] font-bold text-emerald-700 mb-1.5">You save &#8377;${saveAmt.toLocaleString("en-IN")}</p>` : `<div class="mb-1.5"></div>`}
-              <button onclick="addToCart('${p.id}'); closeDiscountPage();" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-bold py-1.5 rounded-lg">
+              <button onclick="addGroupToCart('${grp.encKey}', event, 'discount')" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-bold py-1.5 rounded-lg">
                 Add to Cart
               </button>
             </div>
@@ -2291,6 +2333,7 @@
     }
 
     function renderMobileAccessories(subFilter = "all") {
+      activeMobileAccFilter = subFilter;
       document.querySelectorAll(".acc-chip").forEach(btn => {
         const active = btn.getAttribute("data-acc-filter") === subFilter;
         btn.className = active
@@ -2317,10 +2360,11 @@
         });
       }
 
-      document.getElementById("mobile-acc-count-label").textContent = `${list.length} mobile accessories available`;
+      const groups = buildGroupedCatalog(list);
+      document.getElementById("mobile-acc-count-label").textContent = `${groups.length} mobile accessories available`;
 
       const grid = document.getElementById("mobile-accessories-grid");
-      if (!list.length) {
+      if (!groups.length) {
         grid.innerHTML = `
           <div class="col-span-full text-center py-12 space-y-2">
             <p class="text-slate-600 text-sm font-bold">No mobile accessories match this filter right now.</p>
@@ -2333,9 +2377,11 @@
         return;
       }
 
-      grid.innerHTML = list.map(p => {
+      grid.innerHTML = groups.map(grp => {
+        const p = grp.activeProduct || grp.representative;
         const disc = getProductDiscount(p);
         const effPrice = getEffectiveProductPrice(p);
+        const { sizeLabelsText, pills } = renderSizePillsHtml(grp);
         return `
           <div class="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between shadow-2xs">
             <div>
@@ -2346,7 +2392,8 @@
               <div class="p-2.5">
                 <p class="text-[10px] font-bold text-[#2874f0] uppercase">${p.category || "Mobile Accessories"}</p>
                 <h4 class="text-xs font-bold line-clamp-2 mt-0.5 text-slate-900">${p.name}</h4>
-                <p class="text-[10px] text-slate-400 mt-0.5">${p.size || "-"} &bull; ${p.sku || "-"}</p>
+                <p class="text-[10px] text-slate-500 mt-0.5 truncate">Sizes: ${sizeLabelsText || p.size || "-"}</p>
+                <div class="flex flex-wrap gap-1.5 mt-2">${pills}</div>
               </div>
             </div>
             <div class="px-2.5 pb-2.5">
@@ -2354,7 +2401,7 @@
                 <span class="text-sm font-extrabold text-slate-900">&#8377;${Number(effPrice).toLocaleString("en-IN")}</span>
                 ${p.mrp > effPrice ? `<span class="text-[10px] text-slate-400 line-through">&#8377;${Number(p.mrp).toLocaleString("en-IN")}</span>` : ""}
               </div>
-              <button onclick="addToCart('${p.id}'); closeMobileAccessoriesPage();" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-bold py-1.5 rounded-lg">
+              <button onclick="addGroupToCart('${grp.encKey}', event, 'mobile-acc')" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-bold py-1.5 rounded-lg">
                 Add to Cart
               </button>
             </div>
@@ -2780,8 +2827,9 @@
         const disc = getProductDiscount(p);
         const effPrice = p.id ? getEffectiveProductPrice(p) : p.price;
         const priceText = typeof effPrice === "number" ? `₹${effPrice.toLocaleString("en-IN")}` : effPrice;
+        const grpKey = p.id ? encodeURIComponent(normalizeGroupKey(p)) : "";
         return `
-          <div ${p.id ? `onclick="addToCart('${p.id}')"` : ""} class="min-w-[122px] max-w-[122px] bg-white text-slate-900 rounded-xl p-1.5 cursor-pointer shrink-0 shadow-xs">
+          <div ${p.id ? `onclick="addGroupToCart('${grpKey}', event)"` : ""} class="min-w-[122px] max-w-[122px] bg-white text-slate-900 rounded-xl p-1.5 cursor-pointer shrink-0 shadow-xs">
             <div class="relative aspect-square rounded-lg overflow-hidden bg-slate-100">
               <img src="${p.image_url || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${p.name}" class="w-full h-full object-cover" />
               ${disc > 0 ? `<span class="absolute top-1.5 left-1.5 bg-[#2874f0] text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded">&darr;${disc}%</span>` : ""}
@@ -2814,23 +2862,7 @@
         const merch = getAdminProductMerch(p);
         const effPrice = getEffectiveProductPrice(p);
         const strikeMrp = merch.special_discount > 0 ? Math.max(Number(p.mrp || 0), Number(p.price || 0)) : Number(p.mrp || 0);
-        const sizeLabelsText = (grp.sizes || []).map(s => s.label).join(", ");
-        const sizePillsHtml = (grp.sizes || []).map(sz => {
-          const isSelected = sz.label === grp.activeSizeLabel;
-          const baseCls = isSelected
-            ? "bg-[#2874f0] text-white border-[#2874f0] shadow-xs"
-            : "bg-white text-slate-700 border-slate-300 hover:border-[#2874f0]";
-          const stockCls = sz.inStock ? "" : "line-through opacity-45";
-          const safeLbl = String(sz.label).replace(/'/g, "\\'");
-          return `
-            <button
-              type="button"
-              onclick="selectGroupSize('${grp.encKey}', '${safeLbl}', event)"
-              class="min-w-[34px] px-2.5 py-1 rounded-full border text-[11px] font-bold leading-none transition ${baseCls} ${stockCls}">
-              ${sz.label}
-            </button>
-          `;
-        }).join("");
+        const { sizeLabelsText, pills: sizePillsHtml } = renderSizePillsHtml(grp);
 
         return `
           <div class="border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between bg-white">
