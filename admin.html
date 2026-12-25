@@ -50,8 +50,8 @@
       display: none !important;
     }
     .size-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-    .size-pill { padding: 2px 8px; border: 1px solid #cbd5e1; border-radius: 999px; font-size: 11px; font-weight: 700; background: #fff; color: #0f172a; }
-    .size-pill.is-out { opacity: 0.45; text-decoration: line-through; }
+    .size-pill { padding: 2px 9px; border: 1px solid #cbd5e1; border-radius: 999px; font-size: 11px; font-weight: 800; background: #fff; color: #0f172a; }
+    .size-pill.is-out { color: #94a3b8; border-color: #cbd5e1; background: #f8fafc; text-decoration: line-through; text-decoration-color: #94a3b8; text-decoration-thickness: 1.5px; }
   </style>
 </head>
 <body class="text-slate-900 pb-14">
@@ -198,7 +198,7 @@
         <form id="add-product-form" onsubmit="addSingleProduct(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <input id="p-name" type="text" required placeholder="Product Name *" class="sm:col-span-2 w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
           <input id="p-category" type="text" required placeholder="Category (e.g. Fashion) *" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
-          <input id="p-size" type="text" placeholder="Size (e.g. S,M,L,XL or UK 8)" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
+          <input id="p-size" type="text" placeholder="Size (e.g. 39,40,42,44,46 or S,M,L)" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
           <input id="p-uan" type="text" placeholder="UAN Code" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
           <input id="p-sku" type="text" placeholder="SKU" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
           <input id="p-article" type="text" placeholder="Article No" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#2874f0]" />
@@ -507,7 +507,7 @@
       <div class="px-5 py-3.5 bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white flex items-center justify-between shrink-0">
         <div>
           <h3 class="text-base font-extrabold">Edit Product</h3>
-          <p class="text-[11px] text-blue-100">Image, Best Seller, Special Discount, Rating &amp; Stock update karein</p>
+          <p class="text-[11px] text-blue-100">Exact size qty (0 = Out of Stock), image, discount &amp; rating update karein</p>
         </div>
         <button type="button" onclick="closeEditProductModal()" class="text-2xl leading-none text-white/80 hover:text-white">&times;</button>
       </div>
@@ -555,8 +555,8 @@
         <div class="space-y-2">
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <div>
-              <label class="font-bold text-slate-700">Sizes &amp; Auto Qty Rows</label>
-              <span class="text-[10px] text-slate-500 ml-1">(e.g. S, M, L ya S:2, M:3 likhne par auto row &amp; qty)</span>
+              <label class="font-bold text-slate-700">Sizes &amp; Exact Qty Rows</label>
+              <span class="text-[10px] text-slate-500 ml-1">(0 = Out of Stock, 1 = 1 qty • e.g. 39:0, 40:1)</span>
             </div>
             <button type="button" onclick="addEditSizeRow('', 1)" class="px-2.5 py-1 rounded-lg bg-[#2874f0] hover:bg-blue-700 text-white text-[11px] font-extrabold">
               + Add Size Row
@@ -686,6 +686,7 @@
     const PRODUCTS_CACHE_KEY = "ebuy_admin_products_cache_v1";
     const ALERT_SOUND_KEY = "ebuy_admin_alert_sound_v1";
     const SEEN_ORDERS_KEY = "ebuy_admin_seen_orders_v1";
+    const DEDUCTED_ORDERS_KEY = "ebuy_admin_stock_deducted_orders_v1";
     const ALERT_SEQ_KEY = "ebuy_admin_alert_seq_v1";
     const COUPONS_KEY = "ebuy_store_coupons_v1";
     const FEES_KEY = "ebuy_store_fees_v1";
@@ -726,6 +727,7 @@
     let customerReviewsMap = JSON.parse(localStorage.getItem(CUSTOMER_REVIEWS_KEY) || "{}");
     let alertSoundEnabled = localStorage.getItem(ALERT_SOUND_KEY) !== "0";
     let seenOrderSet = new Set(JSON.parse(localStorage.getItem(SEEN_ORDERS_KEY) || "[]"));
+    let deductedOrderSet = new Set(JSON.parse(localStorage.getItem(DEDUCTED_ORDERS_KEY) || "[]"));
     let ordersRealtimeChannel = null;
     let ordersPollTimer = null;
     let realtimeRetryTimer = null;
@@ -757,6 +759,35 @@
       return String(p?.id || p?.name || "").trim().toUpperCase();
     }
 
+    function normalizeSizeStockMap(rawMap, sizeList = [], totalStock = 0) {
+      const map = {};
+      if (rawMap && typeof rawMap === "object" && !Array.isArray(rawMap)) {
+        for (const [k, v] of Object.entries(rawMap)) {
+          const sz = String(k || "").trim().toUpperCase();
+          if (!sz) continue;
+          map[sz] = parseStockQty(v);
+        }
+      }
+      const tokens = parseSizesArray(sizeList);
+      if (tokens.length && !Object.keys(map).length) {
+        const base = Math.floor(parseStockQty(totalStock) / tokens.length);
+        const rem = parseStockQty(totalStock) - base * tokens.length;
+        tokens.forEach((sz, idx) => { map[sz] = base + (idx === 0 ? rem : 0); });
+      }
+      return map;
+    }
+
+    function getProductSizeStockMap(p) {
+      const meta = parseMetadataObject(p);
+      const local = catalogMetaMap[String(p?.id || "")] || {};
+      const raw = (local?.size_stock && Object.keys(local.size_stock).length)
+        ? local.size_stock
+        : ((meta?.size_stock && Object.keys(meta.size_stock).length)
+          ? meta.size_stock
+          : (p?.size_stock || {}));
+      return normalizeSizeStockMap(raw, p?.size, p?.stock_qty);
+    }
+
     function groupAdminProductsByArticle(rows) {
       const map = new Map();
       for (const r of (rows || [])) {
@@ -774,10 +805,15 @@
         const entry = map.get(key);
         entry._variantCount += 1;
         const qty = parseStockQty(r.stock_qty);
+        const sizeMap = getProductSizeStockMap(r);
         const tokens = parseSizesArray(r.size);
-        for (const sz of tokens) {
-          const prev = entry._sizesMap.get(sz) || 0;
-          entry._sizesMap.set(sz, prev + qty);
+        const allSizes = Object.keys(sizeMap).length ? Object.keys(sizeMap) : tokens;
+        for (const sz of allSizes) {
+          const szQty = Object.prototype.hasOwnProperty.call(sizeMap, sz)
+            ? parseStockQty(sizeMap[sz])
+            : qty;
+          const prev = entry._sizesMap.get(sz);
+          entry._sizesMap.set(sz, prev === undefined ? szQty : Math.max(prev, szQty));
         }
       }
       return Array.from(map.values()).map(item => {
@@ -808,6 +844,87 @@
     function getOrderItemQty(item) {
       const q = Number(item?.qty ?? 1);
       return Number.isFinite(q) && q > 0 ? q : 1;
+    }
+
+    async function applyOrderInventoryDelta(orderObj, mode = "deduct") {
+      if (!orderObj || !Array.isArray(orderObj.items) || !orderObj.items.length) return;
+      const orderKey = String(orderObj.order_number || orderObj.id || "");
+      const status = String(orderObj.order_status || "");
+      if (mode === "deduct") {
+        if (status === "Pending Payment" || status === "Cancelled") return;
+        if (orderObj.stock_deducted === true || (orderKey && deductedOrderSet.has(orderKey))) return;
+      }
+
+      let changed = false;
+      for (const item of orderObj.items) {
+        const qty = getOrderItemQty(item);
+        const sz = String(item?.size || "").trim().toUpperCase();
+        const artKey = String(item?.article || item?.article_code || item?.sku || "").trim().toUpperCase();
+        const prodId = item?.product_id || item?.id;
+
+        const matchingProds = adminProducts.filter((p) => {
+          if (prodId && String(p.id) === String(prodId)) return true;
+          const pKey = normalizeAdminArticleKey(p);
+          return artKey && pKey === artKey;
+        });
+
+        for (const p of matchingProds) {
+          const sizeMap = getProductSizeStockMap(p);
+          const currentTotal = parseStockQty(p.stock_qty);
+          let nextTotal = currentTotal;
+
+          if (sz && Object.keys(sizeMap).length) {
+            const matchedKey = Object.keys(sizeMap).find((k) => k.toUpperCase() === sz) || sz;
+            const prevSzQty = parseStockQty(sizeMap[matchedKey]);
+            const nextSzQty = mode === "restore"
+              ? prevSzQty + qty
+              : Math.max(0, prevSzQty - qty);
+            sizeMap[matchedKey] = nextSzQty;
+            nextTotal = Object.values(sizeMap).reduce((s, v) => s + parseStockQty(v), 0);
+          } else {
+            nextTotal = mode === "restore"
+              ? currentTotal + qty
+              : Math.max(0, currentTotal - qty);
+          }
+
+          const merch = getProductMerchMeta(p);
+          saveProductMerchMeta(p.id, { ...merch, size_stock: sizeMap });
+          p.stock_qty = nextTotal;
+          p.in_stock = nextTotal > 0;
+          const mergedMeta = { ...parseMetadataObject(p), ...merch, size_stock: sizeMap };
+          p.metadata = mergedMeta;
+          changed = true;
+
+          if (db && p.id !== undefined) {
+            try {
+              const { error } = await db
+                .from("products")
+                .update({ stock_qty: nextTotal, in_stock: nextTotal > 0, metadata: mergedMeta })
+                .eq("id", p.id);
+              if (error && /column|metadata/i.test(error.message || "")) {
+                await db.from("products").update({ stock_qty: nextTotal, in_stock: nextTotal > 0 }).eq("id", p.id);
+              }
+            } catch (_e) {}
+          }
+        }
+      }
+
+      if (changed) {
+        writeCache(PRODUCTS_CACHE_KEY, adminProducts);
+        if (mode === "deduct" && orderKey) {
+          deductedOrderSet.add(orderKey);
+          localStorage.setItem(DEDUCTED_ORDERS_KEY, JSON.stringify([...deductedOrderSet].slice(-500)));
+          orderObj.stock_deducted = true;
+          if (db && orderObj.order_number) {
+            try { await db.from("orders").update({ stock_deducted: true }).eq("order_number", orderObj.order_number); } catch (_e) {}
+          }
+        } else if (mode === "restore" && orderKey) {
+          deductedOrderSet.delete(orderKey);
+          localStorage.setItem(DEDUCTED_ORDERS_KEY, JSON.stringify([...deductedOrderSet].slice(-500)));
+          orderObj.stock_deducted = false;
+        }
+        if (isUnlocked) renderAdminProducts();
+      }
     }
 
     /* ---------------- COUPONS & FEES ---------------- */
@@ -1319,6 +1436,8 @@
       }
 
       adminOrders = [newOrder, ...adminOrders.filter(o => String(o.order_number) !== String(newOrder.order_number))];
+      await applyOrderInventoryDelta(newOrder, "deduct");
+
       if (status !== "Cancelled" && !getOrderRider(newOrder).rider_name) {
         await persistOrderRider(newOrder.order_number, pickNextAutoRider());
       } else {
@@ -1386,6 +1505,8 @@
           if (next?.order_status === "Placed" && prev?.order_status !== "Placed") {
             seenOrderSet.delete(`${next.order_number}:PENDING`);
             handleIncomingOrder(next, "realtime");
+          } else if (next?.order_status === "Cancelled" && prev?.order_status !== "Cancelled") {
+            applyOrderInventoryDelta(next, "restore");
           }
         })
         .subscribe((status) => {
@@ -1476,15 +1597,23 @@
       const specialDiscount = Number(p?.special_discount ?? meta?.special_discount ?? local?.special_discount ?? 0) || 0;
       const rating = Number(p?.admin_rating ?? meta?.admin_rating ?? local?.admin_rating ?? 0) || 0;
       const comment = String(p?.admin_comment ?? meta?.admin_comment ?? local?.admin_comment ?? "").trim();
-      return { best_seller: bestSeller, special_discount: specialDiscount, admin_rating: rating, admin_comment: comment };
+      const sizeStock = normalizeSizeStockMap(
+        (local?.size_stock && Object.keys(local.size_stock).length) ? local.size_stock : (meta?.size_stock || p?.size_stock || {}),
+        p?.size,
+        p?.stock_qty
+      );
+      return { best_seller: bestSeller, special_discount: specialDiscount, admin_rating: rating, admin_comment: comment, size_stock: sizeStock };
     }
 
     function saveProductMerchMeta(productId, merchMeta) {
+      const prev = catalogMetaMap[String(productId)] || {};
       catalogMetaMap[String(productId)] = {
+        ...prev,
         best_seller: Boolean(merchMeta.best_seller),
         special_discount: Math.max(0, Math.min(95, Number(merchMeta.special_discount || 0))),
         admin_rating: Math.max(0, Math.min(5, Number(merchMeta.admin_rating || 0))),
         admin_comment: String(merchMeta.admin_comment || "").trim(),
+        size_stock: normalizeSizeStockMap(merchMeta.size_stock ?? prev.size_stock ?? {}),
         updated_at: Date.now()
       };
       localStorage.setItem(CATALOG_META_KEY, JSON.stringify(catalogMetaMap));
@@ -1573,9 +1702,9 @@
       const list = Array.isArray(rows) && rows.length ? rows : [{ size: "", stock_qty: 1 }];
       container.innerHTML = list.map((r) => `
         <div class="ep-size-row flex items-center gap-2">
-          <input type="text" value="${escapeHtml(r.size ?? "")}" placeholder="Size (e.g. S, M, L or S:2)" oninput="handleSmartSizeRowInput(this)"
+          <input type="text" value="${escapeHtml(r.size ?? "")}" placeholder="Size (e.g. 39, 40, 42 or 39:0)" oninput="handleSmartSizeRowInput(this)"
             class="ep-row-size flex-1 px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" />
-          <input type="number" min="0" step="1" data-auto-qty="${r.stock_qty === undefined ? "1" : "0"}" value="${parseStockQty(r.stock_qty ?? r.qty ?? 1)}" placeholder="Qty" oninput="markManualQty(this); syncSizeFieldsFromRows();"
+          <input type="number" min="0" step="1" data-auto-qty="${r.stock_qty === undefined ? "1" : "0"}" value="${parseStockQty(r.stock_qty ?? r.qty ?? 0)}" placeholder="Qty" oninput="markManualQty(this); syncSizeFieldsFromRows();"
             class="ep-row-stock w-24 px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" />
           <button type="button" onclick="removeEditSizeRow(this)" class="px-2.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-extrabold text-xs">
             &times;
@@ -1610,7 +1739,7 @@
             const newRow = document.createElement("div");
             newRow.className = "ep-size-row flex items-center gap-2";
             newRow.innerHTML = `
-              <input type="text" value="${escapeHtml(parsed[i].size)}" placeholder="Size (e.g. S, M, L or S:2)" oninput="handleSmartSizeRowInput(this)"
+              <input type="text" value="${escapeHtml(parsed[i].size)}" placeholder="Size (e.g. 39, 40, 42 or 39:0)" oninput="handleSmartSizeRowInput(this)"
                 class="ep-row-size flex-1 px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" />
               <input type="number" min="0" step="1" data-auto-qty="${parsed[i].hasExplicitQty ? "0" : "1"}" value="${parseStockQty(parsed[i].stock_qty)}" placeholder="Qty" oninput="markManualQty(this); syncSizeFieldsFromRows();"
                 class="ep-row-stock w-24 px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" />
@@ -1646,7 +1775,7 @@
       const row = document.createElement("div");
       row.className = "ep-size-row flex items-center gap-2";
       row.innerHTML = `
-        <input type="text" value="${escapeHtml(sizeVal)}" placeholder="Size (e.g. S, M, L or S:2)" oninput="handleSmartSizeRowInput(this)"
+        <input type="text" value="${escapeHtml(sizeVal)}" placeholder="Size (e.g. 39, 40, 42 or 39:0)" oninput="handleSmartSizeRowInput(this)"
           class="ep-row-size flex-1 px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" />
         <input type="number" min="0" step="1" data-auto-qty="1" value="${parseStockQty(stockVal)}" placeholder="Qty" oninput="markManualQty(this); syncSizeFieldsFromRows();"
           class="ep-row-stock w-24 px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" />
@@ -1674,25 +1803,29 @@
       syncSizeFieldsFromRows();
     }
 
+    function collectSizeRowsMap() {
+      const container = document.getElementById("ep-size-rows");
+      const map = {};
+      if (!container) return map;
+      const rows = Array.from(container.querySelectorAll(".ep-size-row"));
+      for (const r of rows) {
+        const sz = String(r.querySelector(".ep-row-size")?.value || "").trim().toUpperCase();
+        if (!sz) continue;
+        const qtyInp = r.querySelector(".ep-row-stock");
+        const qty = parseStockQty(qtyInp?.value);
+        map[sz] = qty;
+      }
+      return map;
+    }
+
     function syncSizeFieldsFromRows() {
       const container = document.getElementById("ep-size-rows");
       const sizeInput = document.getElementById("ep-size");
       const stockInput = document.getElementById("ep-stock");
       if (!container || !sizeInput || !stockInput) return;
-      const rows = Array.from(container.querySelectorAll(".ep-size-row"));
-      const sizes = [];
-      let totalStock = 0;
-      for (const r of rows) {
-        const sz = String(r.querySelector(".ep-row-size")?.value || "").trim().toUpperCase();
-        const qtyInp = r.querySelector(".ep-row-stock");
-        let qty = parseStockQty(qtyInp?.value);
-        if (sz && qtyInp && qtyInp.dataset.autoQty === "1" && qty === 0) {
-          qty = 1;
-          qtyInp.value = "1";
-        }
-        if (sz && !sizes.includes(sz)) sizes.push(sz);
-        totalStock += qty;
-      }
+      const sizeMap = collectSizeRowsMap();
+      const sizes = Object.keys(sizeMap);
+      const totalStock = sizes.reduce((sum, sz) => sum + parseStockQty(sizeMap[sz]), 0);
       sizeInput.value = sizes.join(", ");
       stockInput.value = String(totalStock);
     }
@@ -1711,15 +1844,19 @@
       document.getElementById("ep-article").value = p.article || "";
       document.getElementById("ep-size").value = p.size || "";
       document.getElementById("ep-stock").value = String(parseStockQty(p.stock_qty));
+
+      const sizeMap = merch.size_stock || {};
       const parsedSizes = parseSizesArray(p.size);
-      const totalStock = parseStockQty(p.stock_qty);
-      if (parsedSizes.length > 1) {
-        const baseQty = Math.max(1, Math.floor(totalStock / parsedSizes.length));
-        const remainder = totalStock - baseQty * parsedSizes.length;
-        renderEditSizeRows(parsedSizes.map((sz, idx) => ({ size: sz, stock_qty: baseQty + (idx === 0 ? remainder : 0) })));
+      const keys = parsedSizes.length ? parsedSizes : Object.keys(sizeMap);
+      if (keys.length) {
+        renderEditSizeRows(keys.map((sz) => ({
+          size: sz,
+          stock_qty: Object.prototype.hasOwnProperty.call(sizeMap, sz) ? parseStockQty(sizeMap[sz]) : 0
+        })));
       } else {
-        renderEditSizeRows([{ size: parsedSizes[0] || String(p.size || "").trim(), stock_qty: totalStock }]);
+        renderEditSizeRows([{ size: String(p.size || "").trim(), stock_qty: parseStockQty(p.stock_qty) }]);
       }
+
       document.getElementById("ep-mrp").value = Number(p.mrp || p.price || 0);
       document.getElementById("ep-price").value = Number(p.price || 0);
       document.getElementById("ep-bestseller").checked = merch.best_seller;
@@ -1758,15 +1895,19 @@
       btn.disabled = true; btn.textContent = "Saving...";
       const id = document.getElementById("ep-id").value;
       const existing = adminProducts.find((item) => String(item.id) === String(id)) || {};
+      const sizeStockMap = collectSizeRowsMap();
       const mrp = Number(document.getElementById("ep-mrp").value || 0);
       const price = Number(document.getElementById("ep-price").value || 0);
-      const stock_qty = parseStockQty(document.getElementById("ep-stock").value);
+      const stock_qty = Object.keys(sizeStockMap).length
+        ? Object.values(sizeStockMap).reduce((s, v) => s + parseStockQty(v), 0)
+        : parseStockQty(document.getElementById("ep-stock").value);
       const baseDiscount = mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
       const merchMeta = {
         best_seller: document.getElementById("ep-bestseller").checked,
         special_discount: Math.max(0, Math.min(95, Number(document.getElementById("ep-special-discount").value || 0))),
         admin_rating: Math.max(0, Math.min(5, Number(document.getElementById("ep-admin-rating").value || 0))),
-        admin_comment: document.getElementById("ep-admin-comment").value.trim()
+        admin_comment: document.getElementById("ep-admin-comment").value.trim(),
+        size_stock: sizeStockMap
       };
       const mergedMetadata = { ...parseMetadataObject(existing), ...merchMeta };
       const payload = {
@@ -1775,7 +1916,7 @@
         uan_code: document.getElementById("ep-uan").value.trim(),
         sku: document.getElementById("ep-sku").value.trim(),
         article: document.getElementById("ep-article").value.trim(),
-        size: document.getElementById("ep-size").value.trim(),
+        size: Object.keys(sizeStockMap).join(", ") || document.getElementById("ep-size").value.trim(),
         mrp, price,
         discount_percent: Math.max(baseDiscount, merchMeta.special_discount),
         stock_qty,
@@ -1802,7 +1943,7 @@
         writeCache(PRODUCTS_CACHE_KEY, adminProducts);
         renderAdminProducts();
         closeEditProductModal();
-        showAdminToast("Product updated (Storefront synced)!");
+        showAdminToast("Product updated (Exact size stock & storefront synced)!");
       } catch (err) {
         alert("Update failed: " + (err?.message || err));
       } finally {
@@ -1906,8 +2047,8 @@
       const ordersFresh = cachedOrders && (Date.now() - cachedOrders.ts < CACHE_TTL_MS);
       const productsFresh = cachedProducts && (Date.now() - cachedProducts.ts < CACHE_TTL_MS);
       Promise.all([
-        ordersFresh ? Promise.resolve() : loadAdminOrders(null, false),
-        productsFresh ? Promise.resolve() : loadAdminProducts(false)
+        productsFresh ? Promise.resolve() : loadAdminProducts(false),
+        ordersFresh ? Promise.resolve() : loadAdminOrders(null, false)
       ]);
     }
 
@@ -2079,12 +2220,15 @@
       const mrp = Number(document.getElementById("p-mrp").value || 0);
       const price = Number(document.getElementById("p-price").value || 0);
       const stock_qty = parseStockQty(document.getElementById("p-stock").value);
+      const sizeRaw = document.getElementById("p-size").value.trim();
+      const sizeStockMap = normalizeSizeStockMap({}, sizeRaw, stock_qty);
       const baseDiscount = mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
       const merchMeta = {
         best_seller: document.getElementById("p-bestseller").checked,
         special_discount: Math.max(0, Math.min(95, Number(document.getElementById("p-special-discount").value || 0))),
         admin_rating: Math.max(0, Math.min(5, Number(document.getElementById("p-admin-rating").value || 0))),
-        admin_comment: document.getElementById("p-admin-comment").value.trim()
+        admin_comment: document.getElementById("p-admin-comment").value.trim(),
+        size_stock: sizeStockMap
       };
       const payload = {
         name: document.getElementById("p-name").value.trim(),
@@ -2092,7 +2236,7 @@
         uan_code: document.getElementById("p-uan").value.trim(),
         sku: document.getElementById("p-sku").value.trim(),
         article: document.getElementById("p-article").value.trim(),
-        size: document.getElementById("p-size").value.trim(),
+        size: sizeRaw,
         mrp, price, discount_percent: Math.max(baseDiscount, merchMeta.special_discount),
         stock_qty, image_url: document.getElementById("p-image").value.trim(), in_stock: stock_qty > 0
       };
@@ -2179,7 +2323,7 @@
         const merch = getProductMerchMeta(p);
         const sizesList = Array.isArray(p._sizes) ? p._sizes : [];
         const pillsHtml = sizesList.length
-          ? `<div class="size-pills">${sizesList.map(s => `<span class="size-pill ${s.qty <= 0 ? "is-out" : ""}">${escapeHtml(s.size)}</span>`).join("")}</div>`
+          ? `<div class="size-pills">${sizesList.map(s => `<span class="size-pill ${s.qty <= 0 ? "is-out" : ""}" title="${escapeHtml(s.size)}: ${s.qty <= 0 ? "Out of Stock" : `${s.qty} qty`}">${escapeHtml(s.size)}</span>`).join("")}</div>`
           : "";
         return `
         <div class="border border-slate-200 rounded-2xl p-3 flex flex-col justify-between gap-2 bg-slate-50/80 ${escapeHtml(st.styleClass)}" style="${escapeHtml(st.styleCss)}">
@@ -2374,7 +2518,13 @@
       try {
         const { data, error } = await db.from("orders").select(ORDER_SELECT_COLS).order("created_at", { ascending: false }).limit(200);
         adminOrders = error ? ((await db.from("orders").select("*").order("created_at", { ascending: false }).limit(200)).data || []) : (data || []);
-        adminOrders.forEach(o => { const k = orderAlertKey(o); if (k && k !== ":ACTIVE") seenOrderSet.add(k); });
+        for (const o of adminOrders) {
+          const k = orderAlertKey(o);
+          if (k && k !== ":ACTIVE") seenOrderSet.add(k);
+          if (o.order_status !== "Cancelled" && o.order_status !== "Pending Payment") {
+            await applyOrderInventoryDelta(o, "deduct");
+          }
+        }
         localStorage.setItem(SEEN_ORDERS_KEY, JSON.stringify([...seenOrderSet].slice(-300)));
         writeCache(ORDERS_CACHE_KEY, adminOrders);
         renderAdminOrders();
@@ -2507,6 +2657,11 @@
           if (!error) await persistCancelReason(orderNumber, cancelReason, "admin");
         }
         if (error) throw error;
+        if (orderObj && status === "Cancelled" && prevStatus !== "Cancelled") {
+          await applyOrderInventoryDelta(orderObj, "restore");
+        } else if (orderObj && status !== "Cancelled" && prevStatus === "Cancelled") {
+          await applyOrderInventoryDelta(orderObj, "deduct");
+        }
         if (status !== "Cancelled" && orderObj && !getOrderRider(orderObj).rider_name) {
           await persistOrderRider(orderNumber, pickNextAutoRider());
           renderAdminOrders();
