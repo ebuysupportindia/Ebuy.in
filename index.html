@@ -92,12 +92,6 @@
       border-color: #14b8a6;
       transform: translateY(-1px);
     }
-    .coupon-dashed-chip .coupon-cond {
-      font-size: 9.5px;
-      font-weight: 700;
-      letter-spacing: 0.01em;
-      color: #0f766e;
-    }
     .coupon-dashed-chip.coupon-active {
       border-style: solid;
       border-color: #0d9488;
@@ -165,14 +159,27 @@
       box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.16) !important;
     }
 
+    /* Single-line smart size strip (matches screenshot circles cleanly) */
+    .size-pills-row {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      -webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+      mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+    }
+
     /* Size Selector Pills (Admin Synced + Red Strikeout on 0 Qty) */
     .size-pill-btn {
       position: relative;
-      min-width: 38px;
-      height: 30px;
-      padding: 0 8px;
-      border-radius: 8px;
-      font-size: 11px;
+      flex: 0 0 auto;
+      min-width: 34px;
+      height: 26px;
+      padding: 0 6px;
+      border-radius: 7px;
+      font-size: 10.5px;
       font-weight: 800;
       border: 1.5px solid #cbd5e1;
       background: #ffffff;
@@ -180,6 +187,7 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      white-space: nowrap;
       transition: all 0.15s ease;
       cursor: pointer;
     }
@@ -1042,7 +1050,6 @@
         }));
       }
 
-      // Deduplicate keeping admin order, summing qty if duplicate size appears
       const map = new Map();
       for (const r of rows) {
         const key = String(r.size).trim();
@@ -1101,12 +1108,12 @@
       const statusNote = !hasAnyStock
         ? `<span class="text-[10px] font-bold text-rose-600">All sizes out of stock</span>`
         : activeRow
-          ? `<span class="text-[10px] font-semibold text-slate-500">Size <b>${activeRow.size}</b> &bull; ${activeRow.qty} left</span>`
-          : `<span class="text-[10px] font-semibold text-amber-700">Select an available size</span>`;
+          ? `<span class="text-[10px] font-semibold text-slate-500 truncate block">Size <b>${activeRow.size}</b> &bull; ${activeRow.qty} left</span>`
+          : `<span class="text-[10px] font-semibold text-amber-700 truncate block">Select an available size</span>`;
 
       return `
-        <div class="mt-1.5 space-y-1">
-          <div class="flex flex-wrap gap-1">${pills}</div>
+        <div class="mt-1.5 space-y-1 min-w-0">
+          <div class="size-pills-row no-scrollbar">${pills}</div>
           <div>${statusNote}</div>
         </div>
       `;
@@ -2387,7 +2394,6 @@
               <div class="p-2.5">
                 <p class="text-[10px] font-bold text-[#2874f0] uppercase">${p.category || "Deal"}</p>
                 <h4 class="text-xs font-bold line-clamp-2 mt-0.5 text-slate-900">${p.name}</h4>
-                <p class="text-[10px] text-slate-400 mt-0.5">${p.size || "-"} &bull; ${p.sku || "-"}</p>
                 ${renderSizeSelectorHtml(p)}
               </div>
             </div>
@@ -2477,7 +2483,6 @@
               <div class="p-2.5">
                 <p class="text-[10px] font-bold text-[#2874f0] uppercase">${p.category || "Mobile Accessories"}</p>
                 <h4 class="text-xs font-bold line-clamp-2 mt-0.5 text-slate-900">${p.name}</h4>
-                <p class="text-[10px] text-slate-400 mt-0.5">${p.size || "-"} &bull; ${p.sku || "-"}</p>
                 ${renderSizeSelectorHtml(p)}
               </div>
             </div>
@@ -2948,20 +2953,19 @@
         const inv = getProductSizeInventory(p);
         const hasStock = inv.length ? inv.some(r => r.qty > 0) : true;
         return `
-          <div class="border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between bg-white">
-            <div>
+          <div class="border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between bg-white min-w-0">
+            <div class="min-w-0">
               <div class="relative aspect-square bg-slate-100">
                 <img src="${p.image_url || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-full h-full object-cover" loading="lazy" />
                 ${disc > 0 ? `<span class="absolute top-1.5 left-1.5 bg-emerald-600 text-white text-[10px] font-extrabold px-2 py-0.5 rounded">${disc}% OFF</span>` : ""}
                 ${merch.best_seller ? `<span class="absolute top-1.5 right-1.5 bg-indigo-600 text-white text-[9px] font-extrabold px-1.5 py-0.5 rounded">BEST SELLER</span>` : ""}
               </div>
-              <div class="p-2.5">
+              <div class="p-2.5 min-w-0">
                 <div class="flex items-center justify-between gap-1">
-                  <p class="text-[10px] font-bold text-[#2874f0] uppercase">${p.category || "General"}</p>
-                  ${merch.admin_rating > 0 ? `<span class="text-[10px] font-extrabold text-amber-700">&#9733; ${merch.admin_rating}</span>` : ""}
+                  <p class="text-[10px] font-bold text-[#2874f0] uppercase truncate">${p.category || "General"}</p>
+                  ${merch.admin_rating > 0 ? `<span class="text-[10px] font-extrabold text-amber-700 shrink-0">&#9733; ${merch.admin_rating}</span>` : ""}
                 </div>
                 <h3 class="text-xs font-bold line-clamp-2 mt-0.5">${p.name}</h3>
-                <p class="text-[10px] text-slate-400 mt-0.5">${p.size || "-"} &bull; ${p.sku || "-"}</p>
                 ${renderSizeSelectorHtml(p)}
                 ${merch.admin_comment ? `<p class="text-[10px] text-amber-900 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 mt-1 line-clamp-1">${merch.admin_comment.replace(/</g, "&lt;")}</p>` : ""}
               </div>
@@ -3622,7 +3626,6 @@
       e.preventDefault();
       if (!cart.length) return;
 
-      // Guard: ensure every cart item's selected size still has qty > 0
       for (const item of cart) {
         const p = allProducts.find(x => String(x.id) === String(item.id));
         if (p) {
@@ -4302,17 +4305,6 @@
     }
 
     initStore();
-
-    const HEAVY_DEAL_INTERVAL_MS = 10 * 60 * 1000;
-    setInterval(() => {
-      if (document.visibilityState === "visible" && db) {
-        loadProducts(false);
-        loadSyncedStoreCouponsAndFees(db).then(() => {
-          syncCouponChipsUi();
-          refreshCheckoutPriceSummary();
-        });
-      }
-    }, HEAVY_DEAL_INTERVAL_MS);
   </script>
 </body>
 </html>
