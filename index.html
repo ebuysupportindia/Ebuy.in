@@ -212,6 +212,53 @@
     .fk-carousel > div {
       scroll-snap-align: start;
     }
+
+    /* Flipkart-style Fullscreen Image Viewer */
+    #fk-viewer-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 95;
+      background: rgba(15, 23, 42, 0.98);
+      display: none;
+      flex-direction: column;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #fk-viewer-modal.is-open { display: flex; }
+    .fk-viewer-track {
+      display: flex;
+      height: 100%;
+      width: 100%;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+    .fk-viewer-slide {
+      flex: 0 0 100%;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      overflow: hidden;
+    }
+    .fk-viewer-slide img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      border-radius: 12px;
+      transition: transform 0.2s ease;
+      touch-action: manipulation;
+    }
+    .fk-viewer-slide img.is-zoomed {
+      transform: scale(1.85);
+      cursor: zoom-out;
+    }
+    .fk-thumb-item.active {
+      border-color: #ffe500;
+      box-shadow: 0 0 0 2px rgba(255, 229, 0, 0.35);
+      opacity: 1;
+    }
   </style>
 </head>
 <body class="text-slate-900 pb-24">
@@ -381,6 +428,30 @@
       <button onclick="toggleCart(true)" class="relative flex flex-col items-center text-slate-600"><span class="text-lg leading-none">&#128722;</span><span>Cart</span><span id="cart-count" class="absolute -top-0.5 right-5 bg-[#2874f0] text-white text-[10px] font-extrabold px-1.5 rounded-full">0</span></button>
     </div>
   </nav>
+
+  <!-- Flipkart-style Fullscreen Image Viewer Modal -->
+  <div id="fk-viewer-modal" role="dialog" aria-modal="true" aria-label="Product Image Viewer">
+    <div class="px-4 py-3 flex items-center justify-between gap-3 bg-slate-950/90 border-b border-white/10 shrink-0">
+      <div class="min-w-0">
+        <div id="fk-viewer-title" class="text-xs sm:text-sm font-extrabold text-white truncate">Product</div>
+        <div id="fk-viewer-sub" class="text-[11px] text-slate-300 font-semibold">1 / 1 &bull; Swipe to slide &bull; Double-tap to zoom</div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="fk-viewer-add-btn" type="button" class="px-3 py-1.5 rounded-xl bg-[#ffe500] text-slate-950 text-xs font-extrabold">Add to Cart</button>
+        <button type="button" onclick="closeProductViewer()" class="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white text-xl font-bold leading-none">&times;</button>
+      </div>
+    </div>
+
+    <div id="fk-viewer-stage" class="relative flex-1 min-h-0 overflow-hidden">
+      <div id="fk-viewer-track" class="fk-viewer-track"></div>
+      <button id="fk-viewer-prev" type="button" onclick="stepProductViewer(-1)" class="hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white items-center justify-center text-2xl font-bold">&lsaquo;</button>
+      <button id="fk-viewer-next" type="button" onclick="stepProductViewer(1)" class="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white items-center justify-center text-2xl font-bold">&rsaquo;</button>
+    </div>
+
+    <div class="px-4 py-3 bg-slate-950/95 border-t border-white/10 shrink-0 space-y-2">
+      <div id="fk-viewer-thumbs" class="flex items-center justify-center gap-2 overflow-x-auto no-scrollbar"></div>
+    </div>
+  </div>
 
   <!-- Auth Modal -->
   <div id="auth-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-3 sm:p-4">
@@ -631,7 +702,7 @@
     </div>
   </div>
 
-  <!-- Invoice Modal (Screenshot Styled + Smart Hide for Print, HSN/Tax Info & Expected Delivery) -->
+  <!-- Invoice Modal -->
   <div id="invoice-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-2.5 sm:p-4">
     <div onclick="continueToShopping()" class="absolute inset-0 bg-slate-950/65 backdrop-blur-[1px]"></div>
     <div class="relative bg-white w-full max-w-md max-h-[94dvh] rounded-2xl overflow-hidden shadow-2xl z-10 flex flex-col border border-blue-200">
@@ -742,10 +813,192 @@
     let couponUsageMap = readJsonSafe(COUPON_USAGE_STORAGE_KEY, {});
     let promoAutoSlideTimer = null, promoPaused = false, activePromoSlide = 0;
 
+    // Flipkart Viewer State
+    let viewerSlides = [];
+    let viewerIndex = 0;
+    let viewerActiveProductId = "";
+    let viewerDragStartX = 0;
+    let viewerDragDeltaX = 0;
+    let viewerDragging = false;
+    let viewerLastTap = 0;
+
     function escapeHtml(str) { return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
     function jsAttr(str) { return String(str ?? "").replace(/\\/g, "\\\\").replace(/'/g, "\\'"); }
     function findProductById(id) { return allProducts.find(x => String(x.id) === String(id)); }
     function getProductStockValue(p) { const raw = (p?.stock !== undefined && p?.stock !== null) ? p.stock : p?.stock_qty; return Math.max(0, Number(raw) || 0); }
+
+    // Collect product images for Flipkart-style slider
+    function getProductGalleryImages(productId) {
+      const p = findProductById(productId);
+      if (!p) return [];
+      const urls = [];
+      const pushUrl = (u) => {
+        const s = String(u || "").trim();
+        if (s && !urls.includes(s)) urls.push(s);
+      };
+      pushUrl(p.image_url);
+      const rawArr = p.images || p.gallery || p.extra_images || parseOrderMetadata(p.metadata)?.images;
+      if (Array.isArray(rawArr)) rawArr.forEach(pushUrl);
+      else if (typeof rawArr === "string") rawArr.split(/[,\n]/).forEach(pushUrl);
+
+      if (urls.length === 1) {
+        const sameCat = allProducts.filter(x => String(x.id) !== String(p.id) && (x.category || "") === (p.category || "") && x.image_url);
+        sameCat.slice(0, 4).forEach(x => pushUrl(x.image_url));
+      }
+      return urls.map((src, i) => ({
+        src,
+        productId: p.id,
+        title: p.name || "Product",
+        subtitle: i === 0 && String(src) === String(p.image_url) ? (p.category || "eBuy.in") : "More view"
+      }));
+    }
+
+    function openProductViewer(productId, clickedSrc = "") {
+      const p = findProductById(productId);
+      const slides = getProductGalleryImages(productId);
+      if (!slides.length) {
+        if (!clickedSrc) return;
+        viewerSlides = [{ src: clickedSrc, productId: productId || "", title: p?.name || "Product", subtitle: "eBuy.in" }];
+      } else {
+        viewerSlides = slides;
+      }
+      viewerActiveProductId = productId || "";
+      const foundIdx = clickedSrc ? viewerSlides.findIndex(s => s.src === clickedSrc) : 0;
+      viewerIndex = foundIdx >= 0 ? foundIdx : 0;
+
+      const addBtn = document.getElementById("fk-viewer-add-btn");
+      if (addBtn) {
+        if (viewerActiveProductId) {
+          addBtn.classList.remove("hidden");
+          addBtn.onclick = () => {
+            const id = viewerActiveProductId;
+            closeProductViewer();
+            addToCart(id);
+          };
+        } else {
+          addBtn.classList.add("hidden");
+        }
+      }
+
+      renderViewerSlides();
+      document.getElementById("fk-viewer-modal")?.classList.add("is-open");
+      syncBodyScrollLock();
+    }
+
+    function closeProductViewer() {
+      document.getElementById("fk-viewer-modal")?.classList.remove("is-open");
+      syncBodyScrollLock();
+    }
+
+    function renderViewerSlides() {
+      const track = document.getElementById("fk-viewer-track");
+      const thumbs = document.getElementById("fk-viewer-thumbs");
+      const prevBtn = document.getElementById("fk-viewer-prev");
+      const nextBtn = document.getElementById("fk-viewer-next");
+      if (!track || !thumbs) return;
+
+      track.innerHTML = viewerSlides.map((s, idx) => `
+        <div class="fk-viewer-slide" data-slide="${idx}">
+          <img src="${escapeHtml(s.src)}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${escapeHtml(s.title)}" draggable="false" />
+        </div>
+      `).join("");
+
+      thumbs.innerHTML = viewerSlides.map((s, idx) => `
+        <button type="button" onclick="setViewerIndex(${idx})" class="fk-thumb-item w-12 h-12 rounded-lg overflow-hidden border-2 border-white/20 opacity-65 shrink-0 transition ${idx === viewerIndex ? "active" : ""}">
+          <img src="${escapeHtml(s.src)}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-full h-full object-cover" />
+        </button>
+      `).join("");
+
+      if (prevBtn) prevBtn.classList.toggle("sm:hidden", viewerSlides.length <= 1);
+      if (nextBtn) nextBtn.classList.toggle("sm:hidden", viewerSlides.length <= 1);
+      updateViewerTransform(false);
+    }
+
+    function updateViewerTransform(animate = true, extraPx = 0) {
+      const track = document.getElementById("fk-viewer-track");
+      const titleEl = document.getElementById("fk-viewer-title");
+      const subEl = document.getElementById("fk-viewer-sub");
+      const thumbs = document.querySelectorAll("#fk-viewer-thumbs .fk-thumb-item");
+      if (!track) return;
+
+      track.style.transition = animate ? "transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)" : "none";
+      track.style.transform = `translate3d(calc(${-viewerIndex * 100}% + ${extraPx}px), 0, 0)`;
+
+      const current = viewerSlides[viewerIndex] || {};
+      if (titleEl) titleEl.textContent = current.title || "Product";
+      if (subEl) subEl.textContent = `${viewerIndex + 1} / ${viewerSlides.length} • Swipe to slide • Double-tap to zoom`;
+      thumbs.forEach((t, i) => t.classList.toggle("active", i === viewerIndex));
+    }
+
+    function setViewerIndex(idx) {
+      if (!viewerSlides.length) return;
+      viewerIndex = ((idx % viewerSlides.length) + viewerSlides.length) % viewerSlides.length;
+      document.querySelectorAll("#fk-viewer-track img.is-zoomed").forEach(img => img.classList.remove("is-zoomed"));
+      updateViewerTransform(true, 0);
+    }
+
+    function stepProductViewer(delta) {
+      setViewerIndex(viewerIndex + delta);
+    }
+
+    (function initViewerGestures() {
+      const stage = document.getElementById("fk-viewer-stage");
+      if (!stage) return;
+
+      const onStart = (clientX, target) => {
+        if (target?.closest("button")) return;
+        viewerDragging = true;
+        viewerDragStartX = clientX;
+        viewerDragDeltaX = 0;
+      };
+      const onMove = (clientX) => {
+        if (!viewerDragging) return;
+        const img = document.querySelector(`#fk-viewer-track .fk-viewer-slide[data-slide="${viewerIndex}"] img`);
+        if (img?.classList.contains("is-zoomed")) return;
+        viewerDragDeltaX = clientX - viewerDragStartX;
+        updateViewerTransform(false, viewerDragDeltaX);
+      };
+      const onEnd = (target) => {
+        if (!viewerDragging) return;
+        viewerDragging = false;
+        const img = target?.closest?.(".fk-viewer-slide")?.querySelector("img");
+        if (img?.classList.contains("is-zoomed")) {
+          viewerDragDeltaX = 0;
+          return;
+        }
+        if (Math.abs(viewerDragDeltaX) > 55 && viewerSlides.length > 1) {
+          setViewerIndex(viewerIndex + (viewerDragDeltaX < 0 ? 1 : -1));
+        } else {
+          updateViewerTransform(true, 0);
+        }
+        viewerDragDeltaX = 0;
+      };
+
+      stage.addEventListener("touchstart", (e) => { if (e.touches.length === 1) onStart(e.touches[0].clientX, e.target); }, { passive: true });
+      stage.addEventListener("touchmove", (e) => { if (e.touches.length === 1) onMove(e.touches[0].clientX); }, { passive: true });
+      stage.addEventListener("touchend", (e) => onEnd(e.target));
+
+      stage.addEventListener("mousedown", (e) => { if (e.button === 0) onStart(e.clientX, e.target); });
+      window.addEventListener("mousemove", (e) => onMove(e.clientX));
+      window.addEventListener("mouseup", (e) => onEnd(e.target));
+
+      stage.addEventListener("click", (e) => {
+        const img = e.target.closest(".fk-viewer-slide img");
+        if (!img) return;
+        const now = Date.now();
+        if (now - viewerLastTap < 280) {
+          img.classList.toggle("is-zoomed");
+        }
+        viewerLastTap = now;
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (!document.getElementById("fk-viewer-modal")?.classList.contains("is-open")) return;
+        if (e.key === "Escape") closeProductViewer();
+        if (e.key === "ArrowLeft") stepProductViewer(-1);
+        if (e.key === "ArrowRight") stepProductViewer(1);
+      });
+    })();
 
     function parseSizeQtyRows(raw) {
       if (!raw) return [];
@@ -985,7 +1238,11 @@
     function getProductDiscount(p) { const d = getAdminProductMerch(p).special_discount; if (d > 0) return d; if (p.discount_percent && Number(p.discount_percent) > 0) return Number(p.discount_percent); const mrp = Number(p.mrp || 0), price = Number(p.price || 0); return mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0; }
 
     function forceHideCheckoutMeta() { ["google-map-canvas", "picked-coords-row", "merchant-upi-card", "upi-utr-section", "ebuy-toast", "payment-mode-hint"].forEach((id) => { const el = document.getElementById(id); if (el) { el.classList.add("hidden"); el.style.setProperty("display", "none", "important"); } }); }
-    function syncBodyScrollLock() { document.body.classList.toggle("overflow-hidden", ["auth-modal", "cart-modal", "checkout-modal", "upi-confirm-modal", "orders-modal", "cancel-reason-modal", "invoice-modal", "discount-modal", "mobile-accessories-modal"].some(id => !document.getElementById(id)?.classList.contains("hidden"))); }
+    function syncBodyScrollLock() {
+      const viewerOpen = Boolean(document.getElementById("fk-viewer-modal")?.classList.contains("is-open"));
+      const modalOpen = ["auth-modal", "cart-modal", "checkout-modal", "upi-confirm-modal", "orders-modal", "cancel-reason-modal", "invoice-modal", "discount-modal", "mobile-accessories-modal"].some(id => !document.getElementById(id)?.classList.contains("hidden"));
+      document.body.classList.toggle("overflow-hidden", viewerOpen || modalOpen);
+    }
     function resetModalScroll(modalId) { const scroller = document.getElementById(modalId)?.querySelector(".overflow-y-auto"); if (scroller) { scroller.scrollTop = 0; requestAnimationFrame(() => { scroller.scrollTop = 0; }); } }
     function copyUpiId() { const upiId = SUPABASE_CONFIG?.UPI_ID || "8882489089-2@axl"; navigator.clipboard?.writeText(upiId).catch(() => {}); }
     function showEbuyToast() { const el = document.getElementById("ebuy-toast"); if (el) { el.classList.add("hidden"); el.style.setProperty("display", "none", "important"); } }
@@ -1024,6 +1281,7 @@
     function goHome() {
       document.getElementById("search-input").value = ""; selectedCategory = "All"; document.getElementById("sort-select").value = "newest";
       renderCategories(); applyProductFilters();
+      closeProductViewer();
       ["auth-modal", "cart-modal", "checkout-modal", "upi-confirm-modal", "orders-modal", "cancel-reason-modal", "invoice-modal", "discount-modal", "mobile-accessories-modal"].forEach(id => document.getElementById(id)?.classList.add("hidden"));
       syncBodyScrollLock(); window.scrollTo({ top: 0, behavior: "smooth" });
     }
@@ -1037,7 +1295,7 @@
       document.getElementById("discount-count-label").textContent = `${deals.length} discounted items available`;
       document.getElementById("discount-products-grid").innerHTML = deals.length ? deals.map(p => {
         const inv = getProductSizeInventory(p), hasStock = inv.length ? inv.some(r => r.qty > 0) : true;
-        return `<div class="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between shadow-2xs"><div><div class="relative aspect-square bg-slate-100"><img src="${escapeHtml(p.image_url) || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-full h-full object-cover" loading="lazy" /><span class="absolute top-1.5 left-1.5 bg-[#dc2626] text-white text-[10px] font-extrabold px-2 py-0.5 rounded-md">&darr; ${p._disc}% OFF</span></div><div class="p-2.5"><p class="text-[10px] font-bold text-[#2874f0] uppercase">${escapeHtml(p.category || "Deal")}</p><h4 class="text-xs font-bold line-clamp-2 mt-0.5 text-slate-900">${escapeHtml(p.name)}</h4>${renderSizeSelectorHtml(p)}</div></div><div class="px-2.5 pb-2.5"><div class="flex items-baseline gap-1.5 mb-1.5"><span class="text-sm font-extrabold">&#8377;${Number(p._price).toLocaleString("en-IN")}</span>${p.mrp > p._price ? `<span class="text-[10px] text-slate-400 line-through">&#8377;${Number(p.mrp).toLocaleString("en-IN")}</span>` : ""}</div><button ${hasStock ? `onclick="addToCart('${jsAttr(p.id)}'); closeDiscountPage();"` : "disabled"} class="w-full ${hasStock ? "bg-[#2874f0] hover:bg-blue-700 text-white" : "bg-slate-200 text-slate-500 cursor-not-allowed"} text-xs font-bold py-1.5 rounded-lg">${hasStock ? "Add to Cart" : "Out of Stock"}</button></div></div>`;
+        return `<div class="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between shadow-2xs"><div><div class="relative aspect-square bg-slate-100"><img src="${escapeHtml(p.image_url) || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" onclick="openProductViewer('${jsAttr(p.id)}', this.src)" class="w-full h-full object-cover cursor-zoom-in" loading="lazy" />${p._disc > 0 ? `<span class="absolute top-1.5 left-1.5 bg-[#dc2626] text-white text-[10px] font-extrabold px-2 py-0.5 rounded-md">&darr; ${p._disc}% OFF</span>` : ""}</div><div class="p-2.5"><p class="text-[10px] font-bold text-[#2874f0] uppercase">${escapeHtml(p.category || "Deal")}</p><h4 class="text-xs font-bold line-clamp-2 mt-0.5 text-slate-900">${escapeHtml(p.name)}</h4>${renderSizeSelectorHtml(p)}</div></div><div class="px-2.5 pb-2.5"><div class="flex items-baseline gap-1.5 mb-1.5"><span class="text-sm font-extrabold">&#8377;${Number(p._price).toLocaleString("en-IN")}</span>${p.mrp > p._price ? `<span class="text-[10px] text-slate-400 line-through">&#8377;${Number(p.mrp).toLocaleString("en-IN")}</span>` : ""}</div><button ${hasStock ? `onclick="addToCart('${jsAttr(p.id)}'); closeDiscountPage();"` : "disabled"} class="w-full ${hasStock ? "bg-[#2874f0] hover:bg-blue-700 text-white" : "bg-slate-200 text-slate-500 cursor-not-allowed"} text-xs font-bold py-1.5 rounded-lg">${hasStock ? "Add to Cart" : "Out of Stock"}</button></div></div>`;
       }).join("") : `<div class="col-span-full text-center py-12 text-slate-500 text-sm font-semibold">No products in this range.</div>`;
     }
     function openMobileAccessoriesPage(subFilter = "all") { renderMobileAccessories(subFilter); document.getElementById("mobile-accessories-modal").classList.remove("hidden"); resetModalScroll("mobile-accessories-modal"); syncBodyScrollLock(); }
@@ -1050,7 +1308,7 @@
       document.getElementById("mobile-acc-count-label").textContent = `${list.length} mobile accessories available`;
       document.getElementById("mobile-accessories-grid").innerHTML = list.length ? list.map(p => {
         const disc = getProductDiscount(p), eff = getEffectiveProductPrice(p), inv = getProductSizeInventory(p), hasStock = inv.length ? inv.some(r => r.qty > 0) : true;
-        return `<div class="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between shadow-2xs"><div><div class="relative aspect-square bg-slate-100"><img src="${escapeHtml(p.image_url) || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-full h-full object-cover" loading="lazy" />${disc > 0 ? `<span class="absolute top-1.5 left-1.5 bg-[#2874f0] text-white text-[10px] font-extrabold px-2 py-0.5 rounded-md">&darr; ${disc}% OFF</span>` : ""}</div><div class="p-2.5"><p class="text-[10px] font-bold text-[#2874f0] uppercase">${escapeHtml(p.category || "Mobile Accessories")}</p><h4 class="text-xs font-bold line-clamp-2 mt-0.5 text-slate-900">${escapeHtml(p.name)}</h4>${renderSizeSelectorHtml(p)}</div></div><div class="px-2.5 pb-2.5"><div class="flex items-baseline gap-1.5 mb-1.5"><span class="text-sm font-extrabold">&#8377;${Number(eff).toLocaleString("en-IN")}</span>${p.mrp > eff ? `<span class="text-[10px] text-slate-400 line-through">&#8377;${Number(p.mrp).toLocaleString("en-IN")}</span>` : ""}</div><button ${hasStock ? `onclick="addToCart('${jsAttr(p.id)}'); closeMobileAccessoriesPage();"` : "disabled"} class="w-full ${hasStock ? "bg-[#2874f0] hover:bg-blue-700 text-white" : "bg-slate-200 text-slate-500 cursor-not-allowed"} text-xs font-bold py-1.5 rounded-lg">${hasStock ? "Add to Cart" : "Out of Stock"}</button></div></div>`;
+        return `<div class="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between shadow-2xs"><div><div class="relative aspect-square bg-slate-100"><img src="${escapeHtml(p.image_url) || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" onclick="openProductViewer('${jsAttr(p.id)}', this.src)" class="w-full h-full object-cover cursor-zoom-in" loading="lazy" />${disc > 0 ? `<span class="absolute top-1.5 left-1.5 bg-[#2874f0] text-white text-[10px] font-extrabold px-2 py-0.5 rounded-md">&darr; ${disc}% OFF</span>` : ""}</div><div class="p-2.5"><p class="text-[10px] font-bold text-[#2874f0] uppercase">${escapeHtml(p.category || "Mobile Accessories")}</p><h4 class="text-xs font-bold line-clamp-2 mt-0.5 text-slate-900">${escapeHtml(p.name)}</h4>${renderSizeSelectorHtml(p)}</div></div><div class="px-2.5 pb-2.5"><div class="flex items-baseline gap-1.5 mb-1.5"><span class="text-sm font-extrabold">&#8377;${Number(eff).toLocaleString("en-IN")}</span>${p.mrp > eff ? `<span class="text-[10px] text-slate-400 line-through">&#8377;${Number(p.mrp).toLocaleString("en-IN")}</span>` : ""}</div><button ${hasStock ? `onclick="addToCart('${jsAttr(p.id)}'); closeMobileAccessoriesPage();"` : "disabled"} class="w-full ${hasStock ? "bg-[#2874f0] hover:bg-blue-700 text-white" : "bg-slate-200 text-slate-500 cursor-not-allowed"} text-xs font-bold py-1.5 rounded-lg">${hasStock ? "Add to Cart" : "Out of Stock"}</button></div></div>`;
       }).join("") : `<div class="col-span-full text-center py-12 text-slate-500 text-sm font-bold">No mobile accessories match this filter.</div>`;
     }
 
@@ -1149,7 +1407,7 @@
       const source = allProducts.length ? [...allProducts].sort((a, b) => getProductDiscount(b) - getProductDiscount(a)).slice(0, 6) : [{ id: "", name: "Deals for you", price: "Deals for you", discount_percent: 81, image_url: FALLBACK_IMG }];
       document.getElementById("spotlight-row").innerHTML = source.map(p => {
         const disc = getProductDiscount(p), eff = p.id ? getEffectiveProductPrice(p) : p.price;
-        return `<div ${p.id ? `onclick="addToCart('${jsAttr(p.id)}')"` : ""} class="min-w-[122px] max-w-[122px] bg-white text-slate-900 rounded-xl p-1.5 cursor-pointer shrink-0 shadow-xs"><div class="relative aspect-square rounded-lg overflow-hidden bg-slate-100"><img src="${escapeHtml(p.image_url) || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-full h-full object-cover" />${disc > 0 ? `<span class="absolute top-1.5 left-1.5 bg-[#2874f0] text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded">&darr;${disc}%</span>` : ""}</div><p class="text-[11px] font-semibold text-slate-600 truncate mt-1.5 px-0.5">${escapeHtml(p.name)}</p><p class="text-xs font-extrabold text-slate-900 px-0.5 pb-0.5">${typeof eff === "number" ? `₹${eff.toLocaleString("en-IN")}` : escapeHtml(eff)}</p></div>`;
+        return `<div ${p.id ? `onclick="openProductViewer('${jsAttr(p.id)}', '${jsAttr(p.image_url || FALLBACK_IMG)}')"` : ""} class="min-w-[122px] max-w-[122px] bg-white text-slate-900 rounded-xl p-1.5 cursor-pointer shrink-0 shadow-xs"><div class="relative aspect-square rounded-lg overflow-hidden bg-slate-100"><img src="${escapeHtml(p.image_url) || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-full h-full object-cover" />${disc > 0 ? `<span class="absolute top-1.5 left-1.5 bg-[#2874f0] text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded">&darr;${disc}%</span>` : ""}</div><p class="text-[11px] font-semibold text-slate-600 truncate mt-1.5 px-0.5">${escapeHtml(p.name)}</p><p class="text-xs font-extrabold text-slate-900 px-0.5 pb-0.5">${typeof eff === "number" ? `₹${eff.toLocaleString("en-IN")}` : escapeHtml(eff)}</p></div>`;
       }).join("");
     }
     function applyProductFilters() {
@@ -1162,7 +1420,7 @@
       document.getElementById("product-count-badge").textContent = `${list.length} items`;
       document.getElementById("products-grid").innerHTML = list.map(p => {
         const disc = getProductDiscount(p), merch = getAdminProductMerch(p), eff = getEffectiveProductPrice(p), strikeMrp = merch.special_discount > 0 ? Math.max(Number(p.mrp || 0), Number(p.price || 0)) : Number(p.mrp || 0), inv = getProductSizeInventory(p), hasStock = inv.length ? inv.some(r => r.qty > 0) : true;
-        return `<div class="border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between bg-white min-w-0"><div class="min-w-0"><div class="relative aspect-square bg-slate-100"><img src="${escapeHtml(p.image_url) || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-full h-full object-cover" loading="lazy" />${disc > 0 ? `<span class="absolute top-1.5 left-1.5 bg-emerald-600 text-white text-[10px] font-extrabold px-2 py-0.5 rounded">${disc}% OFF</span>` : ""}${merch.best_seller ? `<span class="absolute top-1.5 right-1.5 bg-indigo-600 text-white text-[9px] font-extrabold px-1.5 py-0.5 rounded">BEST SELLER</span>` : ""}</div><div class="p-2.5 min-w-0"><div class="flex items-center justify-between gap-1"><p class="text-[10px] font-bold text-[#2874f0] uppercase truncate">${escapeHtml(p.category || "General")}</p>${merch.admin_rating > 0 ? `<span class="text-[10px] font-extrabold text-amber-700 shrink-0">&#9733; ${merch.admin_rating}</span>` : ""}</div><h3 class="text-xs font-bold line-clamp-2 mt-0.5">${escapeHtml(p.name)}</h3>${renderSizeSelectorHtml(p)}${merch.admin_comment ? `<p class="text-[10px] text-amber-900 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 mt-1 line-clamp-1">${escapeHtml(merch.admin_comment)}</p>` : ""}</div></div><div class="px-2.5 pb-2.5"><div class="flex items-baseline gap-1.5 mb-1.5"><span class="text-sm font-extrabold">&#8377;${eff}</span>${strikeMrp > eff ? `<span class="text-[10px] text-slate-400 line-through">&#8377;${strikeMrp}</span>` : ""}</div><button ${hasStock ? `onclick="addToCart('${jsAttr(p.id)}')"` : "disabled"} class="w-full ${hasStock ? "bg-[#2874f0] hover:bg-blue-700 text-white" : "bg-slate-200 text-slate-500 cursor-not-allowed"} text-xs font-bold py-1.5 rounded-lg">${hasStock ? "Add to Cart" : "Out of Stock"}</button></div></div>`;
+        return `<div class="border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between bg-white min-w-0"><div class="min-w-0"><div class="relative aspect-square bg-slate-100"><img src="${escapeHtml(p.image_url) || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" onclick="openProductViewer('${jsAttr(p.id)}', this.src)" class="w-full h-full object-cover cursor-zoom-in" loading="lazy" />${disc > 0 ? `<span class="absolute top-1.5 left-1.5 bg-emerald-600 text-white text-[10px] font-extrabold px-2 py-0.5 rounded">${disc}% OFF</span>` : ""}${merch.best_seller ? `<span class="absolute top-1.5 right-1.5 bg-indigo-600 text-white text-[9px] font-extrabold px-1.5 py-0.5 rounded">BEST SELLER</span>` : ""}</div><div class="p-2.5 min-w-0"><div class="flex items-center justify-between gap-1"><p class="text-[10px] font-bold text-[#2874f0] uppercase truncate">${escapeHtml(p.category || "General")}</p>${merch.admin_rating > 0 ? `<span class="text-[10px] font-extrabold text-amber-700 shrink-0">&#9733; ${merch.admin_rating}</span>` : ""}</div><h3 class="text-xs font-bold line-clamp-2 mt-0.5">${escapeHtml(p.name)}</h3>${renderSizeSelectorHtml(p)}${merch.admin_comment ? `<p class="text-[10px] text-amber-900 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 mt-1 line-clamp-1">${escapeHtml(merch.admin_comment)}</p>` : ""}</div></div><div class="px-2.5 pb-2.5"><div class="flex items-baseline gap-1.5 mb-1.5"><span class="text-sm font-extrabold">&#8377;${eff}</span>${strikeMrp > eff ? `<span class="text-[10px] text-slate-400 line-through">&#8377;${strikeMrp}</span>` : ""}</div><button ${hasStock ? `onclick="addToCart('${jsAttr(p.id)}')"` : "disabled"} class="w-full ${hasStock ? "bg-[#2874f0] hover:bg-blue-700 text-white" : "bg-slate-200 text-slate-500 cursor-not-allowed"} text-xs font-bold py-1.5 rounded-lg">${hasStock ? "Add to Cart" : "Out of Stock"}</button></div></div>`;
       }).join("");
     }
 
