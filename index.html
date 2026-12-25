@@ -164,6 +164,17 @@
       background-color: #fef2f2 !important;
       box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.16) !important;
     }
+    .size-pill-unavailable {
+      position: relative;
+      text-decoration: line-through;
+      text-decoration-thickness: 2px;
+      text-decoration-color: #dc2626;
+      color: #94a3b8 !important;
+      background-color: #f1f5f9 !important;
+      border-color: #cbd5e1 !important;
+      opacity: 0.72;
+      cursor: not-allowed;
+    }
   </style>
 </head>
 <body class="text-slate-900 pb-24">
@@ -914,7 +925,7 @@
     let appliedGiftVoucher = null;
     let couponUsageMap = readJsonSafe(COUPON_USAGE_STORAGE_KEY, {});
 
-    /* ==================== 2ND-PHOTO STYLE SIZE GROUPING & SELECTION ==================== */
+    /* ==================== 2ND-PHOTO STYLE SIZE GROUPING & INVENTORY AVAILABILITY ==================== */
     const selectedSizeByGroup = {};
     const groupedCatalogMap = new Map();
 
@@ -936,6 +947,109 @@
       if (order[u] !== undefined) return order[u];
       const num = parseFloat(u);
       return Number.isFinite(num) ? 50 + num : 99;
+    }
+
+    function isProductItemAvailable(p) {
+      if (!p) return false;
+      if (p.in_stock === false || p.is_available === false || p.available === false) return false;
+      if (String(p.status || "").toLowerCase() === "out_of_stock") return false;
+      const qtyFields = [p.stock_qty, p.stock, p.inventory_qty, p.quantity, p.available_qty];
+      for (const q of qtyFields) {
+        if (q !== undefined && q !== null && q !== "") {
+          const n = Number(q);
+          if (Number.isFinite(n) && n <= 0) return false;
+        }
+      }
+      return true;
+    }
+
+    function parseSizeListInput(raw) {
+      if (!raw) return [];
+      if (Array.isArray(raw)) {
+        return raw.map(v => typeof v === "object" ? (v.size || v.label || v.name || "") : String(v || "")).filter(Boolean);
+      }
+      if (typeof raw === "string") {
+        const trimmed = raw.trim();
+        if (trimmed.startsWith("[") || trimmed.startsWith("{")) {
+          try {
+            const parsed = JSON.parse(trimmed);
+            if (Array.isArray(parsed)) return parseSizeListInput(parsed);
+            if (parsed && typeof parsed === "object") return Object.keys(parsed);
+          } catch (_e) {}
+        }
+        return trimmed.split(/[,/|]+/).map(s => s.trim()).filter(Boolean);
+      }
+      return [];
+    }
+
+    function extractInventorySizeMap(products, rep) {
+      const stockMap = new Map(); // normalizedSizeLabel -> boolean (true = available, false = cut/unavailable)
+      const meta = parseOrderMetadata(rep?.metadata);
+      const localMetaMap = readJsonSafe(ADMIN_CATALOG_META_KEY, {});
+      const localMeta = localMetaMap[String(rep?.id ?? "")] || {};
+
+      const setSizeAvail = (lbl, avail) => {
+        const norm = normalizeSizeLabel(lbl);
+        if (!norm) return;
+        const prev = stockMap.get(norm);
+        stockMap.set(norm, Boolean(prev) || Boolean(avail));
+      };
+
+      // 1. Metadata / JSON maps from admin inventory (e.g., size_stock: { "39": 0, "40": 5 } or unavailable_sizes: ["42"])
+      const rawMaps = [
+        rep?.size_stock, rep?.stock_by_size, rep?.inventory_by_size,
+        meta?.size_stock, meta?.stock_by_size, meta?.inventory_by_size,
+        localMeta?.size_stock, localMeta?.stock_by_size
+      ];
+      for (const rm of rawMaps) {
+        if (!rm) continue;
+        let obj = rm;
+        if (typeof rm === "string") {
+          try { obj = JSON.parse(rm); } catch (_e) { obj = null; }
+        }
+        if (obj && typeof obj === "object" && !Array.isArray(obj)) {
+          Object.entries(obj).forEach(([k, v]) => {
+            const avail = typeof v === "boolean" ? v : (Number(v) > 0 || String(v).toLowerCase() === "available" || String(v).toLowerCase() === "in_stock");
+            if (!stockMap.has(normalizeSizeLabel(k))) stockMap.set(normalizeSizeLabel(k), avail);
+            else if (avail) stockMap.set(normalizeSizeLabel(k), true);
+          });
+        }
+      }
+
+      // 2. Declared size lists (e.g., sizes / available_sizes)
+      const declaredSizes = [
+        ...parseSizeListInput(rep?.sizes),
+        ...parseSizeListInput(rep?.available_sizes),
+        ...parseSizeListInput(meta?.sizes),
+        ...parseSizeListInput(meta?.available_sizes),
+        ...parseSizeListInput(localMeta?.sizes)
+      ];
+      declaredSizes.forEach((lbl) => {
+        if (!stockMap.has(normalizeSizeLabel(lbl))) stockMap.set(normalizeSizeLabel(lbl), false);
+      });
+
+      // 3. Explicit unavailable/out-of-stock size lists
+      const unavailSizes = [
+        ...parseSizeListInput(rep?.unavailable_sizes),
+        ...parseSizeListInput(rep?.out_of_stock_sizes),
+        ...parseSizeListInput(meta?.unavailable_sizes),
+        ...parseSizeListInput(meta?.out_of_stock_sizes),
+        ...parseSizeListInput(localMeta?.unavailable_sizes)
+      ];
+      unavailSizes.forEach((lbl) => {
+        const norm = normalizeSizeLabel(lbl);
+        if (!stockMap.has(norm)) stockMap.set(norm, false);
+      });
+
+      // 4. Child/variant rows in the same product group (source of truth from Supabase inventory)
+      (Array.isArray(products) ? products : []).forEach((p) => {
+        const norm = normalizeSizeLabel(p?.size);
+        const avail = isProductItemAvailable(p);
+        if (!stockMap.has(norm)) stockMap.set(norm, avail);
+        else if (avail) stockMap.set(norm, true);
+      });
+
+      return stockMap;
     }
 
     function normalizeGroupKey(p) {
@@ -968,26 +1082,32 @@
         const bySize = new Map();
         items.forEach((p) => {
           const lbl = normalizeSizeLabel(p.size);
-          if (!bySize.has(lbl)) bySize.set(lbl, p);
+          const existing = bySize.get(lbl);
+          if (!existing || (!isProductItemAvailable(existing) && isProductItemAvailable(p))) {
+            bySize.set(lbl, p);
+          }
         });
 
-        const sizes = Array.from(bySize.entries())
-          .map(([label, prod]) => ({
+        const rep = items[0];
+        const stockMap = extractInventorySizeMap(items, rep);
+
+        const sizes = Array.from(stockMap.entries())
+          .map(([label, inStock]) => ({
             label,
-            product: prod,
-            inStock: prod?.in_stock !== false
+            product: bySize.get(label) || rep,
+            inStock: Boolean(inStock)
           }))
           .sort((a, b) => {
             const r = sizeSortRank(a.label) - sizeSortRank(b.label);
             return r !== 0 ? r : a.label.localeCompare(b.label);
           });
 
-        const rep = items[0];
-        const chosenLbl = selectedSizeByGroup[key] && bySize.has(selectedSizeByGroup[key])
-          ? selectedSizeByGroup[key]
-          : (sizes[0]?.label || normalizeSizeLabel(rep?.size));
+        const firstAvailableSize = sizes.find(s => s.inStock)?.label || sizes[0]?.label || normalizeSizeLabel(rep?.size);
+        const savedChoice = selectedSizeByGroup[key];
+        const savedEntry = sizes.find(s => s.label === savedChoice);
+        const chosenLbl = (savedEntry && savedEntry.inStock) ? savedChoice : firstAvailableSize;
 
-        const activeProduct = bySize.get(chosenLbl) || rep;
+        const activeProduct = bySize.get(chosenLbl) || items.find(isProductItemAvailable) || rep;
         const encKey = encodeURIComponent(key);
 
         const groupObj = {
@@ -996,6 +1116,7 @@
           representative: rep,
           activeProduct,
           activeSizeLabel: chosenLbl,
+          hasAvailableSize: sizes.some(s => s.inStock),
           sizes,
           allProducts: items
         };
@@ -1010,6 +1131,9 @@
     function selectGroupSize(encodedKey, sizeLabel, e) {
       if (e) { e.preventDefault(); e.stopPropagation(); }
       const key = decodeURIComponent(encodedKey);
+      const grp = groupedCatalogMap.get(key) || groupedCatalogMap.get(encodedKey);
+      const targetSize = grp?.sizes?.find(s => s.label === sizeLabel);
+      if (targetSize && !targetSize.inStock) return;
       selectedSizeByGroup[key] = sizeLabel;
       applyProductFilters();
     }
@@ -1017,9 +1141,12 @@
     function addGroupToCart(encodedKey, e) {
       if (e) { e.preventDefault(); e.stopPropagation(); }
       const grp = groupedCatalogMap.get(encodedKey) || groupedCatalogMap.get(decodeURIComponent(encodedKey));
-      const p = grp?.activeProduct || grp?.representative;
+      if (!grp) return;
+      const chosenEntry = grp.sizes.find(s => s.label === grp.activeSizeLabel && s.inStock) || grp.sizes.find(s => s.inStock);
+      if (!chosenEntry) return;
+      const p = chosenEntry.product || grp.activeProduct || grp.representative;
       if (!p) return;
-      const chosenSize = grp?.activeSizeLabel || normalizeSizeLabel(p.size);
+      const chosenSize = chosenEntry.label;
       const effPrice = getEffectiveProductPrice(p);
       const cartKey = `${p.id}::${chosenSize}`;
       const found = cart.find(i => (i._cartKey || `${i.id}::${i.size || ""}`) === cartKey);
@@ -2714,7 +2841,7 @@
 
     async function loadProducts(showLoadingBanner = true) {
       if (showLoadingBanner) showStatus("Loading products...", "Fetching catalog...");
-      const { data, error } = await db.from("products").select("*").eq("in_stock", true).order("created_at", { ascending: false });
+      const { data, error } = await db.from("products").select("*").order("created_at", { ascending: false });
       if (error) return showStatus("Error", error.message);
       allProducts = data || [];
       writeProductsCache(allProducts);
@@ -2814,19 +2941,21 @@
         const merch = getAdminProductMerch(p);
         const effPrice = getEffectiveProductPrice(p);
         const strikeMrp = merch.special_discount > 0 ? Math.max(Number(p.mrp || 0), Number(p.price || 0)) : Number(p.mrp || 0);
-        const sizeLabelsText = (grp.sizes || []).map(s => s.label).join(", ");
+        const sizeLabelsText = (grp.sizes || []).map(s => s.inStock ? s.label : `${s.label} (OOS)`).join(", ");
         const sizePillsHtml = (grp.sizes || []).map(sz => {
-          const isSelected = sz.label === grp.activeSizeLabel;
-          const baseCls = isSelected
-            ? "bg-[#2874f0] text-white border-[#2874f0] shadow-xs"
-            : "bg-white text-slate-700 border-slate-300 hover:border-[#2874f0]";
-          const stockCls = sz.inStock ? "" : "line-through opacity-45";
+          const isSelected = sz.inStock && sz.label === grp.activeSizeLabel;
+          const baseCls = !sz.inStock
+            ? "size-pill-unavailable"
+            : isSelected
+              ? "bg-[#2874f0] text-white border-[#2874f0] shadow-xs"
+              : "bg-white text-slate-700 border-slate-300 hover:border-[#2874f0]";
           const safeLbl = String(sz.label).replace(/'/g, "\\'");
           return `
             <button
               type="button"
-              onclick="selectGroupSize('${grp.encKey}', '${safeLbl}', event)"
-              class="min-w-[34px] px-2.5 py-1 rounded-full border text-[11px] font-bold leading-none transition ${baseCls} ${stockCls}">
+              ${sz.inStock ? "" : 'disabled aria-disabled="true" title="Out of stock in inventory"'}
+              onclick="${sz.inStock ? `selectGroupSize('${grp.encKey}', '${safeLbl}', event)` : ""}"
+              class="min-w-[34px] px-2.5 py-1 rounded-full border text-[11px] font-bold leading-none transition ${baseCls}">
               ${sz.label}
             </button>
           `;
@@ -2856,7 +2985,10 @@
                 <span class="text-sm font-extrabold">&#8377;${effPrice}</span>
                 ${strikeMrp > effPrice ? `<span class="text-[10px] text-slate-400 line-through">&#8377;${strikeMrp}</span>` : ""}
               </div>
-              <button onclick="addGroupToCart('${grp.encKey}', event)" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-bold py-1.5 rounded-lg">Add to Cart</button>
+              <button ${grp.hasAvailableSize ? `onclick="addGroupToCart('${grp.encKey}', event)"` : "disabled"}
+                class="w-full ${grp.hasAvailableSize ? "bg-[#2874f0] hover:bg-blue-700 text-white" : "bg-slate-200 text-slate-500 cursor-not-allowed"} text-xs font-bold py-1.5 rounded-lg">
+                ${grp.hasAvailableSize ? "Add to Cart" : "Out of Stock"}
+              </button>
             </div>
           </div>
         `;
@@ -2865,7 +2997,7 @@
 
     function addToCart(id) {
       const p = allProducts.find(x => x.id === id);
-      if (!p) return;
+      if (!p || !isProductItemAvailable(p)) return;
       const effPrice = getEffectiveProductPrice(p);
       const chosenSize = p.size || "";
       const cartKey = `${p.id}::${chosenSize}`;
@@ -4150,31 +4282,22 @@
     }
 
     function closeOrdersModal() {
-      ordersRequestSeq += 1;
       document.getElementById("orders-modal").classList.add("hidden");
       syncBodyScrollLock();
     }
 
     async function triggerSampleOfferNotification() {
+      if ("Notification" in window && Notification.permission === "default") {
+        await Notification.requestPermission().catch(() => {});
+      }
       showHeavyDiscountStack(5000);
-      if (!("Notification" in window)) return;
-      if (Notification.permission !== "granted" && (await Notification.requestPermission()) !== "granted") return;
       const topCard = buildHeavyDiscountDigestCards()[0];
-      showOfferPush(`${topCard.headline} • Shop Now`, topCard.subline);
+      if ("Notification" in window && Notification.permission === "granted") {
+        showOfferPush(`${topCard.headline} • Shop Now`, topCard.subline);
+      }
     }
 
     initStore();
-
-    const HEAVY_DEAL_INTERVAL_MS = 10 * 60 * 1000;
-    setInterval(() => {
-      if (document.visibilityState === "visible" && db) {
-        loadProducts(false);
-        loadSyncedStoreCouponsAndFees(db).then(() => {
-          syncCouponChipsUi();
-          refreshCheckoutPriceSummary();
-        });
-      }
-    }, HEAVY_DEAL_INTERVAL_MS);
   </script>
 </body>
 </html>
