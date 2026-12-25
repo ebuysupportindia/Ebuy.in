@@ -819,7 +819,6 @@
       return `<div class="mt-1.5 space-y-1 min-w-0"><div class="size-pills-row no-scrollbar">${pills}</div><div>${statusNote}</div></div>`;
     }
 
-    // DB trigger deducts stock on order insert; keep client update strictly local/UI-safe
     function syncOrderSizeInventoryLocalCache(items) {
       if (!Array.isArray(items) || !items.length) return;
       const localMap = readJsonSafe(ADMIN_CATALOG_META_KEY, {});
@@ -1562,6 +1561,50 @@
       document.getElementById("invoice-modal").classList.remove("hidden"); resetModalScroll("invoice-modal"); syncBodyScrollLock();
     }
 
+    function normalizeTrackingStageIndex(status) {
+      const s = String(status || "").toLowerCase();
+      if (/cancel|refund|fail/.test(s)) return -1;
+      if (/deliver/.test(s)) return 3;
+      if (/rider|ship|out for|transit|dispatch/.test(s)) return 2;
+      if (/pack|ready|process/.test(s)) return 1;
+      return 0;
+    }
+
+    function renderLiveTrackingBar(o) {
+      const status = String(o?.order_status || "Placed");
+      const stageIdx = normalizeTrackingStageIndex(status);
+      const isCancelled = stageIdx < 0;
+      const steps = ["Placed", "Packing", "Rider", "Delivered"];
+      const pct = isCancelled ? 100 : (stageIdx === 0 ? 16 : stageIdx === 1 ? 48 : stageIdx === 2 ? 78 : 100);
+      const barColor = isCancelled ? "bg-rose-500" : "bg-[#2874f0]";
+      const locText = formatSmartInvoiceAddress(o) || o?.current_location || "Updating...";
+
+      const dotsHtml = isCancelled
+        ? `<div class="flex items-center justify-between text-[11px] font-bold text-rose-700"><span>&bull; Order Cancelled</span><span>${escapeHtml(o?.cancel_reason || o?.current_location || "Cancelled")}</span></div>`
+        : `<div class="grid grid-cols-4 gap-1 text-[10.5px] font-bold">${steps.map((step, i) => {
+            const done = i <= stageIdx;
+            const active = i === stageIdx;
+            return `<span class="${active ? "text-[#1d4ed8] font-extrabold" : done ? "text-slate-800" : "text-slate-400"} ${i === 3 ? "text-right" : i === 1 || i === 2 ? "text-center" : "text-left"} truncate">&bull; ${step}</span>`;
+          }).join("")}</div>`;
+
+      return `
+        <div class="rounded-xl bg-blue-50/75 border border-blue-100 p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2 text-[11px]">
+            <div class="min-w-0 flex items-center gap-1.5">
+              <span class="font-extrabold text-slate-900 shrink-0">Live Tracking</span>
+              <span class="text-slate-400">&bull;</span>
+              <span class="font-extrabold ${isCancelled ? "text-rose-700" : "text-[#2874f0]"} shrink-0">${escapeHtml(status)}</span>
+            </div>
+            <span class="text-slate-500 truncate">${escapeHtml(locText)}</span>
+          </div>
+          <div class="w-full h-1.5 bg-blue-100 rounded-full overflow-hidden">
+            <div class="h-full ${barColor} rounded-full transition-all duration-300" style="width:${pct}%"></div>
+          </div>
+          ${dotsHtml}
+        </div>
+      `;
+    }
+
     function getOrderReview(o) { const l = orderReviewsMap[String(o?.order_number || "")] || {}; return { rating: Number(l.rating ?? o?.rating ?? 0) || 0, comment: String(l.comment ?? o?.review_comment ?? ""), submitted: Boolean(l.submitted ?? o?.review_submitted) }; }
     function setOrderRatingDraft(orderNumber, starValue) { const o = cachedOrdersList.find(x => x.order_number === orderNumber); orderReviewsMap[orderNumber] = { ...(orderReviewsMap[orderNumber] || {}), rating: starValue, submitted: false }; localStorage.setItem(REVIEWS_STORAGE_KEY, JSON.stringify(orderReviewsMap)); if (o) o.rating = starValue; renderOrderCards(cachedOrdersList); }
     async function saveOrderReview(orderNumber) {
@@ -1575,7 +1618,10 @@
       if (!cachedOrdersList.length) { body.innerHTML = `<p class="text-sm text-slate-500">No orders found.</p>`; return; }
       body.innerHTML = cachedOrdersList.map((o, idx) => {
         const canCancel = o.order_status !== "Cancelled" && o.order_status !== "Delivered", isDelivered = o.order_status === "Delivered", review = getOrderReview(o);
-        return `<div class="border rounded-2xl p-4 bg-slate-50 space-y-2 text-xs"><div class="flex justify-between items-center"><b class="text-sm text-[#2874f0]">${escapeHtml(o.order_number)}</b><span class="px-2 py-0.5 rounded-full font-bold ${o.order_status === "Cancelled" ? "bg-red-100 text-red-700" : "bg-blue-100 text-blue-700"}">${escapeHtml(o.order_status)}</span></div><div>Payment: <b>${escapeHtml(o.payment_status)}</b> (${escapeHtml(o.payment_method)}) &bull; Total: <b>&#8377;${o.total_amount}</b></div><div>Expected Delivery: <b>${escapeHtml(formatExpectedDeliveryLabel(o))}</b></div><div class="flex gap-2 pt-1"><button onclick="showEbuyInvoiceModal(cachedOrdersList[${idx}])" class="flex-1 bg-[#2874f0] text-white font-bold py-2 rounded-xl">Invoice</button>${canCancel ? `<button onclick="cancelOrderByCustomer('${jsAttr(o.order_number)}')" class="px-4 bg-red-600 text-white font-bold py-2 rounded-xl">Cancel Order</button>` : ""}</div>${isDelivered && !review.submitted ? `<div class="mt-2 pt-2 border-t space-y-2 bg-white rounded-xl p-3"><div class="flex items-center justify-between"><span class="text-[11px] font-extrabold">Rating</span><div>${[1, 2, 3, 4, 5].map(n => `<button type="button" onclick="setOrderRatingDraft('${jsAttr(o.order_number)}',${n})" class="text-lg ${n <= review.rating ? "text-amber-400" : "text-slate-300"}">&#9733;</button>`).join("")}</div></div><textarea id="review-comment-${escapeHtml(o.order_number)}" rows="2" class="w-full px-3 py-2 border rounded-xl text-xs"></textarea><button type="button" onclick="saveOrderReview('${jsAttr(o.order_number)}')" class="px-3.5 py-1.5 rounded-lg bg-slate-900 text-white text-[11px] font-bold">Submit</button></div>` : ""}</div>`;
+        const itemsHtml = Array.isArray(o.items) && o.items.length
+          ? `<div class="rounded-xl bg-white border border-slate-200 divide-y divide-slate-100">${o.items.map(i => `<div class="px-3 py-2 flex items-center justify-between gap-2"><div class="min-w-0"><div class="font-bold text-slate-900 truncate">${escapeHtml(i.name)}</div><div class="text-[10.5px] text-slate-500">${i.size ? `Size: <b>${escapeHtml(i.size)}</b> &bull; ` : ""}Qty: ${Number(i.qty || 1)}</div></div><b class="text-slate-900 shrink-0">&#8377;${Number((i.price || 0) * (i.qty || 1)).toLocaleString("en-IN")}</b></div>`).join("")}</div>`
+          : "";
+        return `<div class="border rounded-2xl p-4 bg-slate-50 space-y-2.5 text-xs"><div class="flex justify-between items-start gap-2"><div><b class="text-sm text-[#2874f0]">${escapeHtml(o.order_number)}</b><div class="text-[11px] text-slate-600 mt-0.5">${escapeHtml(o.customer_name || "")} &bull; ${escapeHtml(o.payment_method)} &bull; <b>${escapeHtml(o.payment_status)}</b></div></div><div class="text-right shrink-0"><div class="text-sm font-extrabold text-slate-900">&#8377;${Number(o.total_amount || 0).toLocaleString("en-IN")}</div><span class="inline-block mt-0.5 px-2 py-0.5 rounded-full font-bold ${o.order_status === "Cancelled" ? "bg-red-100 text-red-700" : "bg-blue-100 text-blue-700"}">${escapeHtml(o.order_status)}</span></div></div><div class="text-[11px] text-slate-600">Expected Delivery: <b>${escapeHtml(formatExpectedDeliveryLabel(o))}</b></div>${renderLiveTrackingBar(o)}${itemsHtml}<div class="flex gap-2 pt-1"><button onclick="showEbuyInvoiceModal(cachedOrdersList[${idx}])" class="flex-1 bg-[#2874f0] hover:bg-blue-700 text-white font-bold py-2 rounded-xl">Invoice</button>${canCancel ? `<button onclick="cancelOrderByCustomer('${jsAttr(o.order_number)}')" class="px-4 bg-red-600 hover:bg-red-700 text-white font-bold py-2 rounded-xl">Cancel Order</button>` : ""}</div>${isDelivered ? (!review.submitted ? `<div class="mt-2 pt-2.5 border-t space-y-2 bg-white rounded-xl p-3"><div class="flex items-center justify-between"><span class="text-[11px] font-extrabold text-slate-800">Rate &amp; Review</span><div>${[1, 2, 3, 4, 5].map(n => `<button type="button" onclick="setOrderRatingDraft('${jsAttr(o.order_number)}',${n})" class="text-lg leading-none ${n <= review.rating ? "text-amber-400" : "text-slate-300"}">&#9733;</button>`).join("")}</div></div><textarea id="review-comment-${escapeHtml(o.order_number)}" rows="2" placeholder="Write your feedback about this order..." class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs outline-none focus:border-[#2874f0]">${escapeHtml(review.comment)}</textarea><button type="button" onclick="saveOrderReview('${jsAttr(o.order_number)}')" class="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold">Submit Review</button></div>` : `<div class="mt-2 pt-2 border-t bg-white rounded-xl p-3 text-[11px]"><div class="flex items-center justify-between"><span class="font-extrabold text-emerald-700">Review Submitted</span><span class="text-amber-500 font-bold">&#9733; ${review.rating || 5}/5</span></div>${review.comment ? `<p class="text-slate-600 mt-1">${escapeHtml(review.comment)}</p>` : ""}</div>`) : ""}</div>`;
       }).join("");
     }
     function cancelOrderByCustomer(orderNumber) { pendingCancelOrderNumber = orderNumber; document.getElementById("cancel-order-number-label").textContent = orderNumber; document.getElementById("cancel-reason-input").value = ""; syncCancelReasonState(); document.getElementById("cancel-reason-modal").classList.remove("hidden"); syncBodyScrollLock(); }
