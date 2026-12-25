@@ -425,14 +425,20 @@
   <div id="admin-invoice-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-3 sm:p-4">
     <div onclick="closeAdminInvoiceModal()" class="absolute inset-0 bg-slate-950/65 backdrop-blur-[1px]"></div>
     <div class="relative bg-white w-full max-w-lg max-h-[92dvh] rounded-3xl overflow-hidden shadow-2xl z-10 border border-blue-100 flex flex-col">
-      <div class="px-5 py-3.5 bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white flex items-center justify-between shrink-0">
-        <div class="flex items-center gap-2"><span class="px-2.5 py-0.5 rounded-full bg-[#ffe500] text-slate-950 text-[10px] font-extrabold">GST TAX INVOICE</span><span class="text-xs font-bold text-blue-100">eBuy.in</span></div>
-        <button type="button" onclick="closeAdminInvoiceModal()" class="text-2xl leading-none text-white/80 hover:text-white">&times;</button>
+      <div class="px-4 py-3 bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <span id="invoice-modal-badge" class="px-2.5 py-0.5 rounded-full bg-[#ffe500] text-slate-950 text-[10px] font-extrabold">COD TAX INVOICE</span>
+          <span class="text-xs font-extrabold text-white">eBuy.in</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="shareInvoiceModal()" class="px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold">Share</button>
+          <button type="button" onclick="closeAdminInvoiceModal()" class="text-2xl leading-none text-white/90 hover:text-white px-1">&times;</button>
+        </div>
       </div>
-      <div id="admin-invoice-body" class="p-4 overflow-y-auto space-y-3 text-xs"></div>
-      <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2 shrink-0">
+      <div id="admin-invoice-body" class="p-3 sm:p-4 overflow-y-auto space-y-3 text-xs bg-slate-100"></div>
+      <div class="px-4 py-3 bg-white border-t border-slate-200 flex items-center justify-between gap-2 shrink-0">
         <button type="button" onclick="printAdminInvoiceModal()" class="px-4 py-2 rounded-xl bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-extrabold">Print / Save PDF</button>
-        <button type="button" onclick="closeAdminInvoiceModal()" class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-900 text-xs font-bold">Close</button>
+        <button type="button" onclick="closeAdminInvoiceModal()" class="flex-1 py-2.5 rounded-xl bg-[#ffe500] hover:bg-amber-300 text-slate-950 text-xs font-extrabold">Continue Shopping</button>
       </div>
     </div>
   </div>
@@ -1432,34 +1438,221 @@
     function resolveCancelReasonModal(val) { document.getElementById("cancel-reason-modal").classList.add("hidden"); const r = cancelReasonResolver; cancelReasonResolver = null; if (typeof r === "function") r(val); }
     function copyOrderAddress(orderNumber) { const o = adminOrders.find(x => String(x.order_number) === String(orderNumber)); if (o) copyText([o.customer_name, o.phone, cleanAddressText(o)].filter(Boolean).join("\n"), "Address Copied"); }
 
-    function getInvoiceItemImage(item) {
-      const direct = String(item?.image_url || item?.image || item?.img || item?.photo || item?.thumbnail || "").trim();
-      if (direct) return direct;
-      const artKey = String(item?.article || item?.article_code || item?.sku || "").trim().toUpperCase();
-      const prodId = item?.product_id || item?.id;
-      const matched = adminProducts.find(p => (prodId && String(p.id) === String(prodId)) || (artKey && normalizeAdminArticleKey(p) === artKey));
-      return String(matched?.image_url || "").trim();
+    function formatInvoiceMoney(n) {
+      const num = Number(n || 0);
+      const hasDecimals = Math.abs(num - Math.round(num)) > 0.004;
+      return "₹" + num.toLocaleString("en-IN", { minimumFractionDigits: hasDecimals ? 2 : 0, maximumFractionDigits: 2 });
     }
 
-    function buildInvoiceItemThumbnail(item, fallbackLabel) {
-      const imgUrl = getInvoiceItemImage(item);
-      const parts = String(fallbackLabel || "eBuy").trim().split(/\s+/).filter(Boolean);
-      const initials = (parts.slice(0, 2).map(p => p[0]).join("") || "EB").toUpperCase();
-      if (!imgUrl) {
-        return `<div class="w-11 h-11 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0 text-[11px] font-extrabold text-slate-700">${escapeHtml(initials)}</div>`;
-      }
-      return `<div class="w-11 h-11 rounded-xl bg-white border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center"><img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(fallbackLabel)}" onerror="this.onerror=null;this.parentElement.innerHTML='<span class=\\'text-[11px] font-extrabold text-slate-700\\'>${escapeHtml(initials)}</span>';" class="w-full h-full object-cover" /></div>`;
+    function computeInvoiceBreakdown(o) {
+      const items = Array.isArray(o?.items) ? o.items : [];
+      const meta = parseMetadataObject(o);
+      const fees = { ...DEFAULT_FEES, ...(readLocalFees() || {}), ...(meta?.fees || {}) };
+      const gstRate = Number(meta?.gst_rate ?? fees.gst_rate ?? SUPABASE_CONFIG.GST_RATE ?? 18);
+      const gstin = String(meta?.gstin || SUPABASE_CONFIG.GSTIN || "07AABCE1234F1Z5");
+      const storeEmail = String(meta?.store_email || SUPABASE_CONFIG.STORE_EMAIL || ADMIN_INVOICE_EMAIL);
+
+      const subtotalMrp = items.reduce((s, i) => {
+        const qty = getOrderItemQty(i);
+        const mrp = Number(i?.mrp ?? i?.price ?? 0);
+        return s + mrp * qty;
+      }, 0);
+
+      const sellingTotal = items.reduce((s, i) => s + Number(i?.price || 0) * getOrderItemQty(i), 0);
+      const totalAmount = Number(o?.total_amount ?? sellingTotal ?? 0);
+
+      const platformFee = Number(meta?.platform_fee ?? fees.platform_fee ?? 23);
+      const shipmentCharge = Number(meta?.shipment_charge ?? meta?.delivery_fee ?? fees.delivery_fee ?? 0);
+      const offerDiscount = Math.max(0, Number(meta?.offer_discount ?? (subtotalMrp > totalAmount ? (subtotalMrp - platformFee - shipmentCharge - totalAmount) : 0)));
+      const effectiveOfferDiscount = offerDiscount > 0 ? offerDiscount : Math.max(0, subtotalMrp - sellingTotal);
+
+      const baseAfterDiscount = Math.max(0, totalAmount - platformFee - shipmentCharge);
+      const taxableValue = gstRate > 0 ? (baseAfterDiscount / (1 + gstRate / 100)) : baseAfterDiscount;
+      const totalGst = Math.max(0, baseAfterDiscount - taxableValue);
+      const halfGst = totalGst / 2;
+
+      const isCod = /cod/i.test(String(o?.payment_method || ""));
+      const isPaid = /paid/i.test(String(o?.payment_status || ""));
+      const paymentBadge = isCod ? "COD" : (isPaid ? "PAID" : String(o?.payment_method || "UPI").toUpperCase());
+      const docLabel = isCod ? "COD TAX INVOICE" : "GST TAX INVOICE";
+
+      const issuedDate = o?.created_at
+        ? new Date(o.created_at).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
+        : new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+
+      const offerLabel = String(meta?.offer_label || meta?.coupon_code || (effectiveOfferDiscount > 0 ? "eBuy Instant Deal" : "")).trim();
+
+      return {
+        items,
+        gstin,
+        storeEmail,
+        issuedDate,
+        isCod,
+        isPaid,
+        paymentBadge,
+        docLabel,
+        subtotalMrp: subtotalMrp || totalAmount,
+        offerDiscount: effectiveOfferDiscount,
+        offerLabel,
+        platformFee,
+        taxableValue,
+        halfGst,
+        shipmentCharge,
+        totalAmount,
+        halfGstLabel: `${(gstRate / 2).toFixed(gstRate % 2 === 0 ? 0 : 1)}%`
+      };
     }
 
     function buildIndexStyleInvoiceHtml(o) {
-      const items = Array.isArray(o.items) ? o.items : [];
-      const netAmount = Number(o.total_amount || items.reduce((s, i) => s + Number(i.price || 0) * getOrderItemQty(i), 0));
+      const b = computeInvoiceBreakdown(o);
       const rider = getOrderRider(o);
-      return `<div class="rounded-2xl overflow-hidden border border-blue-200 bg-white"><div class="bg-gradient-to-r from-[#2874f0] to-[#1e40af] text-white px-4 py-3.5 flex items-start justify-between gap-3"><div><div class="text-xl font-extrabold">eBuy.in</div><div class="text-[11px] text-blue-100">${escapeHtml(ADMIN_INVOICE_EMAIL)}</div></div><div class="text-right"><span class="inline-block px-2.5 py-0.5 rounded-full bg-[#ffe500] text-slate-950 text-[10px] font-extrabold">${escapeHtml(o.order_number)}</span><div class="text-[11px] font-bold mt-1">${escapeHtml(o.payment_method || "")}</div></div></div><div class="px-4 py-3 bg-blue-50/80 border-b border-blue-100 text-xs"><div class="font-extrabold text-slate-900">${escapeHtml(o.customer_name || "")} • ${escapeHtml(o.phone || "N/A")}</div><div class="text-[11px] text-slate-600">${escapeHtml(cleanAddressText(o))}</div>${rider.rider_name ? `<div class="text-[10px] font-bold text-emerald-700 mt-0.5">Rider: ${escapeHtml(rider.rider_name)}</div>` : ""}</div><div class="px-4">${items.map((i, idx) => `<div class="flex items-center justify-between gap-3 py-2.5 border-b border-dashed border-slate-200"><div class="flex items-center gap-2.5 min-w-0">${buildInvoiceItemThumbnail(i, i.name || getOrderItemArticle(i, idx) || "Item")}<div class="min-w-0"><div class="font-extrabold text-slate-900 text-xs truncate">${escapeHtml(i.name || "Item")}</div><div class="text-[10px] text-slate-500">Article: <b>${escapeHtml(getOrderItemArticle(i, idx))}</b> • Size: <b>${escapeHtml(getOrderItemSize(i))}</b> • Qty: <b>${getOrderItemQty(i)}</b></div></div></div><div class="font-extrabold text-slate-900 text-xs shrink-0">₹${Number((i.price || 0) * getOrderItemQty(i)).toLocaleString("en-IN")}</div></div>`).join("")}</div><div class="px-4 py-3 bg-blue-50 border-t-2 border-[#2874f0] flex items-center justify-between"><span class="font-extrabold text-slate-900 text-xs">Grand Total</span><span class="font-extrabold text-[#2874f0] text-base">₹${netAmount.toLocaleString("en-IN")}</span></div></div>`;
+      const paymentStatusText = b.isCod
+        ? (b.isPaid ? "COD Paid" : "COD Pending")
+        : (o?.payment_status || "Paid");
+      const payableLabel = b.isCod ? "Payable on Delivery (COD)" : "Total Paid";
+
+      const itemsHtml = b.items.length
+        ? b.items.map((i, idx) => {
+            const qty = getOrderItemQty(i);
+            const lineTotal = Number(i?.price || 0) * qty;
+            const sku = String(i?.sku || "").trim();
+            const article = getOrderItemArticle(i, idx);
+            const uan = getOrderItemUan(i, idx);
+            const size = getOrderItemSize(i);
+            const img = escapeHtml(i?.image_url || i?.image || FALLBACK_IMG);
+            return `
+              <div class="flex items-start justify-between gap-3 py-3 border-b border-slate-200">
+                <div class="flex items-start gap-2.5 min-w-0 flex-1">
+                  <img src="${img}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-12 h-14 rounded-lg object-cover border border-slate-200 bg-slate-50 shrink-0" />
+                  <div class="min-w-0 flex-1">
+                    <div class="font-bold text-slate-900 text-[12.5px] leading-snug">${escapeHtml(i?.name || "Item")}</div>
+                    ${sku ? `<div class="text-[10.5px] font-bold text-slate-700 mt-0.5">${escapeHtml(sku)}</div>` : ""}
+                    <div class="text-[10.5px] text-slate-500 mt-0.5 leading-snug">
+                      Article: <span class="text-slate-700">${escapeHtml(article)}</span> • UAN: <span class="text-slate-700">${escapeHtml(uan)}</span> • Size: <span class="text-slate-700">${escapeHtml(size)}</span> • Qty: <span class="text-slate-700">${qty}</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="font-extrabold text-slate-900 text-[13px] whitespace-nowrap">${formatInvoiceMoney(lineTotal)}</div>
+              </div>`;
+          }).join("")
+        : `<div class="py-3 text-xs text-slate-500">No items found.</div>`;
+
+      return `
+        <div class="rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-sm">
+          <!-- Blue Header -->
+          <div class="bg-[#2563eb] text-white px-4 py-3.5 flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-2xl font-black tracking-tight leading-none">eBuy.in</div>
+              <div class="text-[11px] text-blue-100 mt-1.5">${escapeHtml(b.storeEmail)}</div>
+              <div class="text-[10.5px] text-blue-100 mt-0.5">GSTIN: ${escapeHtml(b.gstin)} • Issued ${escapeHtml(b.issuedDate)}</div>
+            </div>
+            <div class="text-right shrink-0">
+              <span class="inline-block px-2.5 py-1 rounded-md bg-[#ffe500] text-slate-950 text-[11px] font-black tracking-wide">${escapeHtml(o.order_number || "")}</span>
+              <div class="text-xs font-extrabold text-white mt-2">${escapeHtml(b.paymentBadge)}</div>
+            </div>
+          </div>
+
+          <!-- Doorstep Banner -->
+          ${b.isCod ? `
+          <div class="bg-[#fffbeb] border-b border-amber-100 px-4 py-3 flex items-start justify-between gap-3">
+            <div>
+              <div class="text-[13px] font-extrabold text-amber-900">Pay ${formatInvoiceMoney(b.totalAmount)} at doorstep</div>
+              <div class="text-[11px] text-amber-800 mt-0.5">Order confirmed; cash or UPI accepted on delivery.</div>
+            </div>
+            <span class="px-2.5 py-1 rounded-md bg-white border border-amber-200 text-[10px] font-black text-amber-900 shrink-0">${escapeHtml(b.docLabel)}</span>
+          </div>` : `
+          <div class="bg-blue-50/70 border-b border-blue-100 px-4 py-2.5 flex items-center justify-between gap-3">
+            <div class="text-[12px] font-extrabold text-[#1d4ed8]">Invoice Total: ${formatInvoiceMoney(b.totalAmount)}</div>
+            <span class="px-2.5 py-0.5 rounded-md bg-white border border-blue-200 text-[10px] font-black text-[#1d4ed8]">${escapeHtml(b.docLabel)}</span>
+          </div>`}
+
+          <!-- Billed & Shipped To -->
+          <div class="px-4 py-3.5 border-b border-slate-200 flex items-start justify-between gap-3">
+            <div class="min-w-0 flex-1">
+              <div class="text-[10px] font-extrabold tracking-wider text-slate-400 uppercase">BILLED &amp; SHIPPED TO</div>
+              <div class="text-[13px] font-extrabold text-slate-900 mt-1">${escapeHtml(o.customer_name || "")} • ${escapeHtml(o.phone || "N/A")}</div>
+              ${o.customer_email ? `<div class="text-[11.5px] text-slate-600 mt-0.5 break-all">${escapeHtml(o.customer_email)}</div>` : ""}
+              <div class="text-[11.5px] text-slate-700 mt-0.5 leading-snug">${escapeHtml(cleanAddressText(o))}</div>
+              ${rider.rider_name ? `<div class="text-[10.5px] font-bold text-emerald-700 mt-1">Rider: ${escapeHtml(rider.rider_name)}${rider.rider_phone ? ` • ${escapeHtml(rider.rider_phone)}` : ""}</div>` : ""}
+            </div>
+            <div class="text-right shrink-0 space-y-1">
+              <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${b.isCod && !b.isPaid ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}">${escapeHtml(paymentStatusText)}</span>
+              <div class="text-[11px] text-slate-600">Payable on Delivery: <b class="text-slate-900">${formatInvoiceMoney(b.totalAmount)}</b></div>
+              <div class="text-[11px] font-bold text-slate-800">Order: ${escapeHtml(o.order_status || "Placed")}</div>
+            </div>
+          </div>
+
+          <!-- Offer Applied Strip -->
+          ${b.offerDiscount > 0 ? `
+          <div class="bg-[#ecfdf5] border-b border-emerald-100 px-4 py-2.5 flex items-center justify-between gap-2 text-[12px]">
+            <span class="font-bold text-emerald-700">Offer Applied: ${escapeHtml(b.offerLabel || "eBuy Instant Deal")}</span>
+            <span class="font-extrabold text-emerald-700">Saved ${formatInvoiceMoney(b.offerDiscount)}</span>
+          </div>` : ""}
+
+          <!-- Items -->
+          <div class="px-4">${itemsHtml}</div>
+
+          <!-- Summary Breakdown -->
+          <div class="px-4 py-3.5 space-y-2 text-[12px] bg-white">
+            <div class="flex items-center justify-between text-slate-600">
+              <span>Subtotal (MRP)</span>
+              <span class="font-semibold text-slate-800">${formatInvoiceMoney(b.subtotalMrp)}</span>
+            </div>
+            ${b.offerDiscount > 0 ? `
+            <div class="flex items-center justify-between text-emerald-600">
+              <span>Offer Discount</span>
+              <span class="font-bold">- ${formatInvoiceMoney(b.offerDiscount)}</span>
+            </div>` : ""}
+            <div class="flex items-center justify-between text-slate-600">
+              <span>Platform Fee</span>
+              <span class="font-semibold text-slate-800">${formatInvoiceMoney(b.platformFee)}</span>
+            </div>
+            <div class="flex items-center justify-between text-slate-600">
+              <span>Taxable Value</span>
+              <span class="font-semibold text-slate-800">${formatInvoiceMoney(b.taxableValue)}</span>
+            </div>
+            <div class="flex items-center justify-between text-slate-600">
+              <span>CGST (${escapeHtml(b.halfGstLabel)}) + SGST (${escapeHtml(b.halfGstLabel)})</span>
+              <span class="font-semibold text-slate-800">${formatInvoiceMoney(b.halfGst * 2)}</span>
+            </div>
+            <div class="flex items-center justify-between text-slate-600">
+              <span>Shipment Charge</span>
+              <span class="font-extrabold text-emerald-600">${b.shipmentCharge <= 0 ? "FREE" : formatInvoiceMoney(b.shipmentCharge)}</span>
+            </div>
+          </div>
+
+          <!-- Total Bar -->
+          <div class="bg-[#eff6ff] border-t-2 border-[#2563eb] px-4 py-3.5 flex items-center justify-between">
+            <span class="text-[13.5px] font-extrabold text-slate-900">${escapeHtml(payableLabel)}</span>
+            <span class="text-[19px] font-black text-[#2563eb]">${formatInvoiceMoney(b.totalAmount)}</span>
+          </div>
+        </div>`;
     }
-    function downloadOrderInvoice(orderNumber) { const o = adminOrders.find(x => String(x.order_number) === String(orderNumber)); if (!o) return; activeInvoiceOrder = o; document.getElementById("admin-invoice-body").innerHTML = buildIndexStyleInvoiceHtml(o); document.getElementById("admin-invoice-modal").classList.remove("hidden"); }
+
+    function downloadOrderInvoice(orderNumber) {
+      const o = adminOrders.find(x => String(x.order_number) === String(orderNumber));
+      if (!o) return;
+      activeInvoiceOrder = o;
+      const b = computeInvoiceBreakdown(o);
+      const badge = document.getElementById("invoice-modal-badge");
+      if (badge) badge.textContent = b.docLabel;
+      document.getElementById("admin-invoice-body").innerHTML = buildIndexStyleInvoiceHtml(o);
+      document.getElementById("admin-invoice-modal").classList.remove("hidden");
+    }
+
+    function shareInvoiceModal() {
+      if (!activeInvoiceOrder) return;
+      const o = activeInvoiceOrder;
+      const text = `${o.order_number} • ${o.customer_name || ""} • Total: ${formatInvoiceMoney(o.total_amount || 0)} • ${cleanAddressText(o)}`;
+      if (navigator.share) {
+        navigator.share({ title: `${o.order_number} — eBuy.in Invoice`, text }).catch(() => copyText(text, "Invoice Copied"));
+      } else {
+        copyText(text, "Invoice Copied");
+      }
+    }
+
     function closeAdminInvoiceModal() { document.getElementById("admin-invoice-modal").classList.add("hidden"); activeInvoiceOrder = null; }
-    function printAdminInvoiceModal() { const w = window.open("", "_blank"); if (!w) return; w.document.write(`<!DOCTYPE html><html><head><script src="https://cdn.tailwindcss.com"><\/script></head><body>${document.getElementById("admin-invoice-body")?.innerHTML || ""}<script>window.onload=()=>setTimeout(()=>window.print(),250);<\/script></body></html>`); w.document.close(); }
+    function printAdminInvoiceModal() { const w = window.open("", "_blank"); if (!w) return; w.document.write(`<!DOCTYPE html><html><head><script src="https://cdn.tailwindcss.com"><\/script></head><body class="bg-slate-100 p-4">${document.getElementById("admin-invoice-body")?.innerHTML || ""}<script>window.onload=()=>setTimeout(()=>window.print(),250);<\/script></body></html>`); w.document.close(); }
 
     function statusBadgeClass(st) { return st === "Delivered" ? "bg-emerald-100 text-emerald-800 border-emerald-200" : st === "Cancelled" ? "bg-rose-100 text-rose-700 border-rose-200" : st === "Shipped" ? "bg-indigo-100 text-indigo-800 border-indigo-200" : st === "Packed" ? "bg-amber-100 text-amber-800 border-amber-200" : "bg-blue-100 text-blue-800 border-blue-200"; }
     function renderOrdersSummary(orders) {
