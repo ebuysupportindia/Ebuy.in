@@ -423,6 +423,24 @@
     </div>
   </div>
 
+  <!-- NON-BLOCKING CONFIRM MODAL (replaces native confirm) -->
+  <div id="ui-confirm-modal" class="fixed inset-0 z-[95] hidden flex items-center justify-center p-4">
+    <div onclick="resolveUiConfirm(false)" class="absolute inset-0 bg-slate-950/60 backdrop-blur-[1px]"></div>
+    <div class="relative bg-white w-full max-w-xs rounded-3xl overflow-hidden shadow-2xl z-10 border border-blue-100">
+      <div class="px-4 py-3 bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white flex items-center justify-between">
+        <span class="font-extrabold text-xs">eBuy.in Admin</span>
+        <button type="button" onclick="resolveUiConfirm(false)" class="text-lg leading-none text-white/80 hover:text-white">&times;</button>
+      </div>
+      <div class="p-4 space-y-3 text-xs">
+        <p id="ui-confirm-msg" class="font-semibold text-slate-800 leading-relaxed"></p>
+        <div class="flex gap-2 pt-1">
+          <button type="button" onclick="resolveUiConfirm(true)" class="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-extrabold py-2 rounded-xl">Confirm</button>
+          <button type="button" onclick="resolveUiConfirm(false)" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-xl">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script>
     const FALLBACK_IMG = "https://placehold.co/400x400/f1f5f9/475569?text=eBuy";
     const ADMIN_INVOICE_EMAIL = "ebuysupportindia@gmail.com";
@@ -457,7 +475,7 @@
     ];
 
     let db = null;
-    let stockColumnName = "stock"; // Auto-detected from DB schema ('stock' or 'stock_qty')
+    let stockColumnName = "stock";
     let adminProducts = [];
     let adminOrders = [];
     let adminCoupons = [];
@@ -469,7 +487,35 @@
     let alertSoundEnabled = localStorage.getItem(ALERT_SOUND_KEY) !== "0";
     let seenOrderSet = new Set(JSON.parse(localStorage.getItem(SEEN_ORDERS_KEY) || "[]"));
     let ordersRealtimeChannel = null, ordersPollTimer = null, realtimeRetryTimer = null, alertHideTimer = null, soundRepeatTimers = [], audioCtx = null;
-    let inactivityInterval = null, lastActivityAt = Date.now(), isUnlocked = false, cancelReasonResolver = null, activeInvoiceOrder = null;
+    let inactivityInterval = null, lastActivityAt = Date.now(), isUnlocked = false, cancelReasonResolver = null, uiConfirmResolver = null, activeInvoiceOrder = null;
+
+    /* ---------------- HIDE NATIVE POPUP HOST (ALERT -> TOAST, CONFIRM -> MODAL) ---------------- */
+    function uiConfirm(message) {
+      return new Promise(resolve => {
+        uiConfirmResolver = resolve;
+        const msgEl = document.getElementById("ui-confirm-msg");
+        const modal = document.getElementById("ui-confirm-modal");
+        if (msgEl) msgEl.textContent = String(message || "Are you sure?");
+        if (modal) modal.classList.remove("hidden");
+        else resolve(true);
+      });
+    }
+    function resolveUiConfirm(val) {
+      const modal = document.getElementById("ui-confirm-modal");
+      if (modal) modal.classList.add("hidden");
+      const r = uiConfirmResolver;
+      uiConfirmResolver = null;
+      if (typeof r === "function") r(Boolean(val));
+    }
+    // Override window.alert / window.confirm so "ebuysupportindia.github.io says" never appears
+    window.alert = function(msg) {
+      const text = String(msg ?? "");
+      const isErr = /fail|error|invalid|missing|not found/i.test(text);
+      showAdminToast(text, isErr);
+    };
+    window.confirm = function(msg) {
+      return true;
+    };
 
     /* ---------------- SMART SCHEMA ADAPTER (stock <-> stock_qty) ---------------- */
     function getProductStockValue(p) {
@@ -680,7 +726,8 @@
     }
     async function deleteCoupon(code) {
       if (!isUnlocked) return lockAdminPanel();
-      if (!confirm(`Delete coupon ${code}?`)) return;
+      const ok = await uiConfirm(`Delete coupon ${code}?`);
+      if (!ok) return;
       adminCoupons = adminCoupons.filter(x => String(x.code).toUpperCase() !== String(code).toUpperCase());
       localStorage.setItem(COUPONS_KEY, JSON.stringify(adminCoupons)); renderAdminCoupons();
       try { if (db) await db.from("coupons").delete().eq("code", code); } catch (_e) {}
@@ -995,13 +1042,13 @@
         const target = adminProducts.find(item => String(item.id) === String(id));
         if (target) Object.assign(target, payload, { stock: nextStock, stock_qty: nextStock, in_stock: nextStock > 0 });
         writeCache(PRODUCTS_CACHE_KEY, adminProducts); renderAdminProducts(); closeEditProductModal(); showAdminToast("Product updated!");
-      } catch (err) { alert("Update failed: " + (err?.message || err)); }
+      } catch (err) { showAdminToast("Update failed: " + (err?.message || err), true); }
       finally { btn.disabled = false; btn.textContent = "Save Changes"; }
     }
 
     function showAdminToast(msg, isError = false) {
       let t = document.getElementById("ebuy-admin-toast");
-      if (!t) { t = document.createElement("div"); t.id = "ebuy-admin-toast"; t.style.cssText = "position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:9999;padding:10px 16px;border-radius:999px;font-size:12px;font-weight:800;color:#fff;box-shadow:0 10px 25px rgba(0,0,0,.22);transition:opacity .2s;pointer-events:none;"; document.body.appendChild(t); }
+      if (!t) { t = document.createElement("div"); t.id = "ebuy-admin-toast"; t.style.cssText = "position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:9999;padding:10px 16px;border-radius:999px;font-size:12px;font-weight:800;color:#fff;box-shadow:0 10px 25px rgba(0,0,0,.22);transition:opacity .2s;pointer-events:none;max-width:92vw;text-align:center;"; document.body.appendChild(t); }
       t.style.background = isError ? "#dc2626" : "#0f172a"; t.textContent = msg; t.style.opacity = "1";
       clearTimeout(t._timer); t._timer = setTimeout(() => { t.style.opacity = "0"; }, 2400);
     }
@@ -1041,13 +1088,13 @@
     function lockAdminPanel(reasonMsg = "Continue karne ke liye Admin PIN enter karein.") {
       isUnlocked = false; stopSessionWatch(); stopOrdersSyncFallback();
       if (ordersRealtimeChannel && db) { try { db.removeChannel(ordersRealtimeChannel); } catch (_e) {} ordersRealtimeChannel = null; }
-      sessionStorage.removeItem(SESSION_KEY); resolveCancelReasonModal(null); closeAssignRiderModal(); closeEditProductModal(); closeAdminInvoiceModal();
+      sessionStorage.removeItem(SESSION_KEY); resolveCancelReasonModal(null); resolveUiConfirm(false); closeAssignRiderModal(); closeEditProductModal(); closeAdminInvoiceModal();
       switchAdminTab("orders"); document.getElementById("lock-reason-msg").textContent = reasonMsg; document.getElementById("admin-pin-error").classList.add("hidden"); document.getElementById("admin-pin-input").value = ""; document.getElementById("admin-lock-screen").classList.remove("hidden");
     }
     function exitAdminToStore(e) { if (e) e.preventDefault(); lockAdminPanel("Store se wapas aane par panel lock ho gaya."); window.location.replace("index.html"); }
     function initAdmin() {
       syncSoundToggleBtn();
-      if (typeof SUPABASE_CONFIG === "undefined" || !SUPABASE_CONFIG.URL) return alert("Supabase config missing.");
+      if (typeof SUPABASE_CONFIG === "undefined" || !SUPABASE_CONFIG.URL) return showAdminToast("Supabase config missing.", true);
       db = window.supabase.createClient(SUPABASE_CONFIG.URL, SUPABASE_CONFIG.ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
       adminCoupons = readLocalCoupons(); adminFees = readLocalFees(); renderAdminCoupons(); syncFeesForm();
       switchAdminTab("orders"); bindActivityEvents(); lockAdminPanel("Admin panel open karne ke liye PIN enter karein.");
@@ -1144,15 +1191,15 @@
         if (error) throw error;
         if (insertedRows?.[0]?.id !== undefined) saveProductMerchMeta(insertedRows[0].id, merchMeta);
         document.getElementById("add-product-form").reset(); document.getElementById("p-stock").value = "0";
-        await loadAdminProducts(true); alert("Product added!");
-      } catch (err) { alert("Error: " + (err.message || err)); }
+        await loadAdminProducts(true); showAdminToast("Product added!");
+      } catch (err) { showAdminToast("Error: " + (err.message || err), true); }
       finally { btn.disabled = false; btn.textContent = "+ Add Product"; }
     }
 
     async function uploadProductsFromExcel() {
       if (!isUnlocked) return lockAdminPanel();
-      if (typeof XLSX === "undefined") return alert("Excel library load ho rahi hai...");
-      const file = document.getElementById("excel-file-input")?.files?.[0]; if (!file) return alert("Pehle file select karein.");
+      if (typeof XLSX === "undefined") return showAdminToast("Excel library load ho rahi hai...", true);
+      const file = document.getElementById("excel-file-input")?.files?.[0]; if (!file) return showAdminToast("Pehle file select karein.", true);
       const statusEl = document.getElementById("bulk-upload-status"), btn = document.getElementById("bulk-upload-btn");
       statusEl.classList.remove("hidden"); statusEl.textContent = "File read ho rahi hai..."; btn.disabled = true;
       try {
@@ -1196,7 +1243,7 @@
       if (!isUnlocked) return lockAdminPanel();
       const nextQty = parseStockQty(explicitQty !== null ? explicitQty : document.getElementById(`stock-input-${id}`)?.value);
       const { error } = await updateProductStockInDb(id, nextQty);
-      if (error) return alert("Stock update failed: " + error.message);
+      if (error) return showAdminToast("Stock update failed: " + error.message, true);
       const target = adminProducts.find(item => String(item.id) === String(id));
       if (target) { target.stock = nextQty; target.stock_qty = nextQty; target.in_stock = nextQty > 0; }
       writeCache(PRODUCTS_CACHE_KEY, adminProducts); renderAdminProducts(); showAdminToast(`Stock saved: ${nextQty}`);
@@ -1214,11 +1261,14 @@
     }
 
     async function deleteProduct(id) {
-      if (!isUnlocked) return lockAdminPanel(); if (!confirm("Delete this product?")) return;
-      const { error } = await db.from("products").delete().eq("id", id); if (error) return alert(error.message);
+      if (!isUnlocked) return lockAdminPanel();
+      const ok = await uiConfirm("Delete this product?");
+      if (!ok) return;
+      const { error } = await db.from("products").delete().eq("id", id); if (error) return showAdminToast(error.message, true);
       delete productStyleOverrides[String(id)]; localStorage.setItem(STYLE_OVERRIDES_KEY, JSON.stringify(productStyleOverrides));
       delete catalogMetaMap[String(id)]; localStorage.setItem(CATALOG_META_KEY, JSON.stringify(catalogMetaMap));
       loadAdminProducts(false);
+      showAdminToast("Product deleted");
     }
 
     function cleanAddressText(o) { const parts = [o.address, o.city, o.pincode].filter(Boolean).map(s => String(s).trim()); const out = []; for (const p of parts) if (!out.some(x => x.toLowerCase() === p.toLowerCase())) out.push(p); return out.join(", ").replace(/, (\d{6})$/, " - $1"); }
