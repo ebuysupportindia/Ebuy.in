@@ -164,6 +164,56 @@
       background-color: #fef2f2 !important;
       box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.16) !important;
     }
+
+    /* Size Selector Pills (Admin Synced + Red Strikeout on 0 Qty) */
+    .size-pill-btn {
+      position: relative;
+      min-width: 38px;
+      height: 30px;
+      padding: 0 8px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 800;
+      border: 1.5px solid #cbd5e1;
+      background: #ffffff;
+      color: #0f172a;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s ease;
+      cursor: pointer;
+    }
+    .size-pill-btn:hover:not(:disabled) {
+      border-color: #2874f0;
+      background: #eff6ff;
+    }
+    .size-pill-btn.is-selected {
+      border-color: #2874f0;
+      background: #2874f0;
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(40, 116, 240, 0.25);
+    }
+    .size-pill-btn.is-oos,
+    .size-pill-btn:disabled {
+      border-color: #fecaca;
+      background: #fef2f2;
+      color: #dc2626;
+      opacity: 0.92;
+      cursor: not-allowed;
+      overflow: hidden;
+    }
+    .size-pill-btn.is-oos::after,
+    .size-pill-btn:disabled::after {
+      content: "";
+      position: absolute;
+      left: -12%;
+      right: -12%;
+      top: 50%;
+      height: 2px;
+      background: #dc2626;
+      transform: rotate(-28deg);
+      pointer-events: none;
+    }
   </style>
 </head>
 <body class="text-slate-900 pb-24">
@@ -888,6 +938,7 @@
     let orderReviewsMap = JSON.parse(localStorage.getItem(REVIEWS_STORAGE_KEY) || "{}");
     let allProducts = [];
     let selectedCategory = "All";
+    let selectedSizeByProduct = {};
     let cart = JSON.parse(localStorage.getItem("ebuy_cart") || "[]");
     let upiVerifiedPaid = false;
     let verifiedUpiRef = "";
@@ -913,6 +964,206 @@
     let appliedCoupon = null;
     let appliedGiftVoucher = null;
     let couponUsageMap = readJsonSafe(COUPON_USAGE_STORAGE_KEY, {});
+
+    /* =========================================================================
+       ADMIN-SYNCED SIZES & INVENTORY MATRIX (0 QTY -> RED CUT & BLOCKED)
+       ========================================================================= */
+    function parseSizeQtyRows(raw) {
+      if (!raw) return [];
+      if (Array.isArray(raw)) {
+        return raw.map((entry) => {
+          if (typeof entry === "string") {
+            const m = entry.match(/^(.+?)[:=]\s*(-?\d+)$/);
+            if (m) return { size: m[1].trim(), qty: Math.max(0, Number(m[2]) || 0) };
+            return { size: entry.trim(), qty: 1 };
+          }
+          if (entry && typeof entry === "object") {
+            const size = String(entry.size ?? entry.label ?? entry.name ?? "").trim();
+            const qty = Math.max(0, Number(entry.qty ?? entry.stock ?? entry.quantity ?? 0) || 0);
+            return size ? { size, qty } : null;
+          }
+          return null;
+        }).filter(Boolean);
+      }
+      if (typeof raw === "object") {
+        return Object.entries(raw).map(([size, qty]) => ({
+          size: String(size).trim(),
+          qty: Math.max(0, Number(qty) || 0)
+        })).filter(r => r.size);
+      }
+      if (typeof raw === "string") {
+        const str = raw.trim();
+        if (str.startsWith("[") || str.startsWith("{")) {
+          try { return parseSizeQtyRows(JSON.parse(str)); } catch (_e) {}
+        }
+        return str.split(",").map((part) => {
+          const t = part.trim();
+          if (!t) return null;
+          const m = t.match(/^(.+?)[:=]\s*(-?\d+)$/);
+          if (m) return { size: m[1].trim(), qty: Math.max(0, Number(m[2]) || 0) };
+          return { size: t, qty: null };
+        }).filter(Boolean);
+      }
+      return [];
+    }
+
+    function getProductSizeInventory(p) {
+      const meta = parseOrderMetadata(p?.metadata);
+      const localMap = readJsonSafe(ADMIN_CATALOG_META_KEY, {});
+      const local = localMap[String(p?.id ?? "")] || {};
+
+      const rawMatrix =
+        p?.size_qty ??
+        p?.size_stock ??
+        p?.sizes_stock ??
+        p?.sizes ??
+        meta?.size_qty ??
+        meta?.size_stock ??
+        meta?.sizes_stock ??
+        meta?.sizes ??
+        local?.size_qty ??
+        local?.size_stock ??
+        local?.sizes ??
+        null;
+
+      let rows = parseSizeQtyRows(rawMatrix);
+      const totalStock = Math.max(0, Number(p?.stock_qty ?? p?.stock ?? meta?.stock_qty ?? local?.stock_qty ?? 0) || 0);
+
+      if (!rows.length && p?.size) {
+        const labels = String(p.size).split(",").map(s => s.trim()).filter(Boolean);
+        rows = labels.map((size, idx) => ({
+          size,
+          qty: totalStock > 0 ? (idx === 0 ? totalStock : 1) : 0
+        }));
+      } else if (rows.length && rows.every(r => r.qty === null)) {
+        rows = rows.map((r, idx) => ({
+          size: r.size,
+          qty: totalStock > 0 ? (idx === 0 ? totalStock : 1) : 0
+        }));
+      }
+
+      // Deduplicate keeping admin order, summing qty if duplicate size appears
+      const map = new Map();
+      for (const r of rows) {
+        const key = String(r.size).trim();
+        if (!key) continue;
+        const q = Math.max(0, Number(r.qty) || 0);
+        if (map.has(key)) {
+          map.get(key).qty += q;
+        } else {
+          map.set(key, { size: key, qty: q });
+        }
+      }
+      return Array.from(map.values());
+    }
+
+    function getSelectedProductSize(p) {
+      const inv = getProductSizeInventory(p);
+      if (!inv.length) return String(p?.size || "").trim();
+      const saved = selectedSizeByProduct[String(p.id)];
+      const savedRow = inv.find(r => r.size === saved);
+      if (savedRow && savedRow.qty > 0) return savedRow.size;
+      const firstAvail = inv.find(r => r.qty > 0);
+      return firstAvail ? firstAvail.size : "";
+    }
+
+    function selectProductSize(productId, sizeLabel) {
+      const p = allProducts.find(x => String(x.id) === String(productId));
+      if (!p) return;
+      const inv = getProductSizeInventory(p);
+      const row = inv.find(r => r.size === sizeLabel);
+      if (!row || row.qty <= 0) return;
+      selectedSizeByProduct[String(productId)] = sizeLabel;
+      applyProductFilters();
+    }
+
+    function renderSizeSelectorHtml(p) {
+      const inv = getProductSizeInventory(p);
+      if (!inv.length) return "";
+      const activeSize = getSelectedProductSize(p);
+      const hasAnyStock = inv.some(r => r.qty > 0);
+
+      const pills = inv.map((r) => {
+        const isOut = r.qty <= 0;
+        const isSel = !isOut && activeSize === r.size;
+        const escapedId = String(p.id).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+        const escapedSize = String(r.size).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+        return `
+          <button type="button"
+            ${isOut ? "disabled aria-disabled='true' title='Out of stock (0 qty)'" : `onclick="selectProductSize('${escapedId}','${escapedSize}')"`}
+            class="size-pill-btn ${isOut ? "is-oos" : ""} ${isSel ? "is-selected" : ""}">
+            ${r.size}
+          </button>
+        `;
+      }).join("");
+
+      const activeRow = inv.find(r => r.size === activeSize);
+      const statusNote = !hasAnyStock
+        ? `<span class="text-[10px] font-bold text-rose-600">All sizes out of stock</span>`
+        : activeRow
+          ? `<span class="text-[10px] font-semibold text-slate-500">Size <b>${activeRow.size}</b> &bull; ${activeRow.qty} left</span>`
+          : `<span class="text-[10px] font-semibold text-amber-700">Select an available size</span>`;
+
+      return `
+        <div class="mt-1.5 space-y-1">
+          <div class="flex flex-wrap gap-1">${pills}</div>
+          <div>${statusNote}</div>
+        </div>
+      `;
+    }
+
+    function decrementLocalProductSizeQty(productId, sizeLabel, qtyBought = 1) {
+      if (!productId || !sizeLabel) return;
+      const p = allProducts.find(x => String(x.id) === String(productId));
+      if (!p) return;
+      const inv = getProductSizeInventory(p);
+      const target = inv.find(r => r.size === sizeLabel);
+      if (target) {
+        target.qty = Math.max(0, Number(target.qty || 0) - Number(qtyBought || 1));
+      }
+      const nextMap = {};
+      inv.forEach(r => { nextMap[r.size] = r.qty; });
+      p.size_qty = nextMap;
+
+      const localMap = readJsonSafe(ADMIN_CATALOG_META_KEY, {});
+      localMap[String(p.id)] = {
+        ...(localMap[String(p.id)] || {}),
+        size_qty: nextMap
+      };
+      localStorage.setItem(ADMIN_CATALOG_META_KEY, JSON.stringify(localMap));
+
+      if (target && target.qty <= 0 && selectedSizeByProduct[String(p.id)] === sizeLabel) {
+        const nextAvail = inv.find(r => r.qty > 0);
+        selectedSizeByProduct[String(p.id)] = nextAvail ? nextAvail.size : "";
+      }
+      applyProductFilters();
+    }
+
+    async function syncOrderSizeInventoryToDb(items) {
+      if (!db || !Array.isArray(items) || !items.length) return;
+      for (const item of items) {
+        const prodId = item?.id || item?.product_id;
+        const chosenSize = String(item?.size || "").trim();
+        const qtyBought = Math.max(1, Number(item?.qty || 1));
+        if (!prodId || !chosenSize) continue;
+
+        decrementLocalProductSizeQty(prodId, chosenSize, qtyBought);
+
+        const p = allProducts.find(x => String(x.id) === String(prodId));
+        const inv = p ? getProductSizeInventory(p) : [];
+        if (!inv.length) continue;
+
+        const nextObj = {};
+        inv.forEach(r => { nextObj[r.size] = r.qty; });
+        const totalRemaining = inv.reduce((s, r) => s + r.qty, 0);
+
+        try {
+          await db.from("products")
+            .update({ size_qty: nextObj, stock_qty: totalRemaining })
+            .eq("id", prodId);
+        } catch (_e) {}
+      }
+    }
 
     function clearFieldMissingHighlight(e) {
       const target = e?.target;
@@ -1511,7 +1762,7 @@
             <div class="py-2 flex items-center gap-2.5">
               <img src="${item.image_url || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0" />
               <div class="min-w-0 flex-1">
-                <div class="font-bold text-slate-900 truncate">${item.name} &times; ${item.qty}</div>
+                <div class="font-bold text-slate-900 truncate">${item.name}${item.size ? ` <span class="text-[#2874f0]">(${item.size})</span>` : ""} &times; ${item.qty}</div>
                 <div class="text-[11px] font-semibold text-slate-600">${getCartItemEtaLabel(idx)}</div>
               </div>
               <div class="font-extrabold text-slate-900 shrink-0">₹${(item.price * item.qty).toLocaleString("en-IN")}</div>
@@ -1657,10 +1908,12 @@
     }
 
     function getItemSize(item, index = 0) {
-      const raw = String(item?.size || "").trim().toUpperCase();
-      const validSizes = ["XS", "S", "M", "L", "XL", "XXL", "XXXL", "FREE SIZE", "STANDARD"];
-      if (raw && validSizes.includes(raw)) {
-        return raw === "FREE SIZE" ? "Free Size" : raw === "STANDARD" ? "Standard" : raw;
+      const raw = String(item?.size || "").trim();
+      if (raw) {
+        const upper = raw.toUpperCase();
+        if (upper === "FREE SIZE") return "Free Size";
+        if (upper === "STANDARD") return "Standard";
+        return raw;
       }
       const sizes = ["S", "M", "L", "XL", "XXL", "Free Size"];
       return sizes[index % sizes.length];
@@ -2018,6 +2271,9 @@
           refreshCheckoutPriceSummary();
         });
       }
+      if (e.key === ADMIN_CATALOG_META_KEY) {
+        applyProductFilters();
+      }
     });
 
     function autoSaveProfileFromCheckout() {
@@ -2119,6 +2375,8 @@
 
       grid.innerHTML = deals.map(p => {
         const saveAmt = p.mrp > p._price ? Math.round(Number(p.mrp) - Number(p._price)) : 0;
+        const inv = getProductSizeInventory(p);
+        const hasStock = inv.length ? inv.some(r => r.qty > 0) : true;
         return `
           <div class="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between shadow-2xs">
             <div>
@@ -2130,6 +2388,7 @@
                 <p class="text-[10px] font-bold text-[#2874f0] uppercase">${p.category || "Deal"}</p>
                 <h4 class="text-xs font-bold line-clamp-2 mt-0.5 text-slate-900">${p.name}</h4>
                 <p class="text-[10px] text-slate-400 mt-0.5">${p.size || "-"} &bull; ${p.sku || "-"}</p>
+                ${renderSizeSelectorHtml(p)}
               </div>
             </div>
             <div class="px-2.5 pb-2.5">
@@ -2138,8 +2397,9 @@
                 ${p.mrp > p._price ? `<span class="text-[10px] text-slate-400 line-through">&#8377;${Number(p.mrp).toLocaleString("en-IN")}</span>` : ""}
               </div>
               ${saveAmt > 0 ? `<p class="text-[10px] font-bold text-emerald-700 mb-1.5">You save &#8377;${saveAmt.toLocaleString("en-IN")}</p>` : `<div class="mb-1.5"></div>`}
-              <button onclick="addToCart('${p.id}'); closeDiscountPage();" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-bold py-1.5 rounded-lg">
-                Add to Cart
+              <button ${hasStock ? `onclick="addToCart('${p.id}'); closeDiscountPage();"` : "disabled"}
+                class="w-full ${hasStock ? "bg-[#2874f0] hover:bg-blue-700 text-white" : "bg-slate-200 text-slate-500 cursor-not-allowed"} text-xs font-bold py-1.5 rounded-lg">
+                ${hasStock ? "Add to Cart" : "Out of Stock"}
               </button>
             </div>
           </div>
@@ -2205,6 +2465,8 @@
       grid.innerHTML = list.map(p => {
         const disc = getProductDiscount(p);
         const effPrice = getEffectiveProductPrice(p);
+        const inv = getProductSizeInventory(p);
+        const hasStock = inv.length ? inv.some(r => r.qty > 0) : true;
         return `
           <div class="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between shadow-2xs">
             <div>
@@ -2216,6 +2478,7 @@
                 <p class="text-[10px] font-bold text-[#2874f0] uppercase">${p.category || "Mobile Accessories"}</p>
                 <h4 class="text-xs font-bold line-clamp-2 mt-0.5 text-slate-900">${p.name}</h4>
                 <p class="text-[10px] text-slate-400 mt-0.5">${p.size || "-"} &bull; ${p.sku || "-"}</p>
+                ${renderSizeSelectorHtml(p)}
               </div>
             </div>
             <div class="px-2.5 pb-2.5">
@@ -2223,8 +2486,9 @@
                 <span class="text-sm font-extrabold text-slate-900">&#8377;${Number(effPrice).toLocaleString("en-IN")}</span>
                 ${p.mrp > effPrice ? `<span class="text-[10px] text-slate-400 line-through">&#8377;${Number(p.mrp).toLocaleString("en-IN")}</span>` : ""}
               </div>
-              <button onclick="addToCart('${p.id}'); closeMobileAccessoriesPage();" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-bold py-1.5 rounded-lg">
-                Add to Cart
+              <button ${hasStock ? `onclick="addToCart('${p.id}'); closeMobileAccessoriesPage();"` : "disabled"}
+                class="w-full ${hasStock ? "bg-[#2874f0] hover:bg-blue-700 text-white" : "bg-slate-200 text-slate-500 cursor-not-allowed"} text-xs font-bold py-1.5 rounded-lg">
+                ${hasStock ? "Add to Cart" : "Out of Stock"}
               </button>
             </div>
           </div>
@@ -2681,6 +2945,8 @@
         const merch = getAdminProductMerch(p);
         const effPrice = getEffectiveProductPrice(p);
         const strikeMrp = merch.special_discount > 0 ? Math.max(Number(p.mrp || 0), Number(p.price || 0)) : Number(p.mrp || 0);
+        const inv = getProductSizeInventory(p);
+        const hasStock = inv.length ? inv.some(r => r.qty > 0) : true;
         return `
           <div class="border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between bg-white">
             <div>
@@ -2696,6 +2962,7 @@
                 </div>
                 <h3 class="text-xs font-bold line-clamp-2 mt-0.5">${p.name}</h3>
                 <p class="text-[10px] text-slate-400 mt-0.5">${p.size || "-"} &bull; ${p.sku || "-"}</p>
+                ${renderSizeSelectorHtml(p)}
                 ${merch.admin_comment ? `<p class="text-[10px] text-amber-900 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 mt-1 line-clamp-1">${merch.admin_comment.replace(/</g, "&lt;")}</p>` : ""}
               </div>
             </div>
@@ -2704,7 +2971,10 @@
                 <span class="text-sm font-extrabold">&#8377;${effPrice}</span>
                 ${strikeMrp > effPrice ? `<span class="text-[10px] text-slate-400 line-through">&#8377;${strikeMrp}</span>` : ""}
               </div>
-              <button onclick="addToCart('${p.id}')" class="w-full bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-bold py-1.5 rounded-lg">Add to Cart</button>
+              <button ${hasStock ? `onclick="addToCart('${p.id}')"` : "disabled"}
+                class="w-full ${hasStock ? "bg-[#2874f0] hover:bg-blue-700 text-white" : "bg-slate-200 text-slate-500 cursor-not-allowed"} text-xs font-bold py-1.5 rounded-lg">
+                ${hasStock ? "Add to Cart" : "Out of Stock"}
+              </button>
             </div>
           </div>
         `;
@@ -2714,23 +2984,31 @@
     function addToCart(id) {
       const p = allProducts.find(x => x.id === id);
       if (!p) return;
+      const inv = getProductSizeInventory(p);
+      const chosenSize = getSelectedProductSize(p);
+      if (inv.length) {
+        const row = inv.find(r => r.size === chosenSize);
+        if (!row || row.qty <= 0) {
+          return showEbuyToast("Selected size is out of stock (0 qty).", "error");
+        }
+      }
       const effPrice = getEffectiveProductPrice(p);
-      const found = cart.find(i => i.id === id);
+      const found = cart.find(i => i.id === id && String(i.size || "") === String(chosenSize || ""));
       if (found) found.qty += 1;
       else cart.push({
         id: p.id, name: p.name, price: Number(effPrice), mrp: Number(p.mrp || p.price),
         uan_code: p.uan_code || "", sku: p.sku || "", article: p.article || "",
-        size: p.size || "", image_url: p.image_url, qty: 1
+        size: chosenSize || p.size || "", image_url: p.image_url, qty: 1
       });
       saveCart();
       toggleCart(true);
     }
 
-    function changeQty(id, d) {
-      const item = cart.find(i => i.id === id);
+    function changeQty(idx, d) {
+      const item = cart[idx];
       if (!item) return;
       item.qty += d;
-      if (item.qty <= 0) cart = cart.filter(i => i.id !== id);
+      if (item.qty <= 0) cart.splice(idx, 1);
       saveCart();
     }
 
@@ -2750,17 +3028,18 @@
         return;
       }
       footer.classList.remove("hidden");
-      box.innerHTML = cart.map(i => `
+      box.innerHTML = cart.map((i, idx) => `
         <div class="flex items-center gap-3 border rounded-xl p-2.5">
           <img src="${i.image_url || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-14 h-14 rounded-lg object-cover" />
           <div class="flex-1 min-w-0">
             <p class="font-bold text-sm truncate">${i.name}</p>
+            ${i.size ? `<p class="text-[11px] font-bold text-[#2874f0]">Size: ${i.size}</p>` : ""}
             <p class="text-xs font-bold">&#8377;${i.price} &times; ${i.qty}</p>
           </div>
           <div class="flex items-center gap-1">
-            <button onclick="changeQty('${i.id}',-1)" class="w-7 h-7 bg-slate-100 rounded-lg font-bold">-</button>
+            <button onclick="changeQty(${idx},-1)" class="w-7 h-7 bg-slate-100 rounded-lg font-bold">-</button>
             <span class="text-sm font-bold w-5 text-center">${i.qty}</span>
-            <button onclick="changeQty('${i.id}',1)" class="w-7 h-7 bg-slate-100 rounded-lg font-bold">+</button>
+            <button onclick="changeQty(${idx},1)" class="w-7 h-7 bg-slate-100 rounded-lg font-bold">+</button>
           </div>
         </div>
       `).join("");
@@ -3229,6 +3508,7 @@
       if (orderPayload._voucherObj && orderPayload._voucherObj.amountUsed > 0) {
         await persistGiftVoucherRedemption(orderPayload.order_number, orderPayload._voucherObj);
       }
+      await syncOrderSizeInventoryToDb(orderPayload.items);
       appliedCoupon = null;
       appliedGiftVoucher = null;
       syncCouponChipsUi();
@@ -3311,6 +3591,7 @@
       const voucherSnapshot = appliedGiftVoucher && pricing.voucherDiscount > 0
         ? { ...appliedGiftVoucher, amountUsed: pricing.voucherDiscount }
         : null;
+      const itemsSnapshot = cart.map((it) => ({ ...it }));
       return {
         order_number: generateRandomOrderNumber(),
         customer_email: email,
@@ -3319,7 +3600,7 @@
         address,
         city,
         pincode,
-        items: cart,
+        items: itemsSnapshot,
         total_amount: pricing.totalAmount,
         coupon_code: appliedCoupon && pricing.couponDiscount > 0 ? appliedCoupon.code : null,
         coupon_discount: pricing.couponDiscount,
@@ -3340,6 +3621,20 @@
     async function placeOrder(e) {
       e.preventDefault();
       if (!cart.length) return;
+
+      // Guard: ensure every cart item's selected size still has qty > 0
+      for (const item of cart) {
+        const p = allProducts.find(x => String(x.id) === String(item.id));
+        if (p) {
+          const inv = getProductSizeInventory(p);
+          if (inv.length && item.size) {
+            const row = inv.find(r => r.size === item.size);
+            if (!row || row.qty <= 0) {
+              return showEbuyToast(`Size ${item.size} for ${item.name} is out of stock (0 qty).`, "error");
+            }
+          }
+        }
+      }
 
       const nameEl = document.getElementById("cust-name");
       const emailEl = document.getElementById("cust-email");
@@ -3421,6 +3716,7 @@
         if (payload._voucherObj && payload._voucherObj.amountUsed > 0) {
           await persistGiftVoucherRedemption(payload.order_number, payload._voucherObj);
         }
+        await syncOrderSizeInventoryToDb(payload.items);
         appliedCoupon = null;
         appliedGiftVoucher = null;
         syncCouponChipsUi();
@@ -3629,7 +3925,7 @@
                   <div style="font-weight:800;color:#0f172a;font-size:12px;line-height:1.3;word-break:break-word;">${i.name}</div>
                   <div style="font-size:10px;color:#64748b;line-height:1.45;margin-top:2px;word-break:break-word;">
                     Article: ${articleCode}<br/>
-                    UAN: ${uanCode} &bull; Size: ${sizeLabel} &bull; Qty: <span style="color:#2874f0;font-weight:800;">${i.qty}</span>
+                    UAN: ${uanCode} &bull; Size: <b style="color:#0f172a;">${sizeLabel}</b> &bull; Qty: <span style="color:#2874f0;font-weight:800;">${i.qty}</span>
                   </div>
                 </div>
               </div>
@@ -3764,6 +4060,9 @@
           <button type="button" onclick="setOrderRatingDraft('${o.order_number}', ${n})"
             class="text-lg leading-none ${n <= review.rating ? "text-amber-400" : "text-slate-300"} hover:text-amber-400">&#9733;</button>
         `).join("");
+        const itemSummary = (Array.isArray(o.items) ? o.items : [])
+          .map(it => `${it.name}${it.size ? ` (Size: ${it.size})` : ""} × ${it.qty || 1}`)
+          .join(", ");
 
         return `
           <div class="border rounded-2xl p-4 bg-slate-50 space-y-2.5 text-xs">
@@ -3772,6 +4071,7 @@
               <span class="px-2 py-0.5 rounded-full font-bold ${o.order_status === "Cancelled" ? "bg-red-100 text-red-700" : "bg-blue-100 text-blue-700"}">${o.order_status}</span>
             </div>
             ${renderOrderTrackerBar(o)}
+            ${itemSummary ? `<div class="text-slate-700 font-semibold">Items: <b class="text-slate-900">${itemSummary}</b></div>` : ""}
             <div>Payment: <b>${o.payment_status}</b> (${o.payment_method}) &bull; Total: <b>&#8377;${o.total_amount}</b></div>
             <div>Expected Delivery Date: <b>${formatExpectedDeliveryLabel(o)}</b></div>
             ${o.rider_name ? `<div>Rider: <b>${o.rider_name}</b> (${o.rider_phone || "N/A"})${o.rider_vehicle ? ` &bull; ${o.rider_vehicle}` : ""}</div>` : ""}
