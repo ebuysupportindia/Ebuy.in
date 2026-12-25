@@ -697,25 +697,6 @@
     </div>
   </div>
 
-  <!-- Multi-Image Big Slide Viewer -->
-  <div id="ebuy-slide-viewer" class="fixed inset-0 z-[120] hidden bg-slate-950/95 backdrop-blur-xs flex flex-col justify-between p-3 sm:p-5 select-none">
-    <div class="flex items-center justify-between gap-3 text-white max-w-4xl w-full mx-auto">
-      <div class="min-w-0">
-        <div id="slide-viewer-title" class="text-sm font-extrabold truncate">Product Preview</div>
-        <div id="slide-viewer-counter" class="text-[11px] text-slate-300 font-semibold">1 / 1</div>
-      </div>
-      <button type="button" onclick="closeSlideViewer()" class="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white text-xl font-bold flex items-center justify-center">&times;</button>
-    </div>
-
-    <div class="relative flex-1 flex items-center justify-center max-w-4xl w-full mx-auto my-3 overflow-hidden rounded-2xl bg-slate-900/70 border border-white/10">
-      <button id="slide-prev-btn" type="button" onclick="stepSlideViewer(-1)" class="absolute left-2.5 z-10 w-10 h-10 rounded-full bg-black/55 hover:bg-black/80 text-white text-xl font-black flex items-center justify-center">&lsaquo;</button>
-      <img id="slide-viewer-img" src="" alt="Product slide" class="max-h-[70dvh] max-w-full object-contain transition-transform duration-200" />
-      <button id="slide-next-btn" type="button" onclick="stepSlideViewer(1)" class="absolute right-2.5 z-10 w-10 h-10 rounded-full bg-black/55 hover:bg-black/80 text-white text-xl font-black flex items-center justify-center">&rsaquo;</button>
-    </div>
-
-    <div id="slide-viewer-thumbs" class="flex items-center justify-center gap-2 overflow-x-auto max-w-4xl w-full mx-auto pb-1"></div>
-  </div>
-
   <script>
     const ADMIN_INVOICE_EMAIL = "ebuysupportindia@gmail.com";
     const SUPABASE_FALLBACK_URL = "https://hedhbrgajkbdbqwazzuc.supabase.co";
@@ -761,124 +742,10 @@
     let couponUsageMap = readJsonSafe(COUPON_USAGE_STORAGE_KEY, {});
     let promoAutoSlideTimer = null, promoPaused = false, activePromoSlide = 0;
 
-    // Multi-image big slide viewer state
-    let slideImages = [];
-    let slideIndex = 0;
-    let slideTouchStartX = 0;
-
     function escapeHtml(str) { return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
     function jsAttr(str) { return String(str ?? "").replace(/\\/g, "\\\\").replace(/'/g, "\\'"); }
     function findProductById(id) { return allProducts.find(x => String(x.id) === String(id)); }
     function getProductStockValue(p) { const raw = (p?.stock !== undefined && p?.stock !== null) ? p.stock : p?.stock_qty; return Math.max(0, Number(raw) || 0); }
-
-    function getProductGalleryImages(product) {
-      const meta = parseOrderMetadata(product?.metadata);
-      const rawList = [
-        ...(Array.isArray(meta?.images) ? meta.images : []),
-        ...(Array.isArray(product?.images) ? product.images : []),
-        product?.image_url,
-        product?.image
-      ];
-      const out = [];
-      const seen = new Set();
-      for (const item of rawList) {
-        const url = String(item || "").trim();
-        if (!url || seen.has(url)) continue;
-        seen.add(url);
-        out.push(url);
-      }
-      return out.length ? out : [FALLBACK_IMG];
-    }
-
-    function renderSlideViewer() {
-      const imgEl = document.getElementById("slide-viewer-img");
-      const counterEl = document.getElementById("slide-viewer-counter");
-      const thumbsEl = document.getElementById("slide-viewer-thumbs");
-      const prevBtn = document.getElementById("slide-prev-btn");
-      const nextBtn = document.getElementById("slide-next-btn");
-      if (!imgEl || !slideImages.length) return;
-
-      slideIndex = ((slideIndex % slideImages.length) + slideImages.length) % slideImages.length;
-      const currentUrl = slideImages[slideIndex];
-      imgEl.onerror = () => { imgEl.onerror = null; imgEl.src = FALLBACK_IMG; };
-      imgEl.src = currentUrl;
-      if (counterEl) counterEl.textContent = `${slideIndex + 1} / ${slideImages.length}`;
-
-      const multi = slideImages.length > 1;
-      if (prevBtn) prevBtn.classList.toggle("hidden", !multi);
-      if (nextBtn) nextBtn.classList.toggle("hidden", !multi);
-
-      if (thumbsEl) {
-        thumbsEl.innerHTML = slideImages.map((url, idx) => `
-          <button type="button" onclick="jumpSlideViewer(${idx})"
-            class="w-14 h-14 rounded-xl overflow-hidden border-2 shrink-0 ${idx === slideIndex ? "border-[#ffe500] ring-2 ring-[#ffe500]/40" : "border-white/25 opacity-70 hover:opacity-100"}">
-            <img src="${escapeHtml(url)}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-full h-full object-cover" />
-          </button>
-        `).join("");
-      }
-    }
-
-    function openProductSlideViewer(productOrImages, startIdx = 0, title = "Product Preview") {
-      const viewer = document.getElementById("ebuy-slide-viewer");
-      const titleEl = document.getElementById("slide-viewer-title");
-      if (!viewer) return;
-
-      if (Array.isArray(productOrImages)) {
-        const cleaned = productOrImages.map(u => String(u || "").trim()).filter(Boolean);
-        slideImages = cleaned.length ? [...new Set(cleaned)] : [FALLBACK_IMG];
-        if (titleEl) titleEl.textContent = title;
-      } else {
-        slideImages = getProductGalleryImages(productOrImages);
-        if (titleEl) titleEl.textContent = productOrImages?.name || title;
-      }
-      slideIndex = Number(startIdx) || 0;
-      renderSlideViewer();
-      viewer.classList.remove("hidden");
-      syncBodyScrollLock();
-    }
-
-    function openProductSlideViewerById(productId, startIdx = 0) {
-      const p = findProductById(productId);
-      if (p) openProductSlideViewer(p, startIdx, p.name || "Product Preview");
-      else openProductSlideViewer([FALLBACK_IMG], 0, "Product Preview");
-    }
-
-    function stepSlideViewer(delta) {
-      if (!slideImages.length) return;
-      slideIndex += delta;
-      renderSlideViewer();
-    }
-
-    function jumpSlideViewer(idx) {
-      slideIndex = Number(idx) || 0;
-      renderSlideViewer();
-    }
-
-    function closeSlideViewer() {
-      document.getElementById("ebuy-slide-viewer")?.classList.add("hidden");
-      syncBodyScrollLock();
-    }
-
-    document.addEventListener("DOMContentLoaded", () => {
-      const viewer = document.getElementById("ebuy-slide-viewer");
-      if (!viewer) return;
-      viewer.addEventListener("touchstart", (e) => {
-        slideTouchStartX = e.changedTouches?.[0]?.clientX || 0;
-      }, { passive: true });
-      viewer.addEventListener("touchend", (e) => {
-        const endX = e.changedTouches?.[0]?.clientX || 0;
-        const diff = endX - slideTouchStartX;
-        if (Math.abs(diff) > 40) stepSlideViewer(diff < 0 ? 1 : -1);
-      }, { passive: true });
-    });
-
-    document.addEventListener("keydown", (e) => {
-      const viewer = document.getElementById("ebuy-slide-viewer");
-      if (!viewer || viewer.classList.contains("hidden")) return;
-      if (e.key === "Escape") closeSlideViewer();
-      if (e.key === "ArrowLeft") stepSlideViewer(-1);
-      if (e.key === "ArrowRight") stepSlideViewer(1);
-    });
 
     function parseSizeQtyRows(raw) {
       if (!raw) return [];
@@ -1118,7 +985,7 @@
     function getProductDiscount(p) { const d = getAdminProductMerch(p).special_discount; if (d > 0) return d; if (p.discount_percent && Number(p.discount_percent) > 0) return Number(p.discount_percent); const mrp = Number(p.mrp || 0), price = Number(p.price || 0); return mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0; }
 
     function forceHideCheckoutMeta() { ["google-map-canvas", "picked-coords-row", "merchant-upi-card", "upi-utr-section", "ebuy-toast", "payment-mode-hint"].forEach((id) => { const el = document.getElementById(id); if (el) { el.classList.add("hidden"); el.style.setProperty("display", "none", "important"); } }); }
-    function syncBodyScrollLock() { document.body.classList.toggle("overflow-hidden", ["auth-modal", "cart-modal", "checkout-modal", "upi-confirm-modal", "orders-modal", "cancel-reason-modal", "invoice-modal", "discount-modal", "mobile-accessories-modal", "ebuy-slide-viewer"].some(id => !document.getElementById(id)?.classList.contains("hidden"))); }
+    function syncBodyScrollLock() { document.body.classList.toggle("overflow-hidden", ["auth-modal", "cart-modal", "checkout-modal", "upi-confirm-modal", "orders-modal", "cancel-reason-modal", "invoice-modal", "discount-modal", "mobile-accessories-modal"].some(id => !document.getElementById(id)?.classList.contains("hidden"))); }
     function resetModalScroll(modalId) { const scroller = document.getElementById(modalId)?.querySelector(".overflow-y-auto"); if (scroller) { scroller.scrollTop = 0; requestAnimationFrame(() => { scroller.scrollTop = 0; }); } }
     function copyUpiId() { const upiId = SUPABASE_CONFIG?.UPI_ID || "8882489089-2@axl"; navigator.clipboard?.writeText(upiId).catch(() => {}); }
     function showEbuyToast() { const el = document.getElementById("ebuy-toast"); if (el) { el.classList.add("hidden"); el.style.setProperty("display", "none", "important"); } }
@@ -1157,7 +1024,7 @@
     function goHome() {
       document.getElementById("search-input").value = ""; selectedCategory = "All"; document.getElementById("sort-select").value = "newest";
       renderCategories(); applyProductFilters();
-      ["auth-modal", "cart-modal", "checkout-modal", "upi-confirm-modal", "orders-modal", "cancel-reason-modal", "invoice-modal", "discount-modal", "mobile-accessories-modal", "ebuy-slide-viewer"].forEach(id => document.getElementById(id)?.classList.add("hidden"));
+      ["auth-modal", "cart-modal", "checkout-modal", "upi-confirm-modal", "orders-modal", "cancel-reason-modal", "invoice-modal", "discount-modal", "mobile-accessories-modal"].forEach(id => document.getElementById(id)?.classList.add("hidden"));
       syncBodyScrollLock(); window.scrollTo({ top: 0, behavior: "smooth" });
     }
     function openMinutesEssentials() { goHome(); document.getElementById("sort-select").value = "price-low"; applyProductFilters(); document.getElementById("products-grid")?.scrollIntoView({ behavior: "smooth" }); }
@@ -1169,8 +1036,8 @@
       const deals = allProducts.map(p => ({ ...p, _disc: getProductDiscount(p), _price: getEffectiveProductPrice(p) })).filter(p => p._disc >= minPercent).sort((a, b) => b._disc - a._disc);
       document.getElementById("discount-count-label").textContent = `${deals.length} discounted items available`;
       document.getElementById("discount-products-grid").innerHTML = deals.length ? deals.map(p => {
-        const inv = getProductSizeInventory(p), hasStock = inv.length ? inv.some(r => r.qty > 0) : true, gallery = getProductGalleryImages(p);
-        return `<div class="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between shadow-2xs"><div><div class="relative aspect-square bg-slate-100 cursor-pointer" onclick="openProductSlideViewerById('${jsAttr(p.id)}',0)"><img src="${escapeHtml(gallery[0]) || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-full h-full object-cover" loading="lazy" /><span class="absolute top-1.5 left-1.5 bg-[#dc2626] text-white text-[10px] font-extrabold px-2 py-0.5 rounded-md">&darr; ${p._disc}% OFF</span>${gallery.length > 1 ? `<span class="absolute bottom-1.5 right-1.5 bg-slate-950/75 text-white text-[9px] font-extrabold px-1.5 py-0.5 rounded">+${gallery.length - 1}</span>` : ""}</div><div class="p-2.5"><p class="text-[10px] font-bold text-[#2874f0] uppercase">${escapeHtml(p.category || "Deal")}</p><h4 class="text-xs font-bold line-clamp-2 mt-0.5 text-slate-900">${escapeHtml(p.name)}</h4>${renderSizeSelectorHtml(p)}</div></div><div class="px-2.5 pb-2.5"><div class="flex items-baseline gap-1.5 mb-1.5"><span class="text-sm font-extrabold">&#8377;${Number(p._price).toLocaleString("en-IN")}</span>${p.mrp > p._price ? `<span class="text-[10px] text-slate-400 line-through">&#8377;${Number(p.mrp).toLocaleString("en-IN")}</span>` : ""}</div><button ${hasStock ? `onclick="addToCart('${jsAttr(p.id)}'); closeDiscountPage();"` : "disabled"} class="w-full ${hasStock ? "bg-[#2874f0] hover:bg-blue-700 text-white" : "bg-slate-200 text-slate-500 cursor-not-allowed"} text-xs font-bold py-1.5 rounded-lg">${hasStock ? "Add to Cart" : "Out of Stock"}</button></div></div>`;
+        const inv = getProductSizeInventory(p), hasStock = inv.length ? inv.some(r => r.qty > 0) : true;
+        return `<div class="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between shadow-2xs"><div><div class="relative aspect-square bg-slate-100"><img src="${escapeHtml(p.image_url) || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-full h-full object-cover" loading="lazy" /><span class="absolute top-1.5 left-1.5 bg-[#dc2626] text-white text-[10px] font-extrabold px-2 py-0.5 rounded-md">&darr; ${p._disc}% OFF</span></div><div class="p-2.5"><p class="text-[10px] font-bold text-[#2874f0] uppercase">${escapeHtml(p.category || "Deal")}</p><h4 class="text-xs font-bold line-clamp-2 mt-0.5 text-slate-900">${escapeHtml(p.name)}</h4>${renderSizeSelectorHtml(p)}</div></div><div class="px-2.5 pb-2.5"><div class="flex items-baseline gap-1.5 mb-1.5"><span class="text-sm font-extrabold">&#8377;${Number(p._price).toLocaleString("en-IN")}</span>${p.mrp > p._price ? `<span class="text-[10px] text-slate-400 line-through">&#8377;${Number(p.mrp).toLocaleString("en-IN")}</span>` : ""}</div><button ${hasStock ? `onclick="addToCart('${jsAttr(p.id)}'); closeDiscountPage();"` : "disabled"} class="w-full ${hasStock ? "bg-[#2874f0] hover:bg-blue-700 text-white" : "bg-slate-200 text-slate-500 cursor-not-allowed"} text-xs font-bold py-1.5 rounded-lg">${hasStock ? "Add to Cart" : "Out of Stock"}</button></div></div>`;
       }).join("") : `<div class="col-span-full text-center py-12 text-slate-500 text-sm font-semibold">No products in this range.</div>`;
     }
     function openMobileAccessoriesPage(subFilter = "all") { renderMobileAccessories(subFilter); document.getElementById("mobile-accessories-modal").classList.remove("hidden"); resetModalScroll("mobile-accessories-modal"); syncBodyScrollLock(); }
@@ -1182,8 +1049,8 @@
       if (subFilter !== "all") list = list.filter(p => (kw[subFilter] || []).some(k => `${p.name || ""} ${p.sku || ""}`.toLowerCase().includes(k)));
       document.getElementById("mobile-acc-count-label").textContent = `${list.length} mobile accessories available`;
       document.getElementById("mobile-accessories-grid").innerHTML = list.length ? list.map(p => {
-        const disc = getProductDiscount(p), eff = getEffectiveProductPrice(p), inv = getProductSizeInventory(p), hasStock = inv.length ? inv.some(r => r.qty > 0) : true, gallery = getProductGalleryImages(p);
-        return `<div class="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between shadow-2xs"><div><div class="relative aspect-square bg-slate-100 cursor-pointer" onclick="openProductSlideViewerById('${jsAttr(p.id)}',0)"><img src="${escapeHtml(gallery[0]) || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-full h-full object-cover" loading="lazy" />${disc > 0 ? `<span class="absolute top-1.5 left-1.5 bg-[#2874f0] text-white text-[10px] font-extrabold px-2 py-0.5 rounded-md">&darr; ${disc}% OFF</span>` : ""}${gallery.length > 1 ? `<span class="absolute bottom-1.5 right-1.5 bg-slate-950/75 text-white text-[9px] font-extrabold px-1.5 py-0.5 rounded">+${gallery.length - 1}</span>` : ""}</div><div class="p-2.5"><p class="text-[10px] font-bold text-[#2874f0] uppercase">${escapeHtml(p.category || "Mobile Accessories")}</p><h4 class="text-xs font-bold line-clamp-2 mt-0.5 text-slate-900">${escapeHtml(p.name)}</h4>${renderSizeSelectorHtml(p)}</div></div><div class="px-2.5 pb-2.5"><div class="flex items-baseline gap-1.5 mb-1.5"><span class="text-sm font-extrabold">&#8377;${Number(eff).toLocaleString("en-IN")}</span>${p.mrp > eff ? `<span class="text-[10px] text-slate-400 line-through">&#8377;${Number(p.mrp).toLocaleString("en-IN")}</span>` : ""}</div><button ${hasStock ? `onclick="addToCart('${jsAttr(p.id)}'); closeMobileAccessoriesPage();"` : "disabled"} class="w-full ${hasStock ? "bg-[#2874f0] hover:bg-blue-700 text-white" : "bg-slate-200 text-slate-500 cursor-not-allowed"} text-xs font-bold py-1.5 rounded-lg">${hasStock ? "Add to Cart" : "Out of Stock"}</button></div></div>`;
+        const disc = getProductDiscount(p), eff = getEffectiveProductPrice(p), inv = getProductSizeInventory(p), hasStock = inv.length ? inv.some(r => r.qty > 0) : true;
+        return `<div class="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between shadow-2xs"><div><div class="relative aspect-square bg-slate-100"><img src="${escapeHtml(p.image_url) || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-full h-full object-cover" loading="lazy" />${disc > 0 ? `<span class="absolute top-1.5 left-1.5 bg-[#2874f0] text-white text-[10px] font-extrabold px-2 py-0.5 rounded-md">&darr; ${disc}% OFF</span>` : ""}</div><div class="p-2.5"><p class="text-[10px] font-bold text-[#2874f0] uppercase">${escapeHtml(p.category || "Mobile Accessories")}</p><h4 class="text-xs font-bold line-clamp-2 mt-0.5 text-slate-900">${escapeHtml(p.name)}</h4>${renderSizeSelectorHtml(p)}</div></div><div class="px-2.5 pb-2.5"><div class="flex items-baseline gap-1.5 mb-1.5"><span class="text-sm font-extrabold">&#8377;${Number(eff).toLocaleString("en-IN")}</span>${p.mrp > eff ? `<span class="text-[10px] text-slate-400 line-through">&#8377;${Number(p.mrp).toLocaleString("en-IN")}</span>` : ""}</div><button ${hasStock ? `onclick="addToCart('${jsAttr(p.id)}'); closeMobileAccessoriesPage();"` : "disabled"} class="w-full ${hasStock ? "bg-[#2874f0] hover:bg-blue-700 text-white" : "bg-slate-200 text-slate-500 cursor-not-allowed"} text-xs font-bold py-1.5 rounded-lg">${hasStock ? "Add to Cart" : "Out of Stock"}</button></div></div>`;
       }).join("") : `<div class="col-span-full text-center py-12 text-slate-500 text-sm font-bold">No mobile accessories match this filter.</div>`;
     }
 
@@ -1281,8 +1148,8 @@
     function renderSpotlight() {
       const source = allProducts.length ? [...allProducts].sort((a, b) => getProductDiscount(b) - getProductDiscount(a)).slice(0, 6) : [{ id: "", name: "Deals for you", price: "Deals for you", discount_percent: 81, image_url: FALLBACK_IMG }];
       document.getElementById("spotlight-row").innerHTML = source.map(p => {
-        const disc = getProductDiscount(p), eff = p.id ? getEffectiveProductPrice(p) : p.price, gallery = p.id ? getProductGalleryImages(p) : [FALLBACK_IMG];
-        return `<div class="min-w-[122px] max-w-[122px] bg-white text-slate-900 rounded-xl p-1.5 shrink-0 shadow-xs"><div class="relative aspect-square rounded-lg overflow-hidden bg-slate-100 cursor-pointer" onclick="${p.id ? `openProductSlideViewerById('${jsAttr(p.id)}',0)` : `openProductSlideViewer(['${FALLBACK_IMG}'],0,'Deals for you')`}"><img src="${escapeHtml(gallery[0]) || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-full h-full object-cover" />${disc > 0 ? `<span class="absolute top-1.5 left-1.5 bg-[#2874f0] text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded">&darr;${disc}%</span>` : ""}</div><p ${p.id ? `onclick="addToCart('${jsAttr(p.id)}')"` : ""} class="text-[11px] font-semibold text-slate-600 truncate mt-1.5 px-0.5 cursor-pointer">${escapeHtml(p.name)}</p><p ${p.id ? `onclick="addToCart('${jsAttr(p.id)}')"` : ""} class="text-xs font-extrabold text-slate-900 px-0.5 pb-0.5 cursor-pointer">${typeof eff === "number" ? `₹${eff.toLocaleString("en-IN")}` : escapeHtml(eff)}</p></div>`;
+        const disc = getProductDiscount(p), eff = p.id ? getEffectiveProductPrice(p) : p.price;
+        return `<div ${p.id ? `onclick="addToCart('${jsAttr(p.id)}')"` : ""} class="min-w-[122px] max-w-[122px] bg-white text-slate-900 rounded-xl p-1.5 cursor-pointer shrink-0 shadow-xs"><div class="relative aspect-square rounded-lg overflow-hidden bg-slate-100"><img src="${escapeHtml(p.image_url) || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-full h-full object-cover" />${disc > 0 ? `<span class="absolute top-1.5 left-1.5 bg-[#2874f0] text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded">&darr;${disc}%</span>` : ""}</div><p class="text-[11px] font-semibold text-slate-600 truncate mt-1.5 px-0.5">${escapeHtml(p.name)}</p><p class="text-xs font-extrabold text-slate-900 px-0.5 pb-0.5">${typeof eff === "number" ? `₹${eff.toLocaleString("en-IN")}` : escapeHtml(eff)}</p></div>`;
       }).join("");
     }
     function applyProductFilters() {
@@ -1294,12 +1161,12 @@
       document.getElementById("active-section-title").textContent = selectedCategory === "All" ? "All Categories" : selectedCategory;
       document.getElementById("product-count-badge").textContent = `${list.length} items`;
       document.getElementById("products-grid").innerHTML = list.map(p => {
-        const disc = getProductDiscount(p), merch = getAdminProductMerch(p), eff = getEffectiveProductPrice(p), strikeMrp = merch.special_discount > 0 ? Math.max(Number(p.mrp || 0), Number(p.price || 0)) : Number(p.mrp || 0), inv = getProductSizeInventory(p), hasStock = inv.length ? inv.some(r => r.qty > 0) : true, gallery = getProductGalleryImages(p);
-        return `<div class="border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between bg-white min-w-0"><div class="min-w-0"><div class="relative aspect-square bg-slate-100 cursor-pointer" onclick="openProductSlideViewerById('${jsAttr(p.id)}',0)"><img src="${escapeHtml(gallery[0]) || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-full h-full object-cover" loading="lazy" />${disc > 0 ? `<span class="absolute top-1.5 left-1.5 bg-emerald-600 text-white text-[10px] font-extrabold px-2 py-0.5 rounded">${disc}% OFF</span>` : ""}${merch.best_seller ? `<span class="absolute top-1.5 right-1.5 bg-indigo-600 text-white text-[9px] font-extrabold px-1.5 py-0.5 rounded">BEST SELLER</span>` : ""}${gallery.length > 1 ? `<span class="absolute bottom-1.5 right-1.5 bg-slate-950/75 text-white text-[9px] font-extrabold px-1.5 py-0.5 rounded">+${gallery.length - 1}</span>` : ""}</div><div class="p-2.5 min-w-0"><div class="flex items-center justify-between gap-1"><p class="text-[10px] font-bold text-[#2874f0] uppercase truncate">${escapeHtml(p.category || "General")}</p>${merch.admin_rating > 0 ? `<span class="text-[10px] font-extrabold text-amber-700 shrink-0">&#9733; ${merch.admin_rating}</span>` : ""}</div><h3 class="text-xs font-bold line-clamp-2 mt-0.5">${escapeHtml(p.name)}</h3>${renderSizeSelectorHtml(p)}${merch.admin_comment ? `<p class="text-[10px] text-amber-900 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 mt-1 line-clamp-1">${escapeHtml(merch.admin_comment)}</p>` : ""}</div></div><div class="px-2.5 pb-2.5"><div class="flex items-baseline gap-1.5 mb-1.5"><span class="text-sm font-extrabold">&#8377;${eff}</span>${strikeMrp > eff ? `<span class="text-[10px] text-slate-400 line-through">&#8377;${strikeMrp}</span>` : ""}</div><button ${hasStock ? `onclick="addToCart('${jsAttr(p.id)}')"` : "disabled"} class="w-full ${hasStock ? "bg-[#2874f0] hover:bg-blue-700 text-white" : "bg-slate-200 text-slate-500 cursor-not-allowed"} text-xs font-bold py-1.5 rounded-lg">${hasStock ? "Add to Cart" : "Out of Stock"}</button></div></div>`;
+        const disc = getProductDiscount(p), merch = getAdminProductMerch(p), eff = getEffectiveProductPrice(p), strikeMrp = merch.special_discount > 0 ? Math.max(Number(p.mrp || 0), Number(p.price || 0)) : Number(p.mrp || 0), inv = getProductSizeInventory(p), hasStock = inv.length ? inv.some(r => r.qty > 0) : true;
+        return `<div class="border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between bg-white min-w-0"><div class="min-w-0"><div class="relative aspect-square bg-slate-100"><img src="${escapeHtml(p.image_url) || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-full h-full object-cover" loading="lazy" />${disc > 0 ? `<span class="absolute top-1.5 left-1.5 bg-emerald-600 text-white text-[10px] font-extrabold px-2 py-0.5 rounded">${disc}% OFF</span>` : ""}${merch.best_seller ? `<span class="absolute top-1.5 right-1.5 bg-indigo-600 text-white text-[9px] font-extrabold px-1.5 py-0.5 rounded">BEST SELLER</span>` : ""}</div><div class="p-2.5 min-w-0"><div class="flex items-center justify-between gap-1"><p class="text-[10px] font-bold text-[#2874f0] uppercase truncate">${escapeHtml(p.category || "General")}</p>${merch.admin_rating > 0 ? `<span class="text-[10px] font-extrabold text-amber-700 shrink-0">&#9733; ${merch.admin_rating}</span>` : ""}</div><h3 class="text-xs font-bold line-clamp-2 mt-0.5">${escapeHtml(p.name)}</h3>${renderSizeSelectorHtml(p)}${merch.admin_comment ? `<p class="text-[10px] text-amber-900 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 mt-1 line-clamp-1">${escapeHtml(merch.admin_comment)}</p>` : ""}</div></div><div class="px-2.5 pb-2.5"><div class="flex items-baseline gap-1.5 mb-1.5"><span class="text-sm font-extrabold">&#8377;${eff}</span>${strikeMrp > eff ? `<span class="text-[10px] text-slate-400 line-through">&#8377;${strikeMrp}</span>` : ""}</div><button ${hasStock ? `onclick="addToCart('${jsAttr(p.id)}')"` : "disabled"} class="w-full ${hasStock ? "bg-[#2874f0] hover:bg-blue-700 text-white" : "bg-slate-200 text-slate-500 cursor-not-allowed"} text-xs font-bold py-1.5 rounded-lg">${hasStock ? "Add to Cart" : "Out of Stock"}</button></div></div>`;
       }).join("");
     }
 
-    function addToCart(id) { const p = findProductById(id); if (!p) return; const inv = getProductSizeInventory(p), chosenSize = getSelectedProductSize(p); if (inv.length && !inv.find(r => r.size === chosenSize && r.qty > 0)) return; const eff = getEffectiveProductPrice(p), gallery = getProductGalleryImages(p), found = cart.find(i => String(i.id) === String(id) && String(i.size || "") === String(chosenSize || "")); if (found) found.qty += 1; else cart.push({ id: p.id, name: p.name, price: Number(eff), mrp: Number(p.mrp || p.price), uan_code: p.uan_code || "", sku: p.sku || "", article: p.article || "", size: chosenSize || p.size || "", image_url: gallery[0] || p.image_url, qty: 1 }); saveCart(); toggleCart(true); }
+    function addToCart(id) { const p = findProductById(id); if (!p) return; const inv = getProductSizeInventory(p), chosenSize = getSelectedProductSize(p); if (inv.length && !inv.find(r => r.size === chosenSize && r.qty > 0)) return; const eff = getEffectiveProductPrice(p), found = cart.find(i => String(i.id) === String(id) && String(i.size || "") === String(chosenSize || "")); if (found) found.qty += 1; else cart.push({ id: p.id, name: p.name, price: Number(eff), mrp: Number(p.mrp || p.price), uan_code: p.uan_code || "", sku: p.sku || "", article: p.article || "", size: chosenSize || p.size || "", image_url: p.image_url, qty: 1 }); saveCart(); toggleCart(true); }
     function changeQty(idx, d) { const item = cart[idx]; if (!item) return; item.qty += d; if (item.qty <= 0) cart.splice(idx, 1); saveCart(); }
     function saveCart() { localStorage.setItem("ebuy_cart", JSON.stringify(cart)); updateCartUI(); refreshCheckoutPriceSummary(); }
     function updateCartUI() {
@@ -1307,7 +1174,7 @@
       const box = document.getElementById("cart-items"), footer = document.getElementById("cart-footer");
       if (!cart.length) { box.innerHTML = `<p class="text-center text-slate-400 py-12 text-sm">Cart is empty.</p>`; footer.classList.add("hidden"); return; }
       footer.classList.remove("hidden");
-      box.innerHTML = cart.map((i, idx) => `<div class="flex items-center gap-3 border rounded-xl p-2.5"><img src="${escapeHtml(i.image_url) || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" onclick="openProductSlideViewerById('${jsAttr(i.id)}',0)" class="w-14 h-14 rounded-lg object-cover cursor-pointer" /><div class="flex-1 min-w-0"><p class="font-bold text-sm truncate">${escapeHtml(i.name)}</p>${i.size ? `<p class="text-[11px] font-bold text-[#2874f0]">Size: ${escapeHtml(i.size)}</p>` : ""}<p class="text-xs font-bold">&#8377;${i.price} &times; ${i.qty}</p></div><div class="flex items-center gap-1"><button onclick="changeQty(${idx},-1)" class="w-7 h-7 bg-slate-100 rounded-lg font-bold">-</button><span class="text-sm font-bold w-5 text-center">${i.qty}</span><button onclick="changeQty(${idx},1)" class="w-7 h-7 bg-slate-100 rounded-lg font-bold">+</button></div></div>`).join("");
+      box.innerHTML = cart.map((i, idx) => `<div class="flex items-center gap-3 border rounded-xl p-2.5"><img src="${escapeHtml(i.image_url) || FALLBACK_IMG}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-14 h-14 rounded-lg object-cover" /><div class="flex-1 min-w-0"><p class="font-bold text-sm truncate">${escapeHtml(i.name)}</p>${i.size ? `<p class="text-[11px] font-bold text-[#2874f0]">Size: ${escapeHtml(i.size)}</p>` : ""}<p class="text-xs font-bold">&#8377;${i.price} &times; ${i.qty}</p></div><div class="flex items-center gap-1"><button onclick="changeQty(${idx},-1)" class="w-7 h-7 bg-slate-100 rounded-lg font-bold">-</button><span class="text-sm font-bold w-5 text-center">${i.qty}</span><button onclick="changeQty(${idx},1)" class="w-7 h-7 bg-slate-100 rounded-lg font-bold">+</button></div></div>`).join("");
       document.getElementById("cart-total").textContent = `₹${cart.reduce((s, i) => s + i.price * i.qty, 0)}`;
     }
     function toggleCart(open) { document.getElementById("cart-modal").classList.toggle("hidden", !open); syncBodyScrollLock(); }
@@ -1381,8 +1248,7 @@
 
       const itemsHtml = (o.items || []).map((i) => {
         const matchedProd = findProductById(i.id || i.product_id);
-        const gallery = matchedProd ? getProductGalleryImages(matchedProd) : [i.image_url || i.image || FALLBACK_IMG];
-        const imgSrc = i.image_url || i.image || gallery[0] || FALLBACK_IMG;
+        const imgSrc = i.image_url || i.image || matchedProd?.image_url || FALLBACK_IMG;
         const codeLine = i.sku || i.article || "";
         const metaParts = [
           i.article ? `Article: ${escapeHtml(i.article)}` : "",
@@ -1394,7 +1260,7 @@
           <div style="padding:12px 14px;border-bottom:1px solid #eef2f7;background:#fff;">
             <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;">
               <div style="display:flex;align-items:flex-start;gap:10px;min-width:0;flex:1;">
-                <img src="${escapeHtml(imgSrc)}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" onclick="${matchedProd ? `openProductSlideViewerById('${jsAttr(matchedProd.id)}',0)` : `openProductSlideViewer(['${jsAttr(imgSrc)}'],0,'${jsAttr(i.name || "Item")}')`}" alt="${escapeHtml(i.name)}" style="width:42px;height:42px;border-radius:11px;object-fit:cover;background:#f1f5f9;border:1px solid #e2e8f0;flex-shrink:0;cursor:pointer;" />
+                <img src="${escapeHtml(imgSrc)}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${escapeHtml(i.name)}" style="width:42px;height:42px;border-radius:11px;object-fit:cover;background:#f1f5f9;border:1px solid #e2e8f0;flex-shrink:0;" />
                 <div style="min-width:0;flex:1;">
                   <div style="font-size:12.5px;font-weight:800;color:#0f172a;line-height:1.3;">${escapeHtml(i.name)}</div>
                   ${codeLine ? `<div style="font-size:10.5px;font-weight:700;color:#334155;margin-top:2px;word-break:break-all;">${escapeHtml(codeLine)}</div>` : ""}
