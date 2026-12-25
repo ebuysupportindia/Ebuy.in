@@ -202,7 +202,6 @@
       pointer-events: none;
     }
 
-    /* Flipkart-style smooth carousel snap */
     .fk-carousel {
       scroll-snap-type: x mandatory;
       scroll-behavior: smooth;
@@ -710,7 +709,6 @@
     const STORE_COUPONS_KEY = "ebuy_store_coupons_v1";
     const STORE_FEES_KEY = "ebuy_store_fees_v1";
 
-    /* Flipkart-style crisp category SVG icons */
     const CATEGORY_ICONS = {
       All: `<svg viewBox="0 0 28 28" class="w-6 h-6" fill="none"><path d="M6.5 9.5h15l-1.2 12.5a2 2 0 0 1-2 1.8H9.7a2 2 0 0 1-2-1.8L6.5 9.5Z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M10.5 9.5V7.5a3.5 3.5 0 0 1 7 0v2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>`,
       Fashion: `<svg viewBox="0 0 28 28" class="w-6 h-6" fill="none"><path d="M10.5 6.5 14 8.5l3.5-2 4.5 3-2 4-2-1V22.5h-8V13.5l-2 1-2-4 4.5-3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>`,
@@ -1053,7 +1051,6 @@
       }).join("") : `<div class="col-span-full text-center py-12 text-slate-500 text-sm font-bold">No mobile accessories match this filter.</div>`;
     }
 
-    /* Flipkart-style smart auto-slide for 80% OFF carousel */
     function slidePromoTo(idx) {
       const el = document.getElementById("promo-carousel"); if (!el) return;
       const slides = el.children; if (!slides.length) return;
@@ -1241,8 +1238,18 @@
     function normalizeTrackingStageIndex(status) { const s = String(status || "").toLowerCase(); if (/cancel|refund|fail/.test(s)) return -1; if (/deliver/.test(s)) return 3; if (/rider|ship|out for|transit|dispatch/.test(s)) return 2; if (/pack|ready|process/.test(s)) return 1; return 0; }
     function renderLiveTrackingBar(o) {
       const status = String(o?.order_status || "Placed"), stageIdx = normalizeTrackingStageIndex(status), isCancelled = stageIdx < 0, steps = ["Placed", "Packing", "Rider", "Delivered"], pct = isCancelled ? 100 : (stageIdx === 0 ? 16 : stageIdx === 1 ? 48 : stageIdx === 2 ? 78 : 100), barColor = isCancelled ? "bg-rose-500" : "bg-[#2874f0]", locText = formatSmartInvoiceAddress(o) || o?.current_location || "Updating...";
-      const dotsHtml = isCancelled ? `<div class="flex items-center justify-between text-[11px] font-bold text-rose-700"><span>&bull; Order Cancelled</span><span>${escapeHtml(o?.cancel_reason || o?.current_location || "Cancelled")}</span></div>` : `<div class="grid grid-cols-4 gap-1 text-[10.5px] font-bold">${steps.map((step, i) => `<span class="${i === stageIdx ? "text-[#1d4ed8] font-extrabold" : i <= stageIdx ? "text-slate-800" : "text-slate-400"} ${i === 3 ? "text-right" : i === 1 || i === 2 ? "text-center" : "text-left"} truncate">&bull; ${step}</span>`).join("")}</div>`;
-      return `<div class="rounded-xl bg-blue-50/75 border border-blue-100 p-3 space-y-2"><div class="flex items-center justify-between gap-2 text-[11px]"><div class="min-w-0 flex items-center gap-1.5"><span class="font-extrabold text-slate-900 shrink-0">Live Tracking</span><span class="text-slate-400">&bull;</span><span class="font-extrabold ${isCancelled ? "text-rose-700" : "text-[#2874f0]"} shrink-0">${escapeHtml(status)}</span></div><span class="text-slate-500 truncate">${escapeHtml(locText)}</span></div><div class="w-full h-1.5 bg-blue-100 rounded-full overflow-hidden"><div class="h-full ${barColor} rounded-full transition-all duration-300" style="width:${pct}%"></div></div>${dotsHtml}</div>`;
+      const dotsHtml = isCancelled
+        ? `<div class="flex items-center justify-between text-[11px] font-bold text-rose-700"><span>&bull; Order Cancelled</span><span>${escapeHtml(o?.cancel_reason || o?.current_location || "Cancelled")}</span></div>`
+        : `<div class="grid grid-cols-4 gap-1 text-[10.5px] font-bold">${steps.map((step, i) => `<span class="${i === stageIdx ? "text-[#1d4ed8] font-extrabold" : i <= stageIdx ? "text-slate-800" : "text-slate-400"} ${i === 3 ? "text-right" : i === 1 || i === 2 ? "text-center" : "text-left"} truncate">&bull; ${step}</span>`).join("")}</div>`;
+      return `<div class="rounded-xl bg-blue-50/75 border border-blue-100 p-3 space-y-2">
+        <div class="flex items-center justify-between gap-2 text-[11px]">
+          <span class="font-extrabold text-slate-900 shrink-0">Live Tracking</span>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 ${isCancelled ? "bg-rose-100 text-rose-700" : "bg-blue-100 text-[#1d4ed8]"}">${escapeHtml(status)}</span>
+        </div>
+        <div class="text-[11px] text-slate-700 font-medium leading-snug break-words">${escapeHtml(locText)}</div>
+        <div class="w-full h-1.5 bg-blue-100 rounded-full overflow-hidden"><div class="h-full ${barColor} rounded-full transition-all duration-300" style="width:${pct}%"></div></div>
+        ${dotsHtml}
+      </div>`;
     }
 
     function getOrderReview(o) { const l = orderReviewsMap[String(o?.order_number || "")] || {}; return { rating: Number(l.rating ?? o?.rating ?? 0) || 0, comment: String(l.comment ?? o?.review_comment ?? ""), submitted: Boolean(l.submitted ?? o?.review_submitted) }; }
