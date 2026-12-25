@@ -1247,7 +1247,8 @@
       const addrText = formatSmartInvoiceAddress(o);
 
       const itemsHtml = (o.items || []).map((i) => {
-        const initials = String(i.name || "EB").trim().split(/\s+/).slice(0, 2).map(w => w[0] || "").join("").toUpperCase() || "EB";
+        const matchedProd = findProductById(i.id || i.product_id);
+        const imgSrc = i.image_url || i.image || matchedProd?.image_url || FALLBACK_IMG;
         const codeLine = i.sku || i.article || "";
         const metaParts = [
           i.article ? `Article: ${escapeHtml(i.article)}` : "",
@@ -1259,7 +1260,7 @@
           <div style="padding:12px 14px;border-bottom:1px solid #eef2f7;background:#fff;">
             <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;">
               <div style="display:flex;align-items:flex-start;gap:10px;min-width:0;flex:1;">
-                <div style="width:42px;height:42px;border-radius:11px;background:#f1f5f9;border:1px solid #e2e8f0;color:#475569;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${escapeHtml(initials)}</div>
+                <img src="${escapeHtml(imgSrc)}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${escapeHtml(i.name)}" style="width:42px;height:42px;border-radius:11px;object-fit:cover;background:#f1f5f9;border:1px solid #e2e8f0;flex-shrink:0;" />
                 <div style="min-width:0;flex:1;">
                   <div style="font-size:12.5px;font-weight:800;color:#0f172a;line-height:1.3;">${escapeHtml(i.name)}</div>
                   ${codeLine ? `<div style="font-size:10.5px;font-weight:700;color:#334155;margin-top:2px;word-break:break-all;">${escapeHtml(codeLine)}</div>` : ""}
