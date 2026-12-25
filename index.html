@@ -901,6 +901,7 @@
     const REVIEWS_STORAGE_KEY = "ebuy_order_reviews";
     const ADMIN_CUSTOMER_REVIEWS_KEY = "ebuy_customer_reviews_v1";
     const ADMIN_CATALOG_META_KEY = "ebuy_catalog_meta_v1";
+    const INVENTORY_LEDGER_KEY = "ebuy_inventory_ledger_v1";
     const HEAVY_DEAL_ALERT_KEY = "ebuy_heavy_deal_alert_v1";
     const PRODUCTS_CACHE_KEY = "ebuy_products_cache_v1";
     const PRODUCTS_CACHE_TTL_MS = 3 * 60 * 1000;
@@ -1025,12 +1026,12 @@
         p?.size_stock ??
         p?.sizes_stock ??
         p?.sizes ??
-        meta?.size_qty ??
         meta?.size_stock ??
+        meta?.size_qty ??
         meta?.sizes_stock ??
         meta?.sizes ??
-        local?.size_qty ??
         local?.size_stock ??
+        local?.size_qty ??
         local?.sizes ??
         null;
 
@@ -1119,57 +1120,208 @@
       `;
     }
 
-    function decrementLocalProductSizeQty(productId, sizeLabel, qtyBought = 1) {
-      if (!productId || !sizeLabel) return;
-      const p = allProducts.find(x => String(x.id) === String(productId));
-      if (!p) return;
-      const inv = getProductSizeInventory(p);
-      const target = inv.find(r => r.size === sizeLabel);
-      if (target) {
-        target.qty = Math.max(0, Number(target.qty || 0) - Number(qtyBought || 1));
-      }
-      const nextMap = {};
-      inv.forEach(r => { nextMap[r.size] = r.qty; });
-      p.size_qty = nextMap;
-
-      const localMap = readJsonSafe(ADMIN_CATALOG_META_KEY, {});
-      localMap[String(p.id)] = {
-        ...(localMap[String(p.id)] || {}),
-        size_qty: nextMap
-      };
-      localStorage.setItem(ADMIN_CATALOG_META_KEY, JSON.stringify(localMap));
-
-      if (target && target.qty <= 0 && selectedSizeByProduct[String(p.id)] === sizeLabel) {
-        const nextAvail = inv.find(r => r.qty > 0);
-        selectedSizeByProduct[String(p.id)] = nextAvail ? nextAvail.size : "";
-      }
-      applyProductFilters();
+    function getInventoryLedger() {
+      return readJsonSafe(INVENTORY_LEDGER_KEY, {});
     }
 
-    async function syncOrderSizeInventoryToDb(items) {
-      if (!db || !Array.isArray(items) || !items.length) return;
+    function setInventoryLedgerState(orderNumber, state) {
+      if (!orderNumber) return;
+      const ledger = getInventoryLedger();
+      ledger[String(orderNumber)] = { state, at: Date.now() };
+      localStorage.setItem(INVENTORY_LEDGER_KEY, JSON.stringify(ledger));
+    }
+
+    function getInventoryLedgerState(orderNumber) {
+      if (!orderNumber) return "";
+      const ledger = getInventoryLedger();
+      return String(ledger[String(orderNumber)]?.state || "");
+    }
+
+    function normalizeCodeTokens(val) {
+      return String(val || "")
+        .split(/[\/|,]/)
+        .map(s => s.trim().toLowerCase())
+        .filter(Boolean);
+    }
+
+    function findMatchingCatalogProducts(item) {
+      const id = String(item?.id ?? item?.product_id ?? "").trim();
+      const itemTokens = [
+        ...normalizeCodeTokens(item?.article),
+        ...normalizeCodeTokens(item?.sku),
+        ...normalizeCodeTokens(item?.uan_code)
+      ];
+
+      let matches = [];
+      if (id) {
+        matches = allProducts.filter(p => String(p.id) === id);
+      }
+      if (!matches.length && itemTokens.length) {
+        matches = allProducts.filter(p => {
+          const pTokens = [
+            ...normalizeCodeTokens(p.article),
+            ...normalizeCodeTokens(p.sku),
+            ...normalizeCodeTokens(p.uan_code),
+            String(p.id || "").toLowerCase()
+          ];
+          return itemTokens.some(t => pTokens.includes(t) || pTokens.some(pt => pt.includes(t) || t.includes(pt)));
+        });
+      }
+      if (!matches.length && item?.name) {
+        const n = String(item.name).trim().toLowerCase();
+        matches = allProducts.filter(p => String(p.name || "").trim().toLowerCase() === n);
+      }
+      return matches;
+    }
+
+    function applyInventoryDeltaLocal(items, direction) {
+      if (!Array.isArray(items) || !items.length) return [];
+      const sign = direction === "restore" ? 1 : -1;
+      const localMap = readJsonSafe(ADMIN_CATALOG_META_KEY, {});
+      const touchedProducts = new Map();
+
       for (const item of items) {
-        const prodId = item?.id || item?.product_id;
         const chosenSize = String(item?.size || "").trim();
-        const qtyBought = Math.max(1, Number(item?.qty || 1));
-        if (!prodId || !chosenSize) continue;
+        const qtyDelta = Math.max(1, Number(item?.qty || 1)) * sign;
+        const matches = findMatchingCatalogProducts(item);
+        if (!matches.length) continue;
 
-        decrementLocalProductSizeQty(prodId, chosenSize, qtyBought);
+        for (const p of matches) {
+          const inv = getProductSizeInventory(p);
+          if (!inv.length) continue;
 
-        const p = allProducts.find(x => String(x.id) === String(prodId));
-        const inv = p ? getProductSizeInventory(p) : [];
-        if (!inv.length) continue;
+          let target = chosenSize
+            ? inv.find(r => r.size.toLowerCase() === chosenSize.toLowerCase())
+            : inv[0];
+          if (!target && chosenSize) {
+            target = { size: chosenSize, qty: 0 };
+            inv.push(target);
+          }
+          if (target) {
+            target.qty = Math.max(0, Number(target.qty || 0) + qtyDelta);
+          }
 
-        const nextObj = {};
-        inv.forEach(r => { nextObj[r.size] = r.qty; });
-        const totalRemaining = inv.reduce((s, r) => s + r.qty, 0);
+          const nextMap = {};
+          inv.forEach(r => { nextMap[r.size] = r.qty; });
+          const totalRemaining = inv.reduce((s, r) => s + r.qty, 0);
+
+          p.size_qty = nextMap;
+          p.stock_qty = totalRemaining;
+          p.metadata = {
+            ...parseOrderMetadata(p.metadata),
+            size_stock: nextMap,
+            size_qty: nextMap,
+            stock_qty: totalRemaining
+          };
+
+          localMap[String(p.id)] = {
+            ...(localMap[String(p.id)] || {}),
+            size_stock: nextMap,
+            size_qty: nextMap,
+            stock_qty: totalRemaining
+          };
+
+          if (target && target.qty <= 0 && selectedSizeByProduct[String(p.id)] === target.size) {
+            const nextAvail = inv.find(r => r.qty > 0);
+            selectedSizeByProduct[String(p.id)] = nextAvail ? nextAvail.size : "";
+          }
+
+          touchedProducts.set(String(p.id), { product: p, sizeMap: nextMap, totalRemaining });
+        }
+      }
+
+      localStorage.setItem(ADMIN_CATALOG_META_KEY, JSON.stringify(localMap));
+      writeProductsCache(allProducts);
+      applyProductFilters();
+      return Array.from(touchedProducts.values());
+    }
+
+    async function persistInventoryDeltaToDb(touchedList) {
+      if (!db || !Array.isArray(touchedList) || !touchedList.length) return;
+      for (const entry of touchedList) {
+        const { product, sizeMap, totalRemaining } = entry;
+        const nextMeta = {
+          ...parseOrderMetadata(product.metadata),
+          size_stock: sizeMap,
+          size_qty: sizeMap,
+          stock_qty: totalRemaining
+        };
 
         try {
-          await db.from("products")
-            .update({ size_qty: nextObj, stock_qty: totalRemaining })
-            .eq("id", prodId);
+          let { error } = await db
+            .from("products")
+            .update({
+              size_qty: sizeMap,
+              stock_qty: totalRemaining,
+              metadata: nextMeta
+            })
+            .eq("id", product.id);
+
+          if (error && /metadata|size_qty|column/i.test(error.message || "")) {
+            await db
+              .from("products")
+              .update({ stock_qty: totalRemaining })
+              .eq("id", product.id);
+          }
         } catch (_e) {}
       }
+    }
+
+    async function markOrderInventoryLedgerInDb(orderNumber, state) {
+      if (!db || !orderNumber) return;
+      try {
+        const { data: rows } = await db
+          .from("orders")
+          .select("id, metadata")
+          .eq("order_number", orderNumber)
+          .limit(1);
+        const row = rows?.[0];
+        if (!row) return;
+        const nextMeta = {
+          ...parseOrderMetadata(row.metadata),
+          inventory_state: state,
+          stock_deducted: state === "deducted",
+          inventory_updated_at: new Date().toISOString()
+        };
+        await db.from("orders").update({ metadata: nextMeta }).eq("id", row.id);
+      } catch (_e) {}
+    }
+
+    async function deductOrderInventoryOnce(orderObj) {
+      const orderNumber = String(orderObj?.order_number || "");
+      const items = Array.isArray(orderObj?.items) ? orderObj.items : [];
+      if (!items.length) return;
+
+      const meta = parseOrderMetadata(orderObj?.metadata);
+      const ledgerState = getInventoryLedgerState(orderNumber);
+      if (ledgerState === "deducted" || meta?.stock_deducted === true || meta?.inventory_state === "deducted") {
+        return;
+      }
+
+      const touched = applyInventoryDeltaLocal(items, "deduct");
+      setInventoryLedgerState(orderNumber, "deducted");
+      await persistInventoryDeltaToDb(touched);
+      await markOrderInventoryLedgerInDb(orderNumber, "deducted");
+    }
+
+    async function restoreOrderInventoryOnce(orderObj) {
+      const orderNumber = String(orderObj?.order_number || "");
+      const items = Array.isArray(orderObj?.items) ? orderObj.items : [];
+      if (!items.length) return;
+
+      const meta = parseOrderMetadata(orderObj?.metadata);
+      const ledgerState = getInventoryLedgerState(orderNumber);
+      const wasDeducted =
+        ledgerState === "deducted" ||
+        meta?.stock_deducted === true ||
+        meta?.inventory_state === "deducted";
+
+      if (!wasDeducted) return;
+
+      const touched = applyInventoryDeltaLocal(items, "restore");
+      setInventoryLedgerState(orderNumber, "restored");
+      await persistInventoryDeltaToDb(touched);
+      await markOrderInventoryLedgerInDb(orderNumber, "restored");
     }
 
     function clearFieldMissingHighlight(e) {
@@ -3512,7 +3664,7 @@
       if (orderPayload._voucherObj && orderPayload._voucherObj.amountUsed > 0) {
         await persistGiftVoucherRedemption(orderPayload.order_number, orderPayload._voucherObj);
       }
-      await syncOrderSizeInventoryToDb(orderPayload.items);
+      await deductOrderInventoryOnce(orderPayload);
       appliedCoupon = null;
       appliedGiftVoucher = null;
       syncCouponChipsUi();
@@ -3522,6 +3674,11 @@
         ...orderPayload,
         payment_status: "Paid",
         order_status: "Placed",
+        metadata: {
+          ...parseOrderMetadata(orderPayload.metadata),
+          stock_deducted: true,
+          inventory_state: "deducted"
+        },
         tracking_history: [
           ...(orderPayload.tracking_history || []),
           { status: "Paid & Confirmed", location: orderPayload.current_location, gps: orderPayload.gps_coords, time: new Date().toLocaleString() }
@@ -3532,6 +3689,7 @@
         db.from("orders").update({
           payment_status: "Paid",
           order_status: "Placed",
+          metadata: confirmed.metadata,
           tracking_history: confirmed.tracking_history
         }).eq("order_number", confirmed.order_number).then(() => {}).catch(() => {});
       }
@@ -3548,6 +3706,8 @@
       clearUpiWatchers();
       document.getElementById("upi-confirm-modal").classList.add("hidden");
       syncBodyScrollLock();
+
+      await restoreOrderInventoryOnce(orderPayload);
 
       const cancelled = {
         ...orderPayload,
@@ -3618,6 +3778,10 @@
         expected_delivery_at: expectedDeliveryIso,
         current_location: exactLoc,
         gps_coords: gps,
+        metadata: {
+          stock_deducted: false,
+          inventory_state: "pending"
+        },
         tracking_history: [{ status: "Placed", location: exactLoc, gps, time: new Date().toLocaleString() }]
       };
     }
@@ -3627,13 +3791,14 @@
       if (!cart.length) return;
 
       for (const item of cart) {
-        const p = allProducts.find(x => String(x.id) === String(item.id));
+        const matches = findMatchingCatalogProducts(item);
+        const p = matches[0];
         if (p) {
           const inv = getProductSizeInventory(p);
           if (inv.length && item.size) {
-            const row = inv.find(r => r.size === item.size);
-            if (!row || row.qty <= 0) {
-              return showEbuyToast(`Size ${item.size} for ${item.name} is out of stock (0 qty).`, "error");
+            const row = inv.find(r => r.size.toLowerCase() === String(item.size).toLowerCase());
+            if (!row || row.qty < Number(item.qty || 1)) {
+              return showEbuyToast(`Size ${item.size} for ${item.name} is out of stock.`, "error");
             }
           }
         }
@@ -3704,6 +3869,7 @@
         }
 
         const payload = buildOrderPayload("COD", "COD Pending", null);
+        payload.metadata = { stock_deducted: true, inventory_state: "deducted" };
         const dbPayload = { ...payload };
         delete dbPayload.coupon_code;
         delete dbPayload.coupon_discount;
@@ -3719,7 +3885,7 @@
         if (payload._voucherObj && payload._voucherObj.amountUsed > 0) {
           await persistGiftVoucherRedemption(payload.order_number, payload._voucherObj);
         }
-        await syncOrderSizeInventoryToDb(payload.items);
+        await deductOrderInventoryOnce(payload);
         appliedCoupon = null;
         appliedGiftVoucher = null;
         syncCouponChipsUi();
@@ -4150,144 +4316,93 @@
 
     async function submitOrderCancellation() {
       const orderNumber = pendingCancelOrderNumber;
-      const o = cachedOrdersList.find(x => x.order_number === orderNumber);
       const reason = (document.getElementById("cancel-reason-input")?.value || "").trim();
-      if (!o || reason.length < 3) {
+      if (!orderNumber || reason.length < 3) {
         syncCancelReasonState();
         return;
       }
 
-      const btn = document.getElementById("confirm-cancel-order-btn");
-      if (btn) { btn.disabled = true; btn.textContent = "Cancelling..."; }
+      const o = cachedOrdersList.find(x => x.order_number === orderNumber);
+      if (!o) return;
 
-      try {
-        const nextPayStatus = o.payment_status === "Paid" ? "Refund Pending" : "Cancelled";
-        const nextMeta = {
-          ...parseOrderMetadata(o.metadata),
-          cancel_reason: reason,
-          customer_cancel_reason: reason,
-          cancelled_by: "customer",
-          cancelled_at: new Date().toISOString()
-        };
-        const nextHistory = [
-          ...(Array.isArray(o.tracking_history) ? o.tracking_history : []),
-          { status: "Cancelled", reason, location: `Cancelled (${reason})`, time: new Date().toLocaleString() }
-        ];
+      const isPaidUpi = o.payment_method === "UPI" && /paid|verified/i.test(o.payment_status || "");
+      const nextPayStatus = isPaidUpi ? "Refund Pending" : "Cancelled";
+      const prevMeta = parseOrderMetadata(o.metadata);
+      const nextMeta = {
+        ...prevMeta,
+        cancel_reason: reason,
+        customer_cancel_reason: reason,
+        cancelled_at: new Date().toISOString()
+      };
+      const nextHistory = [
+        ...(Array.isArray(o.tracking_history) ? o.tracking_history : []),
+        { status: "Cancelled", reason, time: new Date().toLocaleString() }
+      ];
 
-        const baseFilterCol = o.id ? "id" : "order_number";
-        const baseFilterVal = o.id ? o.id : orderNumber;
+      let updated = false;
+      let lastError = "";
+      const filterCol = o.id ? "id" : "order_number";
+      const filterVal = o.id ? o.id : orderNumber;
 
-        let { data: updatedRows, error } = await db.from("orders")
+      if (db) {
+        const { data: fullData, error: fullErr } = await db.from("orders")
           .update({
             order_status: "Cancelled",
             payment_status: nextPayStatus,
             cancel_reason: reason,
-            current_location: `Cancelled (${reason})`,
             metadata: nextMeta,
             tracking_history: nextHistory
           })
-          .eq(baseFilterCol, baseFilterVal)
-          .select("id, order_number, order_status");
+          .eq(filterCol, filterVal)
+          .select();
 
-        if (error && /cancel_reason|metadata|column/i.test(error.message || "")) {
-          const retry1 = await db.from("orders")
+        if (!fullErr && fullData?.length) {
+          updated = true;
+        } else {
+          lastError = fullErr?.message || "";
+          const { data: metaData, error: metaErr } = await db.from("orders")
             .update({
               order_status: "Cancelled",
               payment_status: nextPayStatus,
-              current_location: `Cancelled (${reason})`,
+              metadata: nextMeta,
               tracking_history: nextHistory
             })
-            .eq(baseFilterCol, baseFilterVal)
-            .select("id, order_number, order_status");
-          error = retry1.error;
-          updatedRows = retry1.data;
+            .eq(filterCol, filterVal)
+            .select();
+
+          if (!metaErr && metaData?.length) {
+            updated = true;
+          } else {
+            lastError = metaErr?.message || lastError;
+            const { data: baseData, error: baseErr } = await db.from("orders")
+              .update({
+                order_status: "Cancelled",
+                payment_status: nextPayStatus,
+                tracking_history: nextHistory
+              })
+              .eq(filterCol, filterVal)
+              .select();
+            if (!baseErr && baseData?.length) updated = true;
+            else lastError = baseErr?.message || lastError;
+          }
         }
-
-        if (error) {
-          const retry2 = await db.from("orders")
-            .update({
-              order_status: "Cancelled",
-              payment_status: nextPayStatus,
-              current_location: `Cancelled (${reason})`
-            })
-            .eq(baseFilterCol, baseFilterVal)
-            .select("id, order_number, order_status");
-          error = retry2.error;
-          updatedRows = retry2.data;
-        }
-
-        if (error) return showEbuyToast(error.message, "error");
-        if (!updatedRows || !updatedRows.length) {
-          return showEbuyToast("Update blocked (check Supabase RLS policy on orders).", "error");
-        }
-
-        sendEmailInvoiceBackground({
-          ...o,
-          order_status: "Cancelled",
-          payment_status: nextPayStatus
-        });
-        closeCancelReasonModal();
-        showEbuyToast("Order Cancelled");
-        openMyOrders();
-      } finally {
-        if (btn) { btn.textContent = "Confirm Cancel"; }
-        syncCancelReasonState();
-      }
-    }
-
-    async function trackOrderFromModal() {
-      const num = document.getElementById("modal-track-input").value.trim().toUpperCase();
-      if (!num) return openMyOrders();
-      const seq = ++ordersRequestSeq;
-      const body = document.getElementById("orders-modal-body");
-      body.innerHTML = `<p class="text-xs font-semibold text-slate-500 py-6 text-center">Searching order ${num}...</p>`;
-      const { data, error } = await db
-        .from("orders")
-        .select("*")
-        .eq("order_number", num)
-        .limit(5);
-      if (seq !== ordersRequestSeq) return;
-      if (error) {
-        body.innerHTML = `<p class="text-xs text-red-600 py-4 text-center">${error.message}</p>`;
-        return;
-      }
-      renderOrderCards(data);
-    }
-
-    async function openMyOrders() {
-      const seq = ++ordersRequestSeq;
-      const body = document.getElementById("orders-modal-body");
-      if (cachedOrdersList.length) {
-        renderOrderCards(cachedOrdersList);
-      } else {
-        body.innerHTML = `<p class="text-xs font-semibold text-slate-500 py-8 text-center">Loading orders...</p>`;
-      }
-      document.getElementById("orders-modal").classList.remove("hidden");
-      resetModalScroll("orders-modal");
-      syncBodyScrollLock();
-
-      if (!db) {
-        body.innerHTML = `<p class="text-xs text-red-600 py-4 text-center">Supabase is not initialized.</p>`;
-        return;
       }
 
-      const email = currentUser?.email || savedCustomer?.email;
-      const q = email
-        ? db.from("orders").select("*").eq("customer_email", email).order("created_at", { ascending: false }).limit(25)
-        : db.from("orders").select("*").order("created_at", { ascending: false }).limit(20);
+      if (!updated && db) {
+        return showEbuyToast("Cancel failed: " + (lastError || "Permission/RLS denied"), "error");
+      }
 
-      const { data, error } = await q;
-      if (seq !== ordersRequestSeq) return;
-      if (error) {
-        body.innerHTML = `<p class="text-xs text-red-600 py-4 text-center">${error.message}</p>`;
-        return;
-      }
-      renderOrderCards(data);
-      if (currentUser?.email && !savedCustomer?.name && data?.[0]?.customer_name) {
-        savedCustomer = { ...(savedCustomer || {}), name: data[0].customer_name };
-        localStorage.setItem("ebuy_customer_profile", JSON.stringify(savedCustomer));
-        handleSessionUpdate(currentUser);
-      }
+      await restoreOrderInventoryOnce(o);
+
+      o.order_status = "Cancelled";
+      o.payment_status = nextPayStatus;
+      o.cancel_reason = reason;
+      o.metadata = nextMeta;
+      o.tracking_history = nextHistory;
+
+      closeCancelReasonModal();
+      renderOrderCards(cachedOrdersList);
+      showEbuyToast(`Order ${orderNumber} cancelled & stock restored.`);
     }
 
     function closeOrdersModal() {
@@ -4296,12 +4411,58 @@
       syncBodyScrollLock();
     }
 
-    async function triggerSampleOfferNotification() {
+    async function openMyOrders() {
+      const reqId = ++ordersRequestSeq;
+      const email = currentUser?.email || savedCustomer?.email || "";
+      const phone = savedCustomer?.phone || "";
+      document.getElementById("orders-modal-title").textContent = "My Orders & Tracking";
+      document.getElementById("orders-modal").classList.remove("hidden");
+      resetModalScroll("orders-modal");
+      syncBodyScrollLock();
+      const body = document.getElementById("orders-modal-body");
+
+      if (!email && !phone) {
+        body.innerHTML = `<p class="text-sm text-slate-500">Enter your Order No above to track, or login via Email OTP to view all orders.</p>`;
+        return;
+      }
+
+      body.innerHTML = `<p class="text-sm text-slate-500">Loading your orders...</p>`;
+      let rows = [];
+      if (db) {
+        try {
+          if (email) {
+            const byEmail = await db.from("orders").select("*").eq("customer_email", email).order("created_at", { ascending: false });
+            if (!byEmail.error && Array.isArray(byEmail.data)) rows = byEmail.data;
+          }
+          if (!rows.length && phone) {
+            const byPhone = await db.from("orders").select("*").eq("phone", phone).order("created_at", { ascending: false });
+            if (!byPhone.error && Array.isArray(byPhone.data)) rows = byPhone.data;
+          }
+        } catch (_e) {}
+      }
+      if (reqId !== ordersRequestSeq) return;
+      renderOrderCards(rows);
+    }
+
+    async function trackOrderFromModal() {
+      const reqId = ++ordersRequestSeq;
+      const code = document.getElementById("modal-track-input").value.trim().toUpperCase();
+      if (!code) return openMyOrders();
+      const body = document.getElementById("orders-modal-body");
+      body.innerHTML = `<p class="text-sm text-slate-500">Searching order ${code}...</p>`;
+      const { data, error } = await db.from("orders").select("*").eq("order_number", code);
+      if (reqId !== ordersRequestSeq) return;
+      if (error) { body.innerHTML = `<p class="text-sm text-red-600">${error.message}</p>`; return; }
+      renderOrderCards(data || []);
+    }
+
+    function triggerSampleOfferNotification() {
       showHeavyDiscountStack(5000);
-      if (!("Notification" in window)) return;
-      if (Notification.permission !== "granted" && (await Notification.requestPermission()) !== "granted") return;
-      const topCard = buildHeavyDiscountDigestCards()[0];
-      showOfferPush(`${topCard.headline} • Shop Now`, topCard.subline);
+      if ("Notification" in window && Notification.permission !== "granted") {
+        Notification.requestPermission().then(p => {
+          if (p === "granted") showOfferPush("eBuy.in Flash Deal", "Up to 80% OFF on top picks!");
+        });
+      }
     }
 
     initStore();
