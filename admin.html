@@ -51,7 +51,7 @@
     }
     .size-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
     .size-pill { padding: 2px 8px; border: 1px solid #cbd5e1; border-radius: 999px; font-size: 11px; font-weight: 700; background: #fff; color: #0f172a; }
-    .size-pill.is-out { opacity: 0.45; text-decoration: line-through; }
+    .size-pill.is-out { opacity: 0.55; text-decoration: line-through; color: #dc2626; border-color: #fecaca; background: #fef2f2; }
   </style>
 </head>
 <body class="text-slate-900 pb-14">
@@ -507,7 +507,7 @@
       <div class="px-5 py-3.5 bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white flex items-center justify-between shrink-0">
         <div>
           <h3 class="text-base font-extrabold">Edit Product</h3>
-          <p class="text-[11px] text-blue-100">Image, Best Seller, Special Discount, Rating &amp; Stock update karein</p>
+          <p class="text-[11px] text-blue-100">Exact size qty (0 = Out of Stock), image, discount &amp; rating update karein</p>
         </div>
         <button type="button" onclick="closeEditProductModal()" class="text-2xl leading-none text-white/80 hover:text-white">&times;</button>
       </div>
@@ -555,10 +555,10 @@
         <div class="space-y-2">
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <div>
-              <label class="font-bold text-slate-700">Sizes &amp; Auto Qty Rows</label>
-              <span class="text-[10px] text-slate-500 ml-1">(e.g. S, M, L ya S:2, M:3 likhne par auto row &amp; qty)</span>
+              <label class="font-bold text-slate-700">Sizes &amp; Exact Qty Rows</label>
+              <span class="text-[10px] text-slate-500 ml-1">(0 = Out of Stock, 1 = 1 qty • e.g. S:2, M:0)</span>
             </div>
-            <button type="button" onclick="addEditSizeRow('', 1)" class="px-2.5 py-1 rounded-lg bg-[#2874f0] hover:bg-blue-700 text-white text-[11px] font-extrabold">
+            <button type="button" onclick="addEditSizeRow('', 0)" class="px-2.5 py-1 rounded-lg bg-[#2874f0] hover:bg-blue-700 text-white text-[11px] font-extrabold">
               + Add Size Row
             </button>
           </div>
@@ -751,6 +751,59 @@
       return s.split(/[,/|;]+/).map(x => x.trim().toUpperCase()).filter(Boolean);
     }
 
+    function parseSizeQtyMapFromRaw(raw) {
+      const map = new Map();
+      if (!raw) return map;
+      if (Array.isArray(raw)) {
+        for (const entry of raw) {
+          if (typeof entry === "string") {
+            const m = entry.match(/^(.+?)[:=]\s*(-?\d+)$/);
+            if (m) map.set(m[1].trim().toUpperCase(), Math.max(0, Number(m[2]) || 0));
+          } else if (entry && typeof entry === "object") {
+            const sz = String(entry.size ?? entry.label ?? entry.name ?? "").trim().toUpperCase();
+            if (sz) map.set(sz, Math.max(0, Number(entry.qty ?? entry.stock_qty ?? entry.stock ?? 0) || 0));
+          }
+        }
+        return map;
+      }
+      if (typeof raw === "object") {
+        for (const [k, v] of Object.entries(raw)) {
+          const sz = String(k || "").trim().toUpperCase();
+          if (sz) map.set(sz, Math.max(0, Number(v) || 0));
+        }
+        return map;
+      }
+      if (typeof raw === "string") {
+        const str = raw.trim();
+        if (str.startsWith("{") || str.startsWith("[")) {
+          try { return parseSizeQtyMapFromRaw(JSON.parse(str)); } catch (_e) {}
+        }
+        for (const part of str.split(/[,/|;]+/)) {
+          const m = part.trim().match(/^(.+?)[:=]\s*(-?\d+)$/);
+          if (m) map.set(m[1].trim().toUpperCase(), Math.max(0, Number(m[2]) || 0));
+        }
+      }
+      return map;
+    }
+
+    function getProductExactSizeQtyMap(p) {
+      const meta = parseMetadataObject(p);
+      const local = catalogMetaMap[String(p?.id ?? "")] || {};
+      const sources = [
+        p?.size_qty,
+        p?.size_stock,
+        meta?.size_qty,
+        meta?.size_stock,
+        local?.size_qty,
+        local?.size_stock
+      ];
+      for (const src of sources) {
+        const m = parseSizeQtyMapFromRaw(src);
+        if (m.size > 0) return m;
+      }
+      return new Map();
+    }
+
     function normalizeAdminArticleKey(p) {
       const raw = String(p?.article || p?.sku || "").trim().toUpperCase();
       if (raw) return raw;
@@ -773,18 +826,30 @@
         }
         const entry = map.get(key);
         entry._variantCount += 1;
-        const qty = parseStockQty(r.stock_qty);
-        const tokens = parseSizesArray(r.size);
-        for (const sz of tokens) {
-          const prev = entry._sizesMap.get(sz) || 0;
-          entry._sizesMap.set(sz, prev + qty);
+
+        const exactMap = getProductExactSizeQtyMap(r);
+        if (exactMap.size > 0) {
+          for (const [sz, qty] of exactMap.entries()) {
+            entry._sizesMap.set(sz, qty);
+          }
+        } else {
+          const qty = parseStockQty(r.stock_qty);
+          const tokens = parseSizesArray(r.size);
+          for (const sz of tokens) {
+            const prev = entry._sizesMap.get(sz) || 0;
+            entry._sizesMap.set(sz, prev + qty);
+          }
         }
       }
       return Array.from(map.values()).map(item => {
         const sizes = Array.from(item._sizesMap.entries()).map(([size, qty]) => ({ size, qty }));
+        const totalExactQty = sizes.length
+          ? sizes.reduce((sum, x) => sum + Math.max(0, Number(x.qty || 0)), 0)
+          : parseStockQty(item.stock_qty);
         return {
           ...item,
           _sizes: sizes,
+          stock_qty: totalExactQty,
           size: sizes.length ? sizes.map(x => x.size).join(", ") : String(item.size || "").trim()
         };
       });
@@ -1479,12 +1544,15 @@
       return { best_seller: bestSeller, special_discount: specialDiscount, admin_rating: rating, admin_comment: comment };
     }
 
-    function saveProductMerchMeta(productId, merchMeta) {
+    function saveProductMerchMeta(productId, merchMeta, extra = {}) {
+      const prev = catalogMetaMap[String(productId)] || {};
       catalogMetaMap[String(productId)] = {
+        ...prev,
         best_seller: Boolean(merchMeta.best_seller),
         special_discount: Math.max(0, Math.min(95, Number(merchMeta.special_discount || 0))),
         admin_rating: Math.max(0, Math.min(5, Number(merchMeta.admin_rating || 0))),
         admin_comment: String(merchMeta.admin_comment || "").trim(),
+        ...(extra.size_qty ? { size_qty: extra.size_qty } : {}),
         updated_at: Date.now()
       };
       localStorage.setItem(CATALOG_META_KEY, JSON.stringify(catalogMetaMap));
@@ -1561,7 +1629,7 @@
         if (m) {
           entries.push({ size: m[1].trim(), stock_qty: parseStockQty(m[2]), hasExplicitQty: true });
         } else {
-          entries.push({ size: tok.trim(), stock_qty: 1, hasExplicitQty: false });
+          entries.push({ size: tok.trim(), stock_qty: 0, hasExplicitQty: false });
         }
       }
       return entries;
@@ -1570,12 +1638,12 @@
     function renderEditSizeRows(rows = []) {
       const container = document.getElementById("ep-size-rows");
       if (!container) return;
-      const list = Array.isArray(rows) && rows.length ? rows : [{ size: "", stock_qty: 1 }];
+      const list = Array.isArray(rows) && rows.length ? rows : [{ size: "", stock_qty: 0 }];
       container.innerHTML = list.map((r) => `
         <div class="ep-size-row flex items-center gap-2">
-          <input type="text" value="${escapeHtml(r.size ?? "")}" placeholder="Size (e.g. S, M, L or S:2)" oninput="handleSmartSizeRowInput(this)"
+          <input type="text" value="${escapeHtml(r.size ?? "")}" placeholder="Size (e.g. 39, 40 or S:2)" oninput="handleSmartSizeRowInput(this)"
             class="ep-row-size flex-1 px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" />
-          <input type="number" min="0" step="1" data-auto-qty="${r.stock_qty === undefined ? "1" : "0"}" value="${parseStockQty(r.stock_qty ?? r.qty ?? 1)}" placeholder="Qty" oninput="markManualQty(this); syncSizeFieldsFromRows();"
+          <input type="number" min="0" step="1" data-auto-qty="0" value="${parseStockQty(r.stock_qty ?? r.qty ?? 0)}" placeholder="Qty" oninput="markManualQty(this); syncSizeFieldsFromRows();"
             class="ep-row-stock w-24 px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" />
           <button type="button" onclick="removeEditSizeRow(this)" class="px-2.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-extrabold text-xs">
             &times;
@@ -1602,17 +1670,17 @@
           const currentRows = Array.from(container.querySelectorAll(".ep-size-row"));
           const startIdx = currentRows.indexOf(row);
           sizeInput.value = parsed[0].size;
-          if (qtyInput && (qtyInput.dataset.autoQty === "1" || parsed[0].hasExplicitQty)) {
+          if (qtyInput && parsed[0].hasExplicitQty) {
             qtyInput.value = String(parsed[0].stock_qty);
-            qtyInput.dataset.autoQty = parsed[0].hasExplicitQty ? "0" : "1";
+            qtyInput.dataset.autoQty = "0";
           }
           for (let i = 1; i < parsed.length; i++) {
             const newRow = document.createElement("div");
             newRow.className = "ep-size-row flex items-center gap-2";
             newRow.innerHTML = `
-              <input type="text" value="${escapeHtml(parsed[i].size)}" placeholder="Size (e.g. S, M, L or S:2)" oninput="handleSmartSizeRowInput(this)"
+              <input type="text" value="${escapeHtml(parsed[i].size)}" placeholder="Size (e.g. 39, 40 or S:2)" oninput="handleSmartSizeRowInput(this)"
                 class="ep-row-size flex-1 px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" />
-              <input type="number" min="0" step="1" data-auto-qty="${parsed[i].hasExplicitQty ? "0" : "1"}" value="${parseStockQty(parsed[i].stock_qty)}" placeholder="Qty" oninput="markManualQty(this); syncSizeFieldsFromRows();"
+              <input type="number" min="0" step="1" data-auto-qty="0" value="${parseStockQty(parsed[i].stock_qty)}" placeholder="Qty" oninput="markManualQty(this); syncSizeFieldsFromRows();"
                 class="ep-row-stock w-24 px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" />
               <button type="button" onclick="removeEditSizeRow(this)" class="px-2.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-extrabold text-xs">
                 &times;
@@ -1634,21 +1702,19 @@
         sizeInput.value = inlineMatch[1].trim().toUpperCase();
         qtyInput.value = String(parseStockQty(inlineMatch[2]));
         qtyInput.dataset.autoQty = "0";
-      } else if (rawVal.trim() && qtyInput && qtyInput.dataset.autoQty === "1" && parseStockQty(qtyInput.value) === 0) {
-        qtyInput.value = "1";
       }
       syncSizeFieldsFromRows();
     }
 
-    function addEditSizeRow(sizeVal = "", stockVal = 1) {
+    function addEditSizeRow(sizeVal = "", stockVal = 0) {
       const container = document.getElementById("ep-size-rows");
       if (!container) return;
       const row = document.createElement("div");
       row.className = "ep-size-row flex items-center gap-2";
       row.innerHTML = `
-        <input type="text" value="${escapeHtml(sizeVal)}" placeholder="Size (e.g. S, M, L or S:2)" oninput="handleSmartSizeRowInput(this)"
+        <input type="text" value="${escapeHtml(sizeVal)}" placeholder="Size (e.g. 39, 40 or S:2)" oninput="handleSmartSizeRowInput(this)"
           class="ep-row-size flex-1 px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" />
-        <input type="number" min="0" step="1" data-auto-qty="1" value="${parseStockQty(stockVal)}" placeholder="Qty" oninput="markManualQty(this); syncSizeFieldsFromRows();"
+        <input type="number" min="0" step="1" data-auto-qty="0" value="${parseStockQty(stockVal)}" placeholder="Qty" oninput="markManualQty(this); syncSizeFieldsFromRows();"
           class="ep-row-stock w-24 px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" />
         <button type="button" onclick="removeEditSizeRow(this)" class="px-2.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-extrabold text-xs">
           &times;
@@ -1667,32 +1733,34 @@
         const sInp = rows[0]?.querySelector(".ep-row-size");
         const qInp = rows[0]?.querySelector(".ep-row-stock");
         if (sInp) sInp.value = "";
-        if (qInp) { qInp.value = "0"; qInp.dataset.autoQty = "1"; }
+        if (qInp) { qInp.value = "0"; qInp.dataset.autoQty = "0"; }
       } else {
         btn?.closest(".ep-size-row")?.remove();
       }
       syncSizeFieldsFromRows();
     }
 
-    function syncSizeFieldsFromRows() {
+    function collectEditSizeQtyMap() {
       const container = document.getElementById("ep-size-rows");
-      const sizeInput = document.getElementById("ep-size");
-      const stockInput = document.getElementById("ep-stock");
-      if (!container || !sizeInput || !stockInput) return;
+      const map = {};
+      if (!container) return map;
       const rows = Array.from(container.querySelectorAll(".ep-size-row"));
-      const sizes = [];
-      let totalStock = 0;
       for (const r of rows) {
         const sz = String(r.querySelector(".ep-row-size")?.value || "").trim().toUpperCase();
-        const qtyInp = r.querySelector(".ep-row-stock");
-        let qty = parseStockQty(qtyInp?.value);
-        if (sz && qtyInp && qtyInp.dataset.autoQty === "1" && qty === 0) {
-          qty = 1;
-          qtyInp.value = "1";
-        }
-        if (sz && !sizes.includes(sz)) sizes.push(sz);
-        totalStock += qty;
+        if (!sz) continue;
+        const qty = parseStockQty(r.querySelector(".ep-row-stock")?.value);
+        map[sz] = (map[sz] || 0) + qty;
       }
+      return map;
+    }
+
+    function syncSizeFieldsFromRows() {
+      const sizeInput = document.getElementById("ep-size");
+      const stockInput = document.getElementById("ep-stock");
+      if (!sizeInput || !stockInput) return;
+      const map = collectEditSizeQtyMap();
+      const sizes = Object.keys(map);
+      const totalStock = Object.values(map).reduce((sum, q) => sum + parseStockQty(q), 0);
       sizeInput.value = sizes.join(", ");
       stockInput.value = String(totalStock);
     }
@@ -1710,16 +1778,20 @@
       document.getElementById("ep-sku").value = p.sku || "";
       document.getElementById("ep-article").value = p.article || "";
       document.getElementById("ep-size").value = p.size || "";
-      document.getElementById("ep-stock").value = String(parseStockQty(p.stock_qty));
+
+      const exactMap = getProductExactSizeQtyMap(p);
       const parsedSizes = parseSizesArray(p.size);
       const totalStock = parseStockQty(p.stock_qty);
-      if (parsedSizes.length > 1) {
-        const baseQty = Math.max(1, Math.floor(totalStock / parsedSizes.length));
-        const remainder = totalStock - baseQty * parsedSizes.length;
-        renderEditSizeRows(parsedSizes.map((sz, idx) => ({ size: sz, stock_qty: baseQty + (idx === 0 ? remainder : 0) })));
+
+      if (exactMap.size > 0) {
+        renderEditSizeRows(Array.from(exactMap.entries()).map(([size, stock_qty]) => ({ size, stock_qty })));
+      } else if (parsedSizes.length > 1) {
+        renderEditSizeRows(parsedSizes.map((sz) => ({ size: sz, stock_qty: 0 })));
       } else {
         renderEditSizeRows([{ size: parsedSizes[0] || String(p.size || "").trim(), stock_qty: totalStock }]);
       }
+
+      document.getElementById("ep-stock").value = String(totalStock);
       document.getElementById("ep-mrp").value = Number(p.mrp || p.price || 0);
       document.getElementById("ep-price").value = Number(p.price || 0);
       document.getElementById("ep-bestseller").checked = merch.best_seller;
@@ -1753,14 +1825,18 @@
     async function saveEditedProduct(e) {
       e.preventDefault();
       if (!isUnlocked) return lockAdminPanel();
-      syncSizeFieldsFromRows();
+      const sizeQtyMap = collectEditSizeQtyMap();
+      const hasSizeRows = Object.keys(sizeQtyMap).length > 0;
+      const stock_qty = hasSizeRows
+        ? Object.values(sizeQtyMap).reduce((s, q) => s + parseStockQty(q), 0)
+        : parseStockQty(document.getElementById("ep-stock").value);
+
       const btn = document.getElementById("save-edit-product-btn");
       btn.disabled = true; btn.textContent = "Saving...";
       const id = document.getElementById("ep-id").value;
       const existing = adminProducts.find((item) => String(item.id) === String(id)) || {};
       const mrp = Number(document.getElementById("ep-mrp").value || 0);
       const price = Number(document.getElementById("ep-price").value || 0);
-      const stock_qty = parseStockQty(document.getElementById("ep-stock").value);
       const baseDiscount = mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
       const merchMeta = {
         best_seller: document.getElementById("ep-bestseller").checked,
@@ -1768,19 +1844,28 @@
         admin_rating: Math.max(0, Math.min(5, Number(document.getElementById("ep-admin-rating").value || 0))),
         admin_comment: document.getElementById("ep-admin-comment").value.trim()
       };
-      const mergedMetadata = { ...parseMetadataObject(existing), ...merchMeta };
+      const mergedMetadata = {
+        ...parseMetadataObject(existing),
+        ...merchMeta,
+        ...(hasSizeRows ? { size_qty: sizeQtyMap } : {})
+      };
       const payload = {
         name: document.getElementById("ep-name").value.trim(),
         category: document.getElementById("ep-category").value.trim() || "General",
         uan_code: document.getElementById("ep-uan").value.trim(),
         sku: document.getElementById("ep-sku").value.trim(),
         article: document.getElementById("ep-article").value.trim(),
-        size: document.getElementById("ep-size").value.trim(),
+        size: hasSizeRows ? Object.keys(sizeQtyMap).join(", ") : document.getElementById("ep-size").value.trim(),
         mrp, price,
         discount_percent: Math.max(baseDiscount, merchMeta.special_discount),
         stock_qty,
         image_url: document.getElementById("ep-image").value.trim(),
         in_stock: stock_qty > 0
+      };
+      const fullDbPayload = {
+        ...payload,
+        metadata: mergedMetadata,
+        ...(hasSizeRows ? { size_qty: sizeQtyMap } : {})
       };
       const styleObj = {
         styleClass: document.getElementById("ep-style-class").value.trim(),
@@ -1788,21 +1873,25 @@
         styleCss: document.getElementById("ep-style-css").value.trim()
       };
       try {
-        let { error } = await db.from("products").update({ ...payload, metadata: mergedMetadata }).eq("id", id);
-        if (error && /column|metadata/i.test(error.message || "")) {
-          const retry = await db.from("products").update(payload).eq("id", id);
-          error = retry.error;
+        let { error } = await db.from("products").update(fullDbPayload).eq("id", id);
+        if (error && /column|size_qty|metadata/i.test(error.message || "")) {
+          const retryMeta = await db.from("products").update({ ...payload, metadata: mergedMetadata }).eq("id", id);
+          error = retryMeta.error;
+          if (error && /column|metadata/i.test(error.message || "")) {
+            const retryBase = await db.from("products").update(payload).eq("id", id);
+            error = retryBase.error;
+          }
         }
         if (error) throw error;
-        saveProductMerchMeta(id, merchMeta);
+        saveProductMerchMeta(id, merchMeta, hasSizeRows ? { size_qty: sizeQtyMap } : {});
         productStyleOverrides[String(id)] = styleObj;
         localStorage.setItem(STYLE_OVERRIDES_KEY, JSON.stringify(productStyleOverrides));
         const target = adminProducts.find((item) => String(item.id) === String(id));
-        if (target) Object.assign(target, payload, { metadata: mergedMetadata });
+        if (target) Object.assign(target, payload, { metadata: mergedMetadata, ...(hasSizeRows ? { size_qty: sizeQtyMap } : {}) });
         writeCache(PRODUCTS_CACHE_KEY, adminProducts);
         renderAdminProducts();
         closeEditProductModal();
-        showAdminToast("Product updated (Storefront synced)!");
+        showAdminToast("Exact size qty & product updated (Storefront synced)!");
       } catch (err) {
         alert("Update failed: " + (err?.message || err));
       } finally {
@@ -2179,7 +2268,7 @@
         const merch = getProductMerchMeta(p);
         const sizesList = Array.isArray(p._sizes) ? p._sizes : [];
         const pillsHtml = sizesList.length
-          ? `<div class="size-pills">${sizesList.map(s => `<span class="size-pill ${s.qty <= 0 ? "is-out" : ""}">${escapeHtml(s.size)}</span>`).join("")}</div>`
+          ? `<div class="size-pills">${sizesList.map(s => `<span class="size-pill ${s.qty <= 0 ? "is-out" : ""}">${escapeHtml(s.size)}:${s.qty}</span>`).join("")}</div>`
           : "";
         return `
         <div class="border border-slate-200 rounded-2xl p-3 flex flex-col justify-between gap-2 bg-slate-50/80 ${escapeHtml(st.styleClass)}" style="${escapeHtml(st.styleCss)}">
