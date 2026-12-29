@@ -326,7 +326,7 @@
               <span class="px-2.5 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black uppercase">UPI Queue</span>
               <h4 class="text-xs sm:text-sm font-extrabold text-slate-900">UPI Payment Verification Pending (<span id="upi-queue-count">0</span>)</h4>
             </div>
-            <span class="text-[11px] font-bold text-amber-900">Bank check karke Accept (Paid + Invoice) ya Reject karein</span>
+            <span class="text-[11px] font-bold text-amber-900">Bank check karke Accept ya Reject karein</span>
           </div>
           <div id="admin-upi-queue-cards" class="space-y-2.5"></div>
         </div>
@@ -482,7 +482,7 @@
       <div id="admin-invoice-body" class="p-3 sm:p-4 overflow-y-auto space-y-3 text-xs bg-slate-100"></div>
       <div class="px-4 py-3 bg-white border-t border-slate-200 flex items-center justify-between gap-2 shrink-0">
         <button type="button" onclick="printAdminInvoiceModal()" class="px-4 py-2 rounded-xl bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-extrabold">Print / Save PDF</button>
-        <button type="button" onclick="closeAdminInvoiceModal()" class="flex-1 py-2.5 rounded-xl bg-[#ffe500] hover:bg-amber-300 text-slate-950 text-xs font-extrabold">Continue Shopping</button>
+        <button type="button" onclick="closeAdminInvoiceModal()" class="flex-1 py-2.5 rounded-xl bg-[#ffe500] hover:bg-amber-300 text-slate-950 text-xs font-extrabold">Continue</button>
       </div>
     </div>
   </div>
@@ -626,10 +626,10 @@
           await persistOrderRider(orderNumber, pickNextAutoRider());
         }
         await sendPaidInvoiceEmailToCustomer(orderObj);
-        showAdminToast(`${orderNumber} UPI Accepted (Paid + Invoice)`);
+        showAdminToast(`${orderNumber} Accepted (Paid + Invoice)`);
         downloadOrderInvoice(orderNumber);
       } catch (err) {
-        showAdminToast("UPI Accept failed: " + (err?.message || "Error"), true);
+        showAdminToast("Accept failed: " + (err?.message || "Error"), true);
         loadAdminOrders(null, false);
       }
     }
@@ -673,9 +673,9 @@
         }
         if (error) throw error;
         if (prevStatus !== "Cancelled") await restoreOrderInventoryOnCancel(orderObj);
-        showAdminToast(`${orderNumber} UPI Rejected & Cancelled`);
+        showAdminToast(`${orderNumber} Rejected & Cancelled`);
       } catch (err) {
-        showAdminToast("UPI Reject failed: " + (err?.message || "Error"), true);
+        showAdminToast("Reject failed: " + (err?.message || "Error"), true);
         loadAdminOrders(null, false);
       }
     }
@@ -715,8 +715,8 @@
           </div>
           ${items.length ? `<div class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-[11px] space-y-1">${items.map((i, idx) => `<div class="flex justify-between gap-2"><span><b>${escapeHtml(i.name || "Item")}</b> (${escapeHtml(getOrderItemArticle(i, idx))} &bull; Size ${escapeHtml(getOrderItemSize(i))} &times; ${getOrderItemQty(i)})</span><b>${formatInvoiceMoney((i.price || 0) * getOrderItemQty(i))}</b></div>`).join("")}</div>` : ""}
           <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
-            <button type="button" onclick="acceptUpiVerificationOrder('${escapeHtml(o.order_number)}')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">Accept (Paid + Invoice)</button>
-            <button type="button" onclick="rejectUpiVerificationOrder('${escapeHtml(o.order_number)}')" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold">Reject (Cancel)</button>
+            <button type="button" onclick="acceptUpiVerificationOrder('${escapeHtml(o.order_number)}')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">Accept</button>
+            <button type="button" onclick="rejectUpiVerificationOrder('${escapeHtml(o.order_number)}')" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold">Reject</button>
           </div>
         </div>`;
       }).join("");
@@ -739,11 +739,38 @@
       return Boolean((k && blockedUsersMap[k]) || (e && blockedUsersMap[e]) || (p && blockedUsersMap[p]));
     }
 
+    function buildBlockedMapFromPayload(val) {
+      if (!val || typeof val !== "object") return {};
+      const out = {};
+      const src = (val.map && typeof val.map === "object") ? val.map : val;
+      for (const [k, v] of Object.entries(src)) {
+        const cleanK = String(k || "").trim().toLowerCase();
+        if (!cleanK || cleanK === "updated_at") continue;
+        if (v === true || (v && typeof v === "object" && v.blocked !== false)) {
+          out[cleanK] = true;
+          const digits = cleanK.replace(/\D/g, "").slice(-10);
+          if (digits.length === 10) out[digits] = true;
+        }
+      }
+      return out;
+    }
+
     async function syncBlockedUsersToSettings() {
       if (!db) return;
+      const cleanMap = buildBlockedMapFromPayload(blockedUsersMap);
+      const blockedEmails = Object.keys(cleanMap).filter((k) => k.includes("@"));
+      const blockedPhones = Object.keys(cleanMap).filter((k) => /^\d{10}$/.test(k));
       try {
         await db.from("store_settings").upsert(
-          { key: "blocked_customers", value: { map: blockedUsersMap, updated_at: new Date().toISOString() } },
+          {
+            key: "blocked_customers",
+            value: {
+              map: cleanMap,
+              emails: blockedEmails,
+              phones: blockedPhones,
+              updated_at: new Date().toISOString()
+            }
+          },
           { onConflict: "key" }
         );
       } catch (_e) {}
@@ -793,8 +820,8 @@
       if (db) {
         try {
           const { data: settingsRow } = await db.from("store_settings").select("value").eq("key", "blocked_customers").maybeSingle();
-          if (settingsRow?.value?.map && typeof settingsRow.value.map === "object") {
-            blockedUsersMap = { ...blockedUsersMap, ...settingsRow.value.map };
+          if (settingsRow?.value) {
+            blockedUsersMap = { ...blockedUsersMap, ...buildBlockedMapFromPayload(settingsRow.value) };
             saveBlockedUsersState();
           }
         } catch (_e) {}
@@ -839,12 +866,21 @@
       if (!isUnlocked) return lockAdminPanel();
       const c = adminCustomers.find(x => x.key === key); if (!c) return;
       const nextBlocked = !c.is_blocked;
-      const keys = [c.key, String(c.email || "").trim().toLowerCase(), String(c.phone || "").replace(/\D/g, "").slice(-10)].filter(Boolean);
+      const email = String(c.email || "").trim().toLowerCase();
+      const phone = String(c.phone || "").replace(/\D/g, "").slice(-10);
+      const keys = [String(c.key || "").trim().toLowerCase(), email, phone].filter(Boolean);
       keys.forEach(k => { if (nextBlocked) blockedUsersMap[k] = true; else delete blockedUsersMap[k]; });
-      saveBlockedUsersState(); c.is_blocked = nextBlocked; renderAdminCustomers();
+      saveBlockedUsersState(); c.is_blocked = nextBlocked; renderAdminCustomers(); renderAdminOrders();
       await syncBlockedUsersToSettings();
-      if (db && c.email) { for (const tbl of ["customers", "profiles"]) { try { await db.from(tbl).update({ is_blocked: nextBlocked }).eq("email", c.email); } catch (_e) {} } }
-      showAdminToast(nextBlocked ? `${c.name} blocked` : `${c.name} unblocked`);
+      if (db) {
+        for (const tbl of ["customers", "profiles"]) {
+          try {
+            if (email) await db.from(tbl).update({ is_blocked: nextBlocked }).eq("email", email);
+            if (phone) await db.from(tbl).update({ is_blocked: nextBlocked }).eq("phone", phone);
+          } catch (_e) {}
+        }
+      }
+      showAdminToast(nextBlocked ? `${c.name} blocked (Checkout & Synced)` : `${c.name} unblocked`);
     }
 
     async function deleteCustomerProfile(key) {
@@ -854,6 +890,7 @@
       deletedUsersSet.add(key); saveDeletedUsersState();
       const keys = [c.key, String(c.email || "").trim().toLowerCase(), String(c.phone || "").replace(/\D/g, "").slice(-10)].filter(Boolean);
       keys.forEach(k => delete blockedUsersMap[k]); saveBlockedUsersState();
+      await syncBlockedUsersToSettings();
       if (db && c.from_db && c.id) { for (const tbl of ["customers", "profiles"]) { try { await db.from(tbl).delete().eq("id", c.id); } catch (_e) {} } }
       adminCustomers = adminCustomers.filter(x => x.key !== key); renderAdminCustomers(); showAdminToast("Customer profile deleted");
     }
@@ -1366,7 +1403,7 @@
       });
       cardsBox.innerHTML = filtered.length ? filtered.map(o => {
         const items = Array.isArray(o.items) ? o.items : [], rider = getOrderRider(o), estInputVal = toDateInputValue(o.expected_delivery_at), blockedCust = isCustomerBlocked(o.customer_email, o.phone, o.customer_name), upiPending = isUpiVerificationPending(o);
-        return `<div class="border border-slate-200 rounded-2xl p-4 bg-white shadow-2xs text-xs space-y-2"><div class="flex justify-between items-center flex-wrap gap-2"><div class="flex items-center gap-2 flex-wrap"><b class="text-sm text-[#2874f0]">${escapeHtml(o.order_number)}</b><span class="px-2.5 py-0.5 rounded-full border text-[10px] font-extrabold ${statusBadgeClass(o.order_status)}">${escapeHtml(o.order_status)}</span>${blockedCust ? `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-extrabold">USER BLOCKED</span>` : ""}${o.stock_deducted ? `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold">Stock Deducted</span>` : ""}</div><div class="flex items-center gap-2 flex-wrap"><label class="inline-flex items-center gap-1.5 px-2.5 py-1 border border-blue-200 rounded-xl bg-blue-50/70 text-[10px] font-extrabold text-[#1d4ed8]"><span>Est. Delivery</span><input type="date" value="${escapeHtml(estInputVal)}" onchange="updateEstimatedDeliveryDate('${escapeHtml(o.order_number)}', this.value, this)" class="bg-white border border-slate-300 rounded-lg px-1.5 py-0.5 text-[11px] font-bold text-slate-900" /></label><select onchange="updateOrderStatus('${escapeHtml(o.order_number)}', this.value, this)" class="px-2.5 py-1.5 border border-slate-300 rounded-xl bg-slate-50 font-bold text-xs">${["Awaiting UPI Verification", "Placed", "Packed", "Shipped", "Delivered", "Cancelled"].map(st => `<option value="${st}" ${o.order_status === st ? "selected" : ""}>${st}</option>`).join("")}</select></div></div><div class="font-semibold text-slate-900">${escapeHtml(o.customer_name)} &bull; <span class="text-slate-600">${escapeHtml(o.phone || "")}</span></div><div class="text-slate-600">${escapeHtml(cleanAddressText(o))}</div><div class="px-3 py-1.5 rounded-xl bg-emerald-50/90 border border-emerald-200 text-[11px] flex items-center justify-between gap-2 flex-wrap"><div class="text-emerald-900 font-bold">Rider: ${rider.rider_name ? `<b>${escapeHtml(rider.rider_name)}</b>` : `<span class="text-amber-700">Not Assigned</span>`}</div><div class="flex items-center gap-2"><button type="button" onclick="autoAssignRiderForOrder('${escapeHtml(o.order_number)}')" class="px-2 py-0.5 rounded-lg bg-emerald-600 text-white text-[10px] font-extrabold">Auto Assign</button><button type="button" onclick="openAssignRiderModal('${escapeHtml(o.order_number)}')" class="text-[10px] font-extrabold text-[#1d4ed8] underline">Edit</button></div></div>${upiPending ? `<div class="flex flex-wrap items-center gap-2 pt-1"><button type="button" onclick="acceptUpiVerificationOrder('${escapeHtml(o.order_number)}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold">Accept (Paid + Invoice)</button><button type="button" onclick="rejectUpiVerificationOrder('${escapeHtml(o.order_number)}')" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold">Reject (Cancel)</button></div>` : ""}${o.order_status === "Cancelled" ? `<div class="px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold flex items-center justify-between gap-2"><span>${getOrderCancelledBy(o) === "admin" ? "Admin Reason" : "Customer Reason"}: ${escapeHtml(getOrderCancelReason(o) || "Not provided")}</span><button type="button" onclick="editCancelReason('${escapeHtml(o.order_number)}')" class="text-[10px] font-extrabold underline">Edit Reason</button></div>` : ""}<div class="flex items-center justify-between flex-wrap gap-2 pt-1 text-[11px]"><span>Payment: <b>${escapeHtml(o.payment_method)}</b> (${escapeHtml(o.payment_status)}) &bull; Total: <b>₹${Number(o.total_amount || 0).toLocaleString("en-IN")}</b></span><div class="flex items-center gap-3"><button type="button" onclick="copyText('${escapeHtml(o.phone || "")}', 'Phone Copied')" class="text-[#2874f0] font-bold">Copy Phone</button><button type="button" onclick="copyOrderAddress('${escapeHtml(o.order_number)}')" class="text-emerald-700 font-bold">Copy Address</button><button type="button" onclick="downloadOrderInvoice('${escapeHtml(o.order_number)}')" class="text-slate-900 font-bold">Invoice</button></div></div>${items.length ? `<div class="mt-2 pt-2 border-t border-slate-200 space-y-1.5">${items.map((i, idx) => `<div class="flex justify-between gap-2 text-[11px]"><div><b>${escapeHtml(i.name || "Item")}</b> <span class="text-slate-500">(${escapeHtml(getOrderItemArticle(i, idx))} &bull; Size ${escapeHtml(getOrderItemSize(i))} &bull; Qty ${getOrderItemQty(i)})</span></div><b>₹${Number((i.price || 0) * getOrderItemQty(i)).toLocaleString("en-IN")}</b></div>`).join("")}</div>` : ""}</div>`;
+        return `<div class="border border-slate-200 rounded-2xl p-4 bg-white shadow-2xs text-xs space-y-2"><div class="flex justify-between items-center flex-wrap gap-2"><div class="flex items-center gap-2 flex-wrap"><b class="text-sm text-[#2874f0]">${escapeHtml(o.order_number)}</b><span class="px-2.5 py-0.5 rounded-full border text-[10px] font-extrabold ${statusBadgeClass(o.order_status)}">${escapeHtml(o.order_status)}</span>${blockedCust ? `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-extrabold">USER BLOCKED</span>` : ""}${o.stock_deducted ? `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold">Stock Deducted</span>` : ""}</div><div class="flex items-center gap-2 flex-wrap"><label class="inline-flex items-center gap-1.5 px-2.5 py-1 border border-blue-200 rounded-xl bg-blue-50/70 text-[10px] font-extrabold text-[#1d4ed8]"><span>Est. Delivery</span><input type="date" value="${escapeHtml(estInputVal)}" onchange="updateEstimatedDeliveryDate('${escapeHtml(o.order_number)}', this.value, this)" class="bg-white border border-slate-300 rounded-lg px-1.5 py-0.5 text-[11px] font-bold text-slate-900" /></label><select onchange="updateOrderStatus('${escapeHtml(o.order_number)}', this.value, this)" class="px-2.5 py-1.5 border border-slate-300 rounded-xl bg-slate-50 font-bold text-xs">${["Awaiting UPI Verification", "Placed", "Packed", "Shipped", "Delivered", "Cancelled"].map(st => `<option value="${st}" ${o.order_status === st ? "selected" : ""}>${st}</option>`).join("")}</select></div></div><div class="font-semibold text-slate-900">${escapeHtml(o.customer_name)} &bull; <span class="text-slate-600">${escapeHtml(o.phone || "")}</span></div><div class="text-slate-600">${escapeHtml(cleanAddressText(o))}</div><div class="px-3 py-1.5 rounded-xl bg-emerald-50/90 border border-emerald-200 text-[11px] flex items-center justify-between gap-2 flex-wrap"><div class="text-emerald-900 font-bold">Rider: ${rider.rider_name ? `<b>${escapeHtml(rider.rider_name)}</b>` : `<span class="text-amber-700">Not Assigned</span>`}</div><div class="flex items-center gap-2"><button type="button" onclick="autoAssignRiderForOrder('${escapeHtml(o.order_number)}')" class="px-2 py-0.5 rounded-lg bg-emerald-600 text-white text-[10px] font-extrabold">Auto Assign</button><button type="button" onclick="openAssignRiderModal('${escapeHtml(o.order_number)}')" class="text-[10px] font-extrabold text-[#1d4ed8] underline">Edit</button></div></div>${upiPending ? `<div class="flex flex-wrap items-center gap-2 pt-1"><button type="button" onclick="acceptUpiVerificationOrder('${escapeHtml(o.order_number)}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold">Accept</button><button type="button" onclick="rejectUpiVerificationOrder('${escapeHtml(o.order_number)}')" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold">Reject</button></div>` : ""}${o.order_status === "Cancelled" ? `<div class="px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold flex items-center justify-between gap-2"><span>${getOrderCancelledBy(o) === "admin" ? "Admin Reason" : "Customer Reason"}: ${escapeHtml(getOrderCancelReason(o) || "Not provided")}</span><button type="button" onclick="editCancelReason('${escapeHtml(o.order_number)}')" class="text-[10px] font-extrabold underline">Edit Reason</button></div>` : ""}<div class="flex items-center justify-between flex-wrap gap-2 pt-1 text-[11px]"><span>Payment: <b>${escapeHtml(o.payment_method)}</b> (${escapeHtml(o.payment_status)}) &bull; Total: <b>₹${Number(o.total_amount || 0).toLocaleString("en-IN")}</b></span><div class="flex items-center gap-3"><button type="button" onclick="copyText('${escapeHtml(o.phone || "")}', 'Phone Copied')" class="text-[#2874f0] font-bold">Copy Phone</button><button type="button" onclick="copyOrderAddress('${escapeHtml(o.order_number)}')" class="text-emerald-700 font-bold">Copy Address</button><button type="button" onclick="downloadOrderInvoice('${escapeHtml(o.order_number)}')" class="text-slate-900 font-bold">Invoice</button></div></div>${items.length ? `<div class="mt-2 pt-2 border-t border-slate-200 space-y-1.5">${items.map((i, idx) => `<div class="flex justify-between gap-2 text-[11px]"><div><b>${escapeHtml(i.name || "Item")}</b> <span class="text-slate-500">(${escapeHtml(getOrderItemArticle(i, idx))} &bull; Size ${escapeHtml(getOrderItemSize(i))} &bull; Qty ${getOrderItemQty(i)})</span></div><b>₹${Number((i.price || 0) * getOrderItemQty(i)).toLocaleString("en-IN")}</b></div>`).join("")}</div>` : ""}</div>`;
       }).join("") : `<p class="text-xs text-slate-500 py-4 text-center">Matching orders nahi mile.</p>`;
     }
 
