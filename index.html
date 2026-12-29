@@ -641,7 +641,10 @@
     <div onclick="closeOrdersModal()" class="absolute inset-0 bg-black/50"></div>
     <div class="relative bg-white w-full max-w-2xl rounded-2xl p-5 sm:p-6 shadow-xl z-10 max-h-[88dvh] overflow-y-auto">
       <div class="flex justify-between items-center mb-3">
-        <h3 id="orders-modal-title" class="text-xl font-extrabold">My Orders &amp; Tracking</h3>
+        <div class="flex items-center gap-2">
+          <h3 id="orders-modal-title" class="text-xl font-extrabold">My Orders &amp; Tracking</h3>
+          <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">LIVE</span>
+        </div>
         <button onclick="closeOrdersModal()" class="text-xl font-bold text-slate-400">&times;</button>
       </div>
       <div class="flex gap-2 mb-4">
@@ -778,6 +781,7 @@
     let upiWatchTimer = null, upiCountdownInterval = null, toastTimers = [], successPopupTimer = null, promoHideTimer = null;
     let blockedModalTimer = null, lastFocusedBeforeBlock = null;
     let hasPromoDigest = false, promoTouchStartY = 0, ordersRequestSeq = 0, activeInvoiceOrder = null;
+    let ordersRealtimeChannel = null, lastRealtimeOrderKey = "";
     let appliedCoupon = null, appliedGiftVoucher = null;
     let couponUsageMap = readJsonSafe(COUPON_USAGE_STORAGE_KEY, {});
     let promoAutoSlideTimer = null, promoPaused = false, activePromoSlide = 0;
@@ -841,6 +845,79 @@
         closeBlockedAccountModal();
       }
     });
+
+    function cleanupOrdersRealtime() {
+      if (db && ordersRealtimeChannel) {
+        try {
+          db.removeChannel(ordersRealtimeChannel);
+        } catch (_e) {}
+      }
+      ordersRealtimeChannel = null;
+      lastRealtimeOrderKey = "";
+    }
+
+    function matchesRealtimeOrder(row, email) {
+      if (!row) return false;
+      const trackNo = String(document.getElementById("modal-track-input")?.value || "")
+        .trim()
+        .toUpperCase();
+      if (trackNo) {
+        return String(row.order_number || "").toUpperCase() === trackNo;
+      }
+      const cleanEmail = String(email || "").trim().toLowerCase();
+      if (!cleanEmail) return true;
+      return String(row.customer_email || "").trim().toLowerCase() === cleanEmail;
+    }
+
+    function subscribeOrdersRealtime(email) {
+      if (!db || typeof db.channel !== "function") return;
+      const trackNo = String(document.getElementById("modal-track-input")?.value || "")
+        .trim()
+        .toUpperCase();
+      const key = `${String(email || "").trim().toLowerCase()}|${trackNo}`;
+      if (ordersRealtimeChannel && lastRealtimeOrderKey === key) return;
+
+      cleanupOrdersRealtime();
+      lastRealtimeOrderKey = key;
+
+      const channelConfig = {
+        event: "*",
+        schema: "public",
+        table: "orders"
+      };
+      if (!trackNo && email) {
+        channelConfig.filter = `customer_email=eq.${email}`;
+      }
+
+      ordersRealtimeChannel = db
+        .channel(`ebuy-orders-live-${Date.now()}`)
+        .on("postgres_changes", channelConfig, (payload) => {
+          const row = payload.eventType === "DELETE" ? payload.old : payload.new;
+          if (!matchesRealtimeOrder(row, email)) return;
+
+          let nextList = [...cachedOrdersList];
+          if (payload.eventType === "INSERT") {
+            nextList = [row, ...nextList.filter((o) => o.order_number !== row.order_number)];
+          } else if (payload.eventType === "UPDATE") {
+            const idx = nextList.findIndex((o) => o.order_number === row.order_number);
+            if (idx >= 0) nextList[idx] = { ...nextList[idx], ...row };
+            else nextList.unshift(row);
+          } else if (payload.eventType === "DELETE") {
+            nextList = nextList.filter((o) => o.order_number !== row.order_number);
+          }
+
+          renderOrderCards(nextList);
+
+          if (activeInvoiceOrder && activeInvoiceOrder.order_number === row.order_number) {
+            activeInvoiceOrder = { ...activeInvoiceOrder, ...row };
+            const invModal = document.getElementById("invoice-modal");
+            if (invModal && !invModal.classList.contains("hidden")) {
+              showEbuyInvoiceModal(activeInvoiceOrder);
+            }
+          }
+        })
+        .subscribe();
+    }
 
     function isUpiPendingVerification(o) {
       const m = String(o?.payment_method || "").toUpperCase();
@@ -1146,6 +1223,7 @@
     }
 
     function goHome() {
+      cleanupOrdersRealtime();
       document.getElementById("search-input").value = ""; selectedCategory = "All"; document.getElementById("sort-select").value = "newest";
       renderCategories(); applyProductFilters();
       ["auth-modal", "cart-modal", "checkout-modal", "upi-confirm-modal", "orders-modal", "cancel-reason-modal", "invoice-modal", "discount-modal", "mobile-accessories-modal", "ebuy-blocked-modal"].forEach(id => document.getElementById(id)?.classList.add("hidden"));
@@ -1249,7 +1327,7 @@
     function startOtpCooldown(seconds = 30) { const resendBtn = document.getElementById("resend-otp-btn"); if (!resendBtn) return; clearInterval(otpCooldownTimer); let left = seconds; resendBtn.disabled = true; otpCooldownTimer = setInterval(() => { left -= 1; resendBtn.textContent = left <= 0 ? (clearInterval(otpCooldownTimer), resendBtn.disabled = false, "Resend OTP") : `Resend in ${left}s`; }, 1000); }
     async function sendEmailOtp() { const email = document.getElementById("auth-email").value.trim().toLowerCase(), name = document.getElementById("auth-name").value.trim(), phone = document.getElementById("auth-phone").value.trim(); if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return; pendingOtpEmail = email; pendingOtpMeta = { name, phone }; try { const { error } = await db.auth.signInWithOtp({ email, options: { shouldCreateUser: true, data: { full_name: name || email.split("@")[0], phone } } }); if (error) throw error; document.getElementById("otp-sent-email").textContent = email; document.getElementById("otp-step-1").classList.add("hidden"); document.getElementById("otp-step-2").classList.remove("hidden"); startOtpCooldown(30); } catch (_e) {} }
     async function verifyEmailOtp() { const email = document.getElementById("auth-email").value.trim().toLowerCase() || pendingOtpEmail, token = document.getElementById("auth-otp").value.trim().replace(/\D/g, "").slice(0, 6); if (!email || token.length !== 6) return; try { const { data, error } = await db.auth.verifyOtp({ email, token, type: "email" }); if (error) throw error; clearInterval(otpCooldownTimer); savedCustomer = { ...(savedCustomer || {}), name: pendingOtpMeta.name || savedCustomer?.name || email.split("@")[0], phone: pendingOtpMeta.phone || savedCustomer?.phone || "", email }; localStorage.setItem("ebuy_customer_profile", JSON.stringify(savedCustomer)); handleSessionUpdate(data?.user || { email }); backToOtpStep1(); closeAuthModal(); } catch (_e) {} }
-    async function logoutUser() { clearInterval(otpCooldownTimer); if (db) await db.auth.signOut().catch(() => {}); currentUser = null; savedCustomer = null; cachedOrdersList = []; localStorage.removeItem("ebuy_customer_profile"); document.getElementById("orders-modal-body").innerHTML = ""; handleSessionUpdate(null); syncAddressHeader(); }
+    async function logoutUser() { cleanupOrdersRealtime(); clearInterval(otpCooldownTimer); if (db) await db.auth.signOut().catch(() => {}); currentUser = null; savedCustomer = null; cachedOrdersList = []; localStorage.removeItem("ebuy_customer_profile"); document.getElementById("orders-modal-body").innerHTML = ""; handleSessionUpdate(null); syncAddressHeader(); }
 
     async function loadProducts(showLoadingBanner = true) {
       if (showLoadingBanner) showStatus("Loading products...", "Fetching catalog...");
@@ -1554,9 +1632,34 @@
     function closeCancelReasonModal() { pendingCancelOrderNumber = ""; document.getElementById("cancel-reason-modal").classList.add("hidden"); syncBodyScrollLock(); }
     function syncCancelReasonState() { const v = (document.getElementById("cancel-reason-input")?.value || "").trim(), valid = v.length >= 3; document.getElementById("confirm-cancel-order-btn").disabled = !valid; document.getElementById("cancel-reason-error").classList.toggle("hidden", valid); }
     async function submitOrderCancellation() { const orderNumber = pendingCancelOrderNumber, o = cachedOrdersList.find(x => x.order_number === orderNumber), reason = (document.getElementById("cancel-reason-input")?.value || "").trim(); if (!o || reason.length < 3) return; const nextPayStatus = o.payment_status === "Paid" ? "Refund Pending" : "Cancelled"; const { error } = await db.from("orders").update({ order_status: "Cancelled", payment_status: nextPayStatus, cancel_reason: reason, current_location: `Cancelled (${reason})` }).eq("order_number", orderNumber); if (error) return; sendEmailInvoiceBackground({ ...o, order_status: "Cancelled", payment_status: nextPayStatus }); closeCancelReasonModal(); openMyOrders(); }
-    async function trackOrderFromModal() { const num = document.getElementById("modal-track-input").value.trim().toUpperCase(); if (!num) return openMyOrders(); const { data } = await db.from("orders").select("*").eq("order_number", num).limit(5); renderOrderCards(data); }
-    async function openMyOrders() { const seq = ++ordersRequestSeq; if (cachedOrdersList.length) renderOrderCards(cachedOrdersList); document.getElementById("orders-modal").classList.remove("hidden"); resetModalScroll("orders-modal"); syncBodyScrollLock(); const email = currentUser?.email || savedCustomer?.email; const { data } = await (email ? db.from("orders").select("*").eq("customer_email", email).order("created_at", { ascending: false }).limit(25) : db.from("orders").select("*").order("created_at", { ascending: false }).limit(20)); if (seq === ordersRequestSeq) renderOrderCards(data); }
-    function closeOrdersModal() { ordersRequestSeq += 1; document.getElementById("orders-modal").classList.add("hidden"); syncBodyScrollLock(); }
+    async function trackOrderFromModal() {
+      const num = document.getElementById("modal-track-input").value.trim().toUpperCase();
+      if (!num) return openMyOrders();
+      const { data } = await db.from("orders").select("*").eq("order_number", num).limit(5);
+      renderOrderCards(data);
+      subscribeOrdersRealtime(currentUser?.email || savedCustomer?.email || "");
+    }
+    async function openMyOrders() {
+      const seq = ++ordersRequestSeq;
+      if (cachedOrdersList.length) renderOrderCards(cachedOrdersList);
+      document.getElementById("orders-modal").classList.remove("hidden");
+      resetModalScroll("orders-modal");
+      syncBodyScrollLock();
+      const email = currentUser?.email || savedCustomer?.email || "";
+      const { data } = await (email
+        ? db.from("orders").select("*").eq("customer_email", email).order("created_at", { ascending: false }).limit(25)
+        : db.from("orders").select("*").order("created_at", { ascending: false }).limit(20));
+      if (seq === ordersRequestSeq) {
+        renderOrderCards(data);
+        subscribeOrdersRealtime(email);
+      }
+    }
+    function closeOrdersModal() {
+      ordersRequestSeq += 1;
+      cleanupOrdersRealtime();
+      document.getElementById("orders-modal").classList.add("hidden");
+      syncBodyScrollLock();
+    }
     async function triggerSampleOfferNotification() { showHeavyDiscountStack(5000); }
 
     initStore();
