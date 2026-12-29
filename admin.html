@@ -135,9 +135,37 @@
     <!-- Tabs -->
     <div class="flex gap-2 flex-wrap">
       <button id="tab-orders" onclick="switchAdminTab('orders')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white shadow-sm">Orders &amp; Dispatch</button>
+      <button id="tab-customers" onclick="switchAdminTab('customers')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-white border border-slate-300 text-slate-700 shadow-2xs">Customers</button>
       <button id="tab-products" onclick="switchAdminTab('products')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-white border border-slate-300 text-slate-700 shadow-2xs">Products Catalog</button>
       <button id="tab-coupons-fees" onclick="switchAdminTab('coupons-fees')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-white border border-slate-300 text-slate-700 shadow-2xs">Coupons &amp; Fees</button>
     </div>
+
+    <!-- CUSTOMERS TAB (SMART USER PROFILE / BLOCK / UNBLOCK / DELETE) -->
+    <section id="section-customers" class="hidden space-y-4">
+      <div class="bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 space-y-3 shadow-xs">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div>
+            <div class="inline-flex items-center gap-2">
+              <h3 class="text-base font-extrabold text-slate-900">Customers &amp; Fraud Protection</h3>
+              <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">SMART AUTO-SYNC</span>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-0.5">Customer index login &amp; orders se auto profiles. Fake order karne wale ko <b>Block</b> karein ya <b>Delete</b> karein.</p>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <input id="admin-customer-search" type="search" oninput="renderAdminCustomers()" placeholder="Search name, email, phone..." class="px-3 py-1.5 border border-slate-300 rounded-xl text-xs outline-none focus:border-[#2874f0]" />
+            <select id="admin-customer-filter" onchange="renderAdminCustomers()" class="px-3 py-1.5 border border-slate-300 rounded-xl text-xs font-bold bg-white">
+              <option value="ALL">All Users</option>
+              <option value="ACTIVE">Active</option>
+              <option value="BLOCKED">Blocked</option>
+              <option value="RISK">High Risk (Fake/Cancel)</option>
+            </select>
+            <button type="button" onclick="loadAdminCustomers(true)" class="px-3.5 py-1.5 rounded-xl bg-[#2874f0] hover:bg-blue-700 text-white text-xs font-extrabold">Sync</button>
+          </div>
+        </div>
+        <div id="admin-customers-summary"></div>
+        <div id="admin-customers-list" class="space-y-2.5"></div>
+      </div>
+    </section>
 
     <!-- PRODUCTS TAB -->
     <section id="section-products" class="hidden space-y-5">
@@ -479,6 +507,8 @@
     const ALERT_SEQ_KEY = "ebuy_admin_alert_seq_v1";
     const COUPONS_KEY = "ebuy_store_coupons_v1";
     const FEES_KEY = "ebuy_store_fees_v1";
+    const BLOCKED_USERS_KEY = "ebuy_blocked_users_v1";
+    const DELETED_USERS_KEY = "ebuy_deleted_users_v1";
     const CACHE_TTL_MS = 5 * 60 * 1000;
     const ORDER_SELECT_COLS = "id,order_number,customer_name,phone,customer_email,address,city,pincode,payment_method,payment_status,order_status,total_amount,items,created_at,expected_delivery_at,cancel_reason,cancellation_reason,notes,metadata,stock_deducted";
 
@@ -498,8 +528,11 @@
     let stockColumnName = "stock";
     let adminProducts = [];
     let adminOrders = [];
+    let adminCustomers = [];
     let adminCoupons = [];
     let adminFees = { ...DEFAULT_FEES };
+    let blockedUsersMap = JSON.parse(localStorage.getItem(BLOCKED_USERS_KEY) || "{}");
+    let deletedUsersSet = new Set(JSON.parse(localStorage.getItem(DELETED_USERS_KEY) || "[]"));
     let selectedProductIds = new Set();
     let lastVisibleProductGroupIds = [];
     let productStyleOverrides = JSON.parse(localStorage.getItem(STYLE_OVERRIDES_KEY) || "{}");
@@ -510,6 +543,216 @@
     let seenOrderSet = new Set(JSON.parse(localStorage.getItem(SEEN_ORDERS_KEY) || "[]"));
     let ordersRealtimeChannel = null, ordersPollTimer = null, realtimeRetryTimer = null, alertHideTimer = null, soundRepeatTimers = [], audioCtx = null;
     let inactivityInterval = null, lastActivityAt = Date.now(), isUnlocked = false, cancelReasonResolver = null, uiConfirmResolver = null, activeInvoiceOrder = null;
+
+    /* ---------------- SMART CUSTOMERS / USER MANAGEMENT ---------------- */
+    function normalizeCustomerKey(email, phone, fallback = "") {
+      const e = String(email || "").trim().toLowerCase();
+      const p = String(phone || "").replace(/\D/g, "").slice(-10);
+      return e || p || String(fallback || "").trim().toLowerCase();
+    }
+
+    function saveBlockedUsersState() {
+      localStorage.setItem(BLOCKED_USERS_KEY, JSON.stringify(blockedUsersMap));
+    }
+
+    function saveDeletedUsersState() {
+      localStorage.setItem(DELETED_USERS_KEY, JSON.stringify([...deletedUsersSet].slice(-500)));
+    }
+
+    function isCustomerBlocked(email, phone, key = "") {
+      const k = normalizeCustomerKey(email, phone, key);
+      const e = String(email || "").trim().toLowerCase();
+      const p = String(phone || "").replace(/\D/g, "").slice(-10);
+      return Boolean((k && blockedUsersMap[k]) || (e && blockedUsersMap[e]) || (p && blockedUsersMap[p]));
+    }
+
+    async function syncBlockedUsersToSettings() {
+      if (!db) return;
+      try {
+        await db.from("store_settings").upsert(
+          { key: "blocked_customers", value: { map: blockedUsersMap, updated_at: new Date().toISOString() } },
+          { onConflict: "key" }
+        );
+      } catch (_e) {}
+    }
+
+    function buildCustomersFromOrdersAndDb(dbRows = []) {
+      const map = new Map();
+
+      for (const r of dbRows || []) {
+        const key = normalizeCustomerKey(r.email, r.phone, r.id);
+        if (!key || deletedUsersSet.has(key)) continue;
+        map.set(key, {
+          key,
+          id: r.id || key,
+          name: String(r.name || r.full_name || "Customer").trim(),
+          email: String(r.email || "").trim(),
+          phone: String(r.phone || "").trim(),
+          total_orders: Number(r.total_orders || 0),
+          cancelled_orders: Number(r.cancelled_orders || 0),
+          total_spend: Number(r.total_spend || 0),
+          last_seen: r.updated_at || r.created_at || "",
+          is_blocked: Boolean(r.is_blocked) || isCustomerBlocked(r.email, r.phone, key),
+          from_db: Boolean(r.id && !r._synthetic)
+        });
+      }
+
+      for (const o of adminOrders || []) {
+        const key = normalizeCustomerKey(o.customer_email, o.phone, o.customer_name);
+        if (!key || deletedUsersSet.has(key)) continue;
+        const existing = map.get(key) || {
+          key,
+          id: key,
+          name: String(o.customer_name || "Customer").trim(),
+          email: String(o.customer_email || "").trim(),
+          phone: String(o.phone || "").trim(),
+          total_orders: 0,
+          cancelled_orders: 0,
+          total_spend: 0,
+          last_seen: o.created_at || "",
+          is_blocked: isCustomerBlocked(o.customer_email, o.phone, key),
+          from_db: false
+        };
+        existing.name = existing.name || String(o.customer_name || "Customer").trim();
+        existing.email = existing.email || String(o.customer_email || "").trim();
+        existing.phone = existing.phone || String(o.phone || "").trim();
+        existing.total_orders += 1;
+        if (o.order_status === "Cancelled") existing.cancelled_orders += 1;
+        else existing.total_spend += Number(o.total_amount || 0);
+        if (!existing.last_seen || new Date(o.created_at || 0) > new Date(existing.last_seen || 0)) {
+          existing.last_seen = o.created_at || existing.last_seen;
+        }
+        existing.is_blocked = existing.is_blocked || isCustomerBlocked(existing.email, existing.phone, key);
+        map.set(key, existing);
+      }
+
+      adminCustomers = Array.from(map.values()).sort((a, b) => {
+        if (a.is_blocked !== b.is_blocked) return a.is_blocked ? -1 : 1;
+        return new Date(b.last_seen || 0) - new Date(a.last_seen || 0);
+      });
+    }
+
+    async function loadAdminCustomers(showToast = false) {
+      let dbRows = [];
+      if (db) {
+        try {
+          const { data: settingsRow } = await db.from("store_settings").select("value").eq("key", "blocked_customers").maybeSingle();
+          if (settingsRow?.value?.map && typeof settingsRow.value.map === "object") {
+            blockedUsersMap = { ...blockedUsersMap, ...settingsRow.value.map };
+            saveBlockedUsersState();
+          }
+        } catch (_e) {}
+
+        for (const tbl of ["customers", "profiles"]) {
+          try {
+            const { data, error } = await db.from(tbl).select("*").limit(300);
+            if (!error && Array.isArray(data) && data.length) {
+              dbRows = data;
+              break;
+            }
+          } catch (_e) {}
+        }
+      }
+
+      buildCustomersFromOrdersAndDb(dbRows);
+      renderAdminCustomers();
+      if (showToast) showAdminToast(`Customers synced (${adminCustomers.length})`);
+    }
+
+    function renderAdminCustomers() {
+      const summaryEl = document.getElementById("admin-customers-summary");
+      const listEl = document.getElementById("admin-customers-list");
+      if (!listEl) return;
+
+      const total = adminCustomers.length;
+      const blocked = adminCustomers.filter(c => c.is_blocked).length;
+      const risky = adminCustomers.filter(c => c.cancelled_orders >= 2).length;
+      const active = Math.max(0, total - blocked);
+
+      if (summaryEl) {
+        summaryEl.innerHTML = `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"><div class="bg-blue-50 border border-blue-200 rounded-2xl p-3"><div class="text-[10px] font-extrabold text-[#1d4ed8]">CUSTOMERS</div><div class="text-lg font-extrabold">${total}</div></div><div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3"><div class="text-[10px] font-extrabold text-emerald-700">ACTIVE</div><div class="text-lg font-extrabold">${active}</div></div><div class="bg-rose-50 border border-rose-200 rounded-2xl p-3"><div class="text-[10px] font-extrabold text-rose-700">BLOCKED</div><div class="text-lg font-extrabold">${blocked}</div></div><div class="bg-amber-50 border border-amber-200 rounded-2xl p-3"><div class="text-[10px] font-extrabold text-amber-800">HIGH RISK</div><div class="text-lg font-extrabold">${risky}</div></div></div>`;
+      }
+
+      const q = (document.getElementById("admin-customer-search")?.value || "").trim().toLowerCase();
+      const filter = document.getElementById("admin-customer-filter")?.value || "ALL";
+
+      const rows = adminCustomers.filter(c => {
+        if (filter === "BLOCKED" && !c.is_blocked) return false;
+        if (filter === "ACTIVE" && c.is_blocked) return false;
+        if (filter === "RISK" && c.cancelled_orders < 2) return false;
+        if (!q) return true;
+        return [c.name, c.email, c.phone].join(" ").toLowerCase().includes(q);
+      });
+
+      if (!rows.length) {
+        listEl.innerHTML = `<p class="text-xs text-slate-500 py-4 text-center">Koi customer profile nahi mila.</p>`;
+        return;
+      }
+
+      listEl.innerHTML = rows.map(c => {
+        const isRisk = c.cancelled_orders >= 2;
+        return `<div class="border ${c.is_blocked ? "border-rose-200 bg-rose-50/50" : "border-slate-200 bg-white"} rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div class="min-w-0 space-y-0.5">
+            <div class="flex items-center gap-2 flex-wrap">
+              <b class="text-sm text-slate-900">${escapeHtml(c.name || "Customer")}</b>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${c.is_blocked ? "bg-rose-100 text-rose-700" : "bg-emerald-100 text-emerald-800"}">${c.is_blocked ? "BLOCKED" : "ACTIVE"}</span>
+              ${isRisk ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold">FAKE/CANCEL RISK (${c.cancelled_orders})</span>` : ""}
+            </div>
+            <div class="text-slate-600 break-all">${escapeHtml(c.email || "No email")} • <b>${escapeHtml(c.phone || "No phone")}</b></div>
+            <div class="text-[11px] text-slate-500">Orders: <b>${c.total_orders}</b> • Cancelled: <b>${c.cancelled_orders}</b> • Spend: <b>₹${Number(c.total_spend || 0).toLocaleString("en-IN")}</b></div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" onclick="toggleCustomerBlock('${escapeHtml(c.key)}')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold ${c.is_blocked ? "bg-emerald-600 hover:bg-emerald-700 text-white" : "bg-amber-400 hover:bg-amber-500 text-slate-950"}">${c.is_blocked ? "Unblock" : "Block"}</button>
+            <button type="button" onclick="deleteCustomerProfile('${escapeHtml(c.key)}')" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold">Delete</button>
+          </div>
+        </div>`;
+      }).join("");
+    }
+
+    async function toggleCustomerBlock(key) {
+      if (!isUnlocked) return lockAdminPanel();
+      const c = adminCustomers.find(x => x.key === key);
+      if (!c) return;
+      const nextBlocked = !c.is_blocked;
+      const keys = [c.key, String(c.email || "").trim().toLowerCase(), String(c.phone || "").replace(/\D/g, "").slice(-10)].filter(Boolean);
+      keys.forEach(k => {
+        if (nextBlocked) blockedUsersMap[k] = true;
+        else delete blockedUsersMap[k];
+      });
+      saveBlockedUsersState();
+      c.is_blocked = nextBlocked;
+      renderAdminCustomers();
+      await syncBlockedUsersToSettings();
+      if (db && c.email) {
+        for (const tbl of ["customers", "profiles"]) {
+          try { await db.from(tbl).update({ is_blocked: nextBlocked }).eq("email", c.email); } catch (_e) {}
+        }
+      }
+      showAdminToast(nextBlocked ? `${c.name} blocked` : `${c.name} unblocked`);
+    }
+
+    async function deleteCustomerProfile(key) {
+      if (!isUnlocked) return lockAdminPanel();
+      const c = adminCustomers.find(x => x.key === key);
+      if (!c) return;
+      const ok = await uiConfirm(`Delete customer profile "${c.name || c.email || c.phone}"?`);
+      if (!ok) return;
+
+      deletedUsersSet.add(key);
+      saveDeletedUsersState();
+      const keys = [c.key, String(c.email || "").trim().toLowerCase(), String(c.phone || "").replace(/\D/g, "").slice(-10)].filter(Boolean);
+      keys.forEach(k => delete blockedUsersMap[k]);
+      saveBlockedUsersState();
+
+      if (db && c.from_db && c.id) {
+        for (const tbl of ["customers", "profiles"]) {
+          try { await db.from(tbl).delete().eq("id", c.id); } catch (_e) {}
+        }
+      }
+      adminCustomers = adminCustomers.filter(x => x.key !== key);
+      renderAdminCustomers();
+      showAdminToast("Customer profile deleted");
+    }
 
     /* ---------------- HIDE NATIVE POPUP HOST (ALERT -> TOAST, CONFIRM -> MODAL) ---------------- */
     function uiConfirm(message) {
@@ -998,7 +1241,7 @@
       adminOrders = [newOrder, ...adminOrders.filter(o => String(o.order_number) !== String(newOrder.order_number))];
       if (newOrder.order_status !== "Cancelled" && !getOrderRider(newOrder).rider_name) await persistOrderRider(newOrder.order_number, pickNextAutoRider());
       else writeCache(ORDERS_CACHE_KEY, adminOrders);
-      if (isUnlocked) { renderAdminOrders(); loadAdminProducts(false); }
+      if (isUnlocked) { renderAdminOrders(); buildCustomersFromOrdersAndDb(adminCustomers); renderAdminCustomers(); loadAdminProducts(false); }
       if (source === "realtime" || newOrder.order_status === "Placed" || newOrder.order_status === "Pending Payment") triggerOrderReceivedAlert(newOrder);
     }
 
@@ -1012,7 +1255,7 @@
           const latest = data[0];
           const isBrandNew = !seenOrderSet.has(orderAlertKey(latest));
           if (String(latest.order_number || "") !== String(adminOrders[0]?.order_number || "") || data.length !== adminOrders.length) {
-            adminOrders = data; writeCache(ORDERS_CACHE_KEY, adminOrders); renderAdminOrders();
+            adminOrders = data; writeCache(ORDERS_CACHE_KEY, adminOrders); renderAdminOrders(); buildCustomersFromOrdersAndDb(adminCustomers); renderAdminCustomers();
           }
           if (isBrandNew) handleIncomingOrder(latest, "poll");
         } catch (_e) {}
@@ -1232,11 +1475,12 @@
       errEl.classList.add("hidden"); input.value = ""; isUnlocked = true; document.getElementById("admin-lock-screen").classList.add("hidden");
       switchAdminTab("orders"); startSessionWatch(); subscribeOrdersRealtime(); loadCouponsAndFees(false);
       const cOrders = readCache(ORDERS_CACHE_KEY), cProds = readCache(PRODUCTS_CACHE_KEY);
-      if (cOrders) { adminOrders = cOrders.data; renderAdminOrders(); }
+      if (cOrders) { adminOrders = cOrders.data; renderAdminOrders(); buildCustomersFromOrdersAndDb(adminCustomers); renderAdminCustomers(); }
       if (cProds) { adminProducts = cProds.data.map(normalizeProductRow); renderAdminProducts(); }
       Promise.all([
         (cProds && Date.now() - cProds.ts < CACHE_TTL_MS) ? Promise.resolve() : loadAdminProducts(false),
-        (cOrders && Date.now() - cOrders.ts < CACHE_TTL_MS) ? Promise.resolve() : loadAdminOrders(null, false)
+        (cOrders && Date.now() - cOrders.ts < CACHE_TTL_MS) ? Promise.resolve() : loadAdminOrders(null, false),
+        loadAdminCustomers(false)
       ]);
     }
     function lockAdminPanel(reasonMsg = "Continue karne ke liye Admin PIN enter karein.") {
@@ -1251,20 +1495,24 @@
       if (typeof SUPABASE_CONFIG === "undefined" || !SUPABASE_CONFIG.URL) return showAdminToast("Supabase config missing.", true);
       db = window.supabase.createClient(SUPABASE_CONFIG.URL, SUPABASE_CONFIG.ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
       adminCoupons = readLocalCoupons(); adminFees = readLocalFees(); renderAdminCoupons(); syncFeesForm();
+      buildCustomersFromOrdersAndDb([]); renderAdminCustomers();
       switchAdminTab("orders"); bindActivityEvents(); lockAdminPanel("Admin panel open karne ke liye PIN enter karein.");
     }
     function switchAdminTab(tab) {
-      const isProd = tab === "products", isCoupons = tab === "coupons-fees";
+      const isProd = tab === "products", isCoupons = tab === "coupons-fees", isCustomers = tab === "customers";
       document.getElementById("section-products").classList.toggle("hidden", !isProd);
       document.getElementById("section-coupons-fees").classList.toggle("hidden", !isCoupons);
-      document.getElementById("section-orders").classList.toggle("hidden", isProd || isCoupons);
+      document.getElementById("section-customers").classList.toggle("hidden", !isCustomers);
+      document.getElementById("section-orders").classList.toggle("hidden", isProd || isCoupons || isCustomers);
       const activeCls = "px-4 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white shadow-sm";
       const idleCls = "px-4 py-2 rounded-xl text-xs font-extrabold bg-white border border-slate-300 text-slate-700 shadow-2xs";
-      document.getElementById("tab-orders").className = (!isProd && !isCoupons) ? activeCls : idleCls;
+      document.getElementById("tab-orders").className = (!isProd && !isCoupons && !isCustomers) ? activeCls : idleCls;
+      document.getElementById("tab-customers").className = isCustomers ? activeCls : idleCls;
       document.getElementById("tab-products").className = isProd ? activeCls : idleCls;
       document.getElementById("tab-coupons-fees").className = isCoupons ? activeCls : idleCls;
       if (isProd && isUnlocked && !adminProducts.length) loadAdminProducts(false);
       if (isCoupons && isUnlocked) loadCouponsAndFees(false);
+      if (isCustomers && isUnlocked) loadAdminCustomers(false);
     }
 
     function escapeHtml(str) { return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
@@ -1483,22 +1731,9 @@
       const offerLabel = String(meta?.offer_label || meta?.coupon_code || (effectiveOfferDiscount > 0 ? "eBuy Instant Deal" : "")).trim();
 
       return {
-        items,
-        gstin,
-        storeEmail,
-        issuedDate,
-        isCod,
-        isPaid,
-        paymentBadge,
-        docLabel,
-        subtotalMrp: subtotalMrp || totalAmount,
-        offerDiscount: effectiveOfferDiscount,
-        offerLabel,
-        platformFee,
-        taxableValue,
-        halfGst,
-        shipmentCharge,
-        totalAmount,
+        items, gstin, storeEmail, issuedDate, isCod, isPaid, paymentBadge, docLabel,
+        subtotalMrp: subtotalMrp || totalAmount, offerDiscount: effectiveOfferDiscount, offerLabel,
+        platformFee, taxableValue, halfGst, shipmentCharge, totalAmount,
         halfGstLabel: `${(gstRate / 2).toFixed(gstRate % 2 === 0 ? 0 : 1)}%`
       };
     }
@@ -1506,9 +1741,7 @@
     function buildIndexStyleInvoiceHtml(o) {
       const b = computeInvoiceBreakdown(o);
       const rider = getOrderRider(o);
-      const paymentStatusText = b.isCod
-        ? (b.isPaid ? "COD Paid" : "COD Pending")
-        : (o?.payment_status || "Paid");
+      const paymentStatusText = b.isCod ? (b.isPaid ? "COD Paid" : "COD Pending") : (o?.payment_status || "Paid");
       const payableLabel = b.isCod ? "Payable on Delivery (COD)" : "Total Paid";
 
       const itemsHtml = b.items.length
@@ -1520,113 +1753,11 @@
             const uan = getOrderItemUan(i, idx);
             const size = getOrderItemSize(i);
             const img = escapeHtml(i?.image_url || i?.image || FALLBACK_IMG);
-            return `
-              <div class="flex items-start justify-between gap-3 py-3 border-b border-slate-200">
-                <div class="flex items-start gap-2.5 min-w-0 flex-1">
-                  <img src="${img}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-12 h-14 rounded-lg object-cover border border-slate-200 bg-slate-50 shrink-0" />
-                  <div class="min-w-0 flex-1">
-                    <div class="font-bold text-slate-900 text-[12.5px] leading-snug">${escapeHtml(i?.name || "Item")}</div>
-                    ${sku ? `<div class="text-[10.5px] font-bold text-slate-700 mt-0.5">${escapeHtml(sku)}</div>` : ""}
-                    <div class="text-[10.5px] text-slate-500 mt-0.5 leading-snug">
-                      Article: <span class="text-slate-700">${escapeHtml(article)}</span> • UAN: <span class="text-slate-700">${escapeHtml(uan)}</span> • Size: <span class="text-slate-700">${escapeHtml(size)}</span> • Qty: <span class="text-slate-700">${qty}</span>
-                    </div>
-                  </div>
-                </div>
-                <div class="font-extrabold text-slate-900 text-[13px] whitespace-nowrap">${formatInvoiceMoney(lineTotal)}</div>
-              </div>`;
+            return `<div class="flex items-start justify-between gap-3 py-3 border-b border-slate-200"><div class="flex items-start gap-2.5 min-w-0 flex-1"><img src="${img}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-12 h-14 rounded-lg object-cover border border-slate-200 bg-slate-50 shrink-0" /><div class="min-w-0 flex-1"><div class="font-bold text-slate-900 text-[12.5px] leading-snug">${escapeHtml(i?.name || "Item")}</div>${sku ? `<div class="text-[10.5px] font-bold text-slate-700 mt-0.5">${escapeHtml(sku)}</div>` : ""}<div class="text-[10.5px] text-slate-500 mt-0.5 leading-snug">Article: <span class="text-slate-700">${escapeHtml(article)}</span> • UAN: <span class="text-slate-700">${escapeHtml(uan)}</span> • Size: <span class="text-slate-700">${escapeHtml(size)}</span> • Qty: <span class="text-slate-700">${qty}</span></div></div></div><div class="font-extrabold text-slate-900 text-[13px] whitespace-nowrap">${formatInvoiceMoney(lineTotal)}</div></div>`;
           }).join("")
         : `<div class="py-3 text-xs text-slate-500">No items found.</div>`;
 
-      return `
-        <div class="rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-sm">
-          <!-- Blue Header -->
-          <div class="bg-[#2563eb] text-white px-4 py-3.5 flex items-start justify-between gap-3">
-            <div class="min-w-0">
-              <div class="text-2xl font-black tracking-tight leading-none">eBuy.in</div>
-              <div class="text-[11px] text-blue-100 mt-1.5">${escapeHtml(b.storeEmail)}</div>
-              <div class="text-[10.5px] text-blue-100 mt-0.5">GSTIN: ${escapeHtml(b.gstin)} • Issued ${escapeHtml(b.issuedDate)}</div>
-            </div>
-            <div class="text-right shrink-0">
-              <span class="inline-block px-2.5 py-1 rounded-md bg-[#ffe500] text-slate-950 text-[11px] font-black tracking-wide">${escapeHtml(o.order_number || "")}</span>
-              <div class="text-xs font-extrabold text-white mt-2">${escapeHtml(b.paymentBadge)}</div>
-            </div>
-          </div>
-
-          <!-- Doorstep Banner -->
-          ${b.isCod ? `
-          <div class="bg-[#fffbeb] border-b border-amber-100 px-4 py-3 flex items-start justify-between gap-3">
-            <div>
-              <div class="text-[13px] font-extrabold text-amber-900">Pay ${formatInvoiceMoney(b.totalAmount)} at doorstep</div>
-              <div class="text-[11px] text-amber-800 mt-0.5">Order confirmed; cash or UPI accepted on delivery.</div>
-            </div>
-            <span class="px-2.5 py-1 rounded-md bg-white border border-amber-200 text-[10px] font-black text-amber-900 shrink-0">${escapeHtml(b.docLabel)}</span>
-          </div>` : `
-          <div class="bg-blue-50/70 border-b border-blue-100 px-4 py-2.5 flex items-center justify-between gap-3">
-            <div class="text-[12px] font-extrabold text-[#1d4ed8]">Invoice Total: ${formatInvoiceMoney(b.totalAmount)}</div>
-            <span class="px-2.5 py-0.5 rounded-md bg-white border border-blue-200 text-[10px] font-black text-[#1d4ed8]">${escapeHtml(b.docLabel)}</span>
-          </div>`}
-
-          <!-- Billed & Shipped To -->
-          <div class="px-4 py-3.5 border-b border-slate-200 flex items-start justify-between gap-3">
-            <div class="min-w-0 flex-1">
-              <div class="text-[10px] font-extrabold tracking-wider text-slate-400 uppercase">BILLED &amp; SHIPPED TO</div>
-              <div class="text-[13px] font-extrabold text-slate-900 mt-1">${escapeHtml(o.customer_name || "")} • ${escapeHtml(o.phone || "N/A")}</div>
-              ${o.customer_email ? `<div class="text-[11.5px] text-slate-600 mt-0.5 break-all">${escapeHtml(o.customer_email)}</div>` : ""}
-              <div class="text-[11.5px] text-slate-700 mt-0.5 leading-snug">${escapeHtml(cleanAddressText(o))}</div>
-              ${rider.rider_name ? `<div class="text-[10.5px] font-bold text-emerald-700 mt-1">Rider: ${escapeHtml(rider.rider_name)}${rider.rider_phone ? ` • ${escapeHtml(rider.rider_phone)}` : ""}</div>` : ""}
-            </div>
-            <div class="text-right shrink-0 space-y-1">
-              <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${b.isCod && !b.isPaid ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}">${escapeHtml(paymentStatusText)}</span>
-              <div class="text-[11px] text-slate-600">Payable on Delivery: <b class="text-slate-900">${formatInvoiceMoney(b.totalAmount)}</b></div>
-              <div class="text-[11px] font-bold text-slate-800">Order: ${escapeHtml(o.order_status || "Placed")}</div>
-            </div>
-          </div>
-
-          <!-- Offer Applied Strip -->
-          ${b.offerDiscount > 0 ? `
-          <div class="bg-[#ecfdf5] border-b border-emerald-100 px-4 py-2.5 flex items-center justify-between gap-2 text-[12px]">
-            <span class="font-bold text-emerald-700">Offer Applied: ${escapeHtml(b.offerLabel || "eBuy Instant Deal")}</span>
-            <span class="font-extrabold text-emerald-700">Saved ${formatInvoiceMoney(b.offerDiscount)}</span>
-          </div>` : ""}
-
-          <!-- Items -->
-          <div class="px-4">${itemsHtml}</div>
-
-          <!-- Summary Breakdown -->
-          <div class="px-4 py-3.5 space-y-2 text-[12px] bg-white">
-            <div class="flex items-center justify-between text-slate-600">
-              <span>Subtotal (MRP)</span>
-              <span class="font-semibold text-slate-800">${formatInvoiceMoney(b.subtotalMrp)}</span>
-            </div>
-            ${b.offerDiscount > 0 ? `
-            <div class="flex items-center justify-between text-emerald-600">
-              <span>Offer Discount</span>
-              <span class="font-bold">- ${formatInvoiceMoney(b.offerDiscount)}</span>
-            </div>` : ""}
-            <div class="flex items-center justify-between text-slate-600">
-              <span>Platform Fee</span>
-              <span class="font-semibold text-slate-800">${formatInvoiceMoney(b.platformFee)}</span>
-            </div>
-            <div class="flex items-center justify-between text-slate-600">
-              <span>Taxable Value</span>
-              <span class="font-semibold text-slate-800">${formatInvoiceMoney(b.taxableValue)}</span>
-            </div>
-            <div class="flex items-center justify-between text-slate-600">
-              <span>CGST (${escapeHtml(b.halfGstLabel)}) + SGST (${escapeHtml(b.halfGstLabel)})</span>
-              <span class="font-semibold text-slate-800">${formatInvoiceMoney(b.halfGst * 2)}</span>
-            </div>
-            <div class="flex items-center justify-between text-slate-600">
-              <span>Shipment Charge</span>
-              <span class="font-extrabold text-emerald-600">${b.shipmentCharge <= 0 ? "FREE" : formatInvoiceMoney(b.shipmentCharge)}</span>
-            </div>
-          </div>
-
-          <!-- Total Bar -->
-          <div class="bg-[#eff6ff] border-t-2 border-[#2563eb] px-4 py-3.5 flex items-center justify-between">
-            <span class="text-[13.5px] font-extrabold text-slate-900">${escapeHtml(payableLabel)}</span>
-            <span class="text-[19px] font-black text-[#2563eb]">${formatInvoiceMoney(b.totalAmount)}</span>
-          </div>
-        </div>`;
+      return `<div class="rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-sm"><div class="bg-[#2563eb] text-white px-4 py-3.5 flex items-start justify-between gap-3"><div class="min-w-0"><div class="text-2xl font-black tracking-tight leading-none">eBuy.in</div><div class="text-[11px] text-blue-100 mt-1.5">${escapeHtml(b.storeEmail)}</div><div class="text-[10.5px] text-blue-100 mt-0.5">GSTIN: ${escapeHtml(b.gstin)} • Issued ${escapeHtml(b.issuedDate)}</div></div><div class="text-right shrink-0"><span class="inline-block px-2.5 py-1 rounded-md bg-[#ffe500] text-slate-950 text-[11px] font-black tracking-wide">${escapeHtml(o.order_number || "")}</span><div class="text-xs font-extrabold text-white mt-2">${escapeHtml(b.paymentBadge)}</div></div></div>${b.isCod ? `<div class="bg-[#fffbeb] border-b border-amber-100 px-4 py-3 flex items-start justify-between gap-3"><div><div class="text-[13px] font-extrabold text-amber-900">Pay ${formatInvoiceMoney(b.totalAmount)} at doorstep</div><div class="text-[11px] text-amber-800 mt-0.5">Order confirmed; cash or UPI accepted on delivery.</div></div><span class="px-2.5 py-1 rounded-md bg-white border border-amber-200 text-[10px] font-black text-amber-900 shrink-0">${escapeHtml(b.docLabel)}</span></div>` : `<div class="bg-blue-50/70 border-b border-blue-100 px-4 py-2.5 flex items-center justify-between gap-3"><div class="text-[12px] font-extrabold text-[#1d4ed8]">Invoice Total: ${formatInvoiceMoney(b.totalAmount)}</div><span class="px-2.5 py-0.5 rounded-md bg-white border border-blue-200 text-[10px] font-black text-[#1d4ed8]">${escapeHtml(b.docLabel)}</span></div>`}<div class="px-4 py-3.5 border-b border-slate-200 flex items-start justify-between gap-3"><div class="min-w-0 flex-1"><div class="text-[10px] font-extrabold tracking-wider text-slate-400 uppercase">BILLED &amp; SHIPPED TO</div><div class="text-[13px] font-extrabold text-slate-900 mt-1">${escapeHtml(o.customer_name || "")} • ${escapeHtml(o.phone || "N/A")}</div>${o.customer_email ? `<div class="text-[11.5px] text-slate-600 mt-0.5 break-all">${escapeHtml(o.customer_email)}</div>` : ""}<div class="text-[11.5px] text-slate-700 mt-0.5 leading-snug">${escapeHtml(cleanAddressText(o))}</div>${rider.rider_name ? `<div class="text-[10.5px] font-bold text-emerald-700 mt-1">Rider: ${escapeHtml(rider.rider_name)}${rider.rider_phone ? ` • ${escapeHtml(rider.rider_phone)}` : ""}</div>` : ""}</div><div class="text-right shrink-0 space-y-1"><span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${b.isCod && !b.isPaid ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}">${escapeHtml(paymentStatusText)}</span><div class="text-[11px] text-slate-600">Payable on Delivery: <b class="text-slate-900">${formatInvoiceMoney(b.totalAmount)}</b></div><div class="text-[11px] font-bold text-slate-800">Order: ${escapeHtml(o.order_status || "Placed")}</div></div></div>${b.offerDiscount > 0 ? `<div class="bg-[#ecfdf5] border-b border-emerald-100 px-4 py-2.5 flex items-center justify-between gap-2 text-[12px]"><span class="font-bold text-emerald-700">Offer Applied: ${escapeHtml(b.offerLabel || "eBuy Instant Deal")}</span><span class="font-extrabold text-emerald-700">Saved ${formatInvoiceMoney(b.offerDiscount)}</span></div>` : ""}<div class="px-4">${itemsHtml}</div><div class="px-4 py-3.5 space-y-2 text-[12px] bg-white"><div class="flex items-center justify-between text-slate-600"><span>Subtotal (MRP)</span><span class="font-semibold text-slate-800">${formatInvoiceMoney(b.subtotalMrp)}</span></div>${b.offerDiscount > 0 ? `<div class="flex items-center justify-between text-emerald-600"><span>Offer Discount</span><span class="font-bold">- ${formatInvoiceMoney(b.offerDiscount)}</span></div>` : ""}<div class="flex items-center justify-between text-slate-600"><span>Platform Fee</span><span class="font-semibold text-slate-800">${formatInvoiceMoney(b.platformFee)}</span></div><div class="flex items-center justify-between text-slate-600"><span>Taxable Value</span><span class="font-semibold text-slate-800">${formatInvoiceMoney(b.taxableValue)}</span></div><div class="flex items-center justify-between text-slate-600"><span>CGST (${escapeHtml(b.halfGstLabel)}) + SGST (${escapeHtml(b.halfGstLabel)})</span><span class="font-semibold text-slate-800">${formatInvoiceMoney(b.halfGst * 2)}</span></div><div class="flex items-center justify-between text-slate-600"><span>Shipment Charge</span><span class="font-extrabold text-emerald-600">${b.shipmentCharge <= 0 ? "FREE" : formatInvoiceMoney(b.shipmentCharge)}</span></div></div><div class="bg-[#eff6ff] border-t-2 border-[#2563eb] px-4 py-3.5 flex items-center justify-between"><span class="text-[13.5px] font-extrabold text-slate-900">${escapeHtml(payableLabel)}</span><span class="text-[19px] font-black text-[#2563eb]">${formatInvoiceMoney(b.totalAmount)}</span></div></div>`;
     }
 
     function downloadOrderInvoice(orderNumber) {
@@ -1644,11 +1775,8 @@
       if (!activeInvoiceOrder) return;
       const o = activeInvoiceOrder;
       const text = `${o.order_number} • ${o.customer_name || ""} • Total: ${formatInvoiceMoney(o.total_amount || 0)} • ${cleanAddressText(o)}`;
-      if (navigator.share) {
-        navigator.share({ title: `${o.order_number} — eBuy.in Invoice`, text }).catch(() => copyText(text, "Invoice Copied"));
-      } else {
-        copyText(text, "Invoice Copied");
-      }
+      if (navigator.share) navigator.share({ title: `${o.order_number} — eBuy.in Invoice`, text }).catch(() => copyText(text, "Invoice Copied"));
+      else copyText(text, "Invoice Copied");
     }
 
     function closeAdminInvoiceModal() { document.getElementById("admin-invoice-modal").classList.add("hidden"); activeInvoiceOrder = null; }
@@ -1669,7 +1797,7 @@
         adminOrders = error ? ((await db.from("orders").select("*").order("created_at", { ascending: false }).limit(200)).data || []) : (data || []);
         for (const o of adminOrders) { const k = orderAlertKey(o); if (k && k !== ":ACTIVE") seenOrderSet.add(k); }
         localStorage.setItem(SEEN_ORDERS_KEY, JSON.stringify([...seenOrderSet].slice(-300)));
-        writeCache(ORDERS_CACHE_KEY, adminOrders); renderAdminOrders();
+        writeCache(ORDERS_CACHE_KEY, adminOrders); renderAdminOrders(); buildCustomersFromOrdersAndDb(adminCustomers); renderAdminCustomers();
         if (showToast) showAdminToast(`Synced (${adminOrders.length} orders)`);
       } catch (err) { showAdminToast("Refresh failed: " + (err?.message || "Error"), true); }
       finally { if (refreshBtn) { refreshBtn.disabled = false; refreshBtn.textContent = "Refresh"; } }
@@ -1687,8 +1815,9 @@
         return (statusFilter === "ALL" || o.order_status === statusFilter) && (!q || hay.includes(q));
       });
       cardsBox.innerHTML = filtered.length ? filtered.map(o => {
-        const items = Array.isArray(o.items) ? o.items : [], rider = getOrderRider(o), estStr = formatExpectedDate(o.expected_delivery_at), estInputVal = toDateInputValue(o.expected_delivery_at);
-        return `<div class="border border-slate-200 rounded-2xl p-4 bg-white shadow-2xs text-xs space-y-2"><div class="flex justify-between items-center flex-wrap gap-2"><div class="flex items-center gap-2 flex-wrap"><b class="text-sm text-[#2874f0]">${escapeHtml(o.order_number)}</b><span class="px-2.5 py-0.5 rounded-full border text-[10px] font-extrabold ${statusBadgeClass(o.order_status)}">${escapeHtml(o.order_status)}</span>${o.stock_deducted ? `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold">Stock Deducted</span>` : ""}</div><div class="flex items-center gap-2 flex-wrap"><label class="inline-flex items-center gap-1.5 px-2.5 py-1 border border-blue-200 rounded-xl bg-blue-50/70 text-[10px] font-extrabold text-[#1d4ed8]"><span>Est. Delivery</span><input type="date" value="${escapeHtml(estInputVal)}" onchange="updateEstimatedDeliveryDate('${escapeHtml(o.order_number)}', this.value, this)" class="bg-white border border-slate-300 rounded-lg px-1.5 py-0.5 text-[11px] font-bold text-slate-900" /></label><select onchange="updateOrderStatus('${escapeHtml(o.order_number)}', this.value, this)" class="px-2.5 py-1.5 border border-slate-300 rounded-xl bg-slate-50 font-bold text-xs">${["Placed", "Packed", "Shipped", "Delivered", "Cancelled"].map(st => `<option value="${st}" ${o.order_status === st ? "selected" : ""}>${st}</option>`).join("")}</select></div></div><div class="font-semibold text-slate-900">${escapeHtml(o.customer_name)} • <span class="text-slate-600">${escapeHtml(o.phone || "")}</span></div><div class="text-slate-600">${escapeHtml(cleanAddressText(o))}</div><div class="px-3 py-1.5 rounded-xl bg-emerald-50/90 border border-emerald-200 text-[11px] flex items-center justify-between gap-2 flex-wrap"><div class="text-emerald-900 font-bold">Rider: ${rider.rider_name ? `<b>${escapeHtml(rider.rider_name)}</b>` : `<span class="text-amber-700">Not Assigned</span>`}</div><div class="flex items-center gap-2"><button type="button" onclick="autoAssignRiderForOrder('${escapeHtml(o.order_number)}')" class="px-2 py-0.5 rounded-lg bg-emerald-600 text-white text-[10px] font-extrabold">Auto Assign</button><button type="button" onclick="openAssignRiderModal('${escapeHtml(o.order_number)}')" class="text-[10px] font-extrabold text-[#1d4ed8] underline">Edit</button></div></div>${o.order_status === "Cancelled" ? `<div class="px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold flex items-center justify-between gap-2"><span>${getOrderCancelledBy(o) === "admin" ? "Admin Reason" : "Customer Reason"}: ${escapeHtml(getOrderCancelReason(o) || "Not provided")}</span><button type="button" onclick="editCancelReason('${escapeHtml(o.order_number)}')" class="text-[10px] font-extrabold underline">Edit Reason</button></div>` : ""}<div class="flex items-center justify-between flex-wrap gap-2 pt-1 text-[11px]"><span>Payment: <b>${escapeHtml(o.payment_method)}</b> (${escapeHtml(o.payment_status)}) • Total: <b>₹${Number(o.total_amount || 0).toLocaleString("en-IN")}</b></span><div class="flex items-center gap-3"><button type="button" onclick="copyText('${escapeHtml(o.phone || "")}', 'Phone Copied')" class="text-[#2874f0] font-bold">Copy Phone</button><button type="button" onclick="copyOrderAddress('${escapeHtml(o.order_number)}')" class="text-emerald-700 font-bold">Copy Address</button><button type="button" onclick="downloadOrderInvoice('${escapeHtml(o.order_number)}')" class="text-slate-900 font-bold">Invoice</button></div></div>${items.length ? `<div class="mt-2 pt-2 border-t border-slate-200 space-y-1.5">${items.map((i, idx) => `<div class="flex justify-between gap-2 text-[11px]"><div><b>${escapeHtml(i.name || "Item")}</b> <span class="text-slate-500">(${escapeHtml(getOrderItemArticle(i, idx))} • Size ${escapeHtml(getOrderItemSize(i))} • Qty ${getOrderItemQty(i)})</span></div><b>₹${Number((i.price || 0) * getOrderItemQty(i)).toLocaleString("en-IN")}</b></div>`).join("")}</div>` : ""}</div>`;
+        const items = Array.isArray(o.items) ? o.items : [], rider = getOrderRider(o), estInputVal = toDateInputValue(o.expected_delivery_at);
+        const blockedCust = isCustomerBlocked(o.customer_email, o.phone, o.customer_name);
+        return `<div class="border border-slate-200 rounded-2xl p-4 bg-white shadow-2xs text-xs space-y-2"><div class="flex justify-between items-center flex-wrap gap-2"><div class="flex items-center gap-2 flex-wrap"><b class="text-sm text-[#2874f0]">${escapeHtml(o.order_number)}</b><span class="px-2.5 py-0.5 rounded-full border text-[10px] font-extrabold ${statusBadgeClass(o.order_status)}">${escapeHtml(o.order_status)}</span>${blockedCust ? `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-extrabold">USER BLOCKED</span>` : ""}${o.stock_deducted ? `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold">Stock Deducted</span>` : ""}</div><div class="flex items-center gap-2 flex-wrap"><label class="inline-flex items-center gap-1.5 px-2.5 py-1 border border-blue-200 rounded-xl bg-blue-50/70 text-[10px] font-extrabold text-[#1d4ed8]"><span>Est. Delivery</span><input type="date" value="${escapeHtml(estInputVal)}" onchange="updateEstimatedDeliveryDate('${escapeHtml(o.order_number)}', this.value, this)" class="bg-white border border-slate-300 rounded-lg px-1.5 py-0.5 text-[11px] font-bold text-slate-900" /></label><select onchange="updateOrderStatus('${escapeHtml(o.order_number)}', this.value, this)" class="px-2.5 py-1.5 border border-slate-300 rounded-xl bg-slate-50 font-bold text-xs">${["Placed", "Packed", "Shipped", "Delivered", "Cancelled"].map(st => `<option value="${st}" ${o.order_status === st ? "selected" : ""}>${st}</option>`).join("")}</select></div></div><div class="font-semibold text-slate-900">${escapeHtml(o.customer_name)} • <span class="text-slate-600">${escapeHtml(o.phone || "")}</span></div><div class="text-slate-600">${escapeHtml(cleanAddressText(o))}</div><div class="px-3 py-1.5 rounded-xl bg-emerald-50/90 border border-emerald-200 text-[11px] flex items-center justify-between gap-2 flex-wrap"><div class="text-emerald-900 font-bold">Rider: ${rider.rider_name ? `<b>${escapeHtml(rider.rider_name)}</b>` : `<span class="text-amber-700">Not Assigned</span>`}</div><div class="flex items-center gap-2"><button type="button" onclick="autoAssignRiderForOrder('${escapeHtml(o.order_number)}')" class="px-2 py-0.5 rounded-lg bg-emerald-600 text-white text-[10px] font-extrabold">Auto Assign</button><button type="button" onclick="openAssignRiderModal('${escapeHtml(o.order_number)}')" class="text-[10px] font-extrabold text-[#1d4ed8] underline">Edit</button></div></div>${o.order_status === "Cancelled" ? `<div class="px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold flex items-center justify-between gap-2"><span>${getOrderCancelledBy(o) === "admin" ? "Admin Reason" : "Customer Reason"}: ${escapeHtml(getOrderCancelReason(o) || "Not provided")}</span><button type="button" onclick="editCancelReason('${escapeHtml(o.order_number)}')" class="text-[10px] font-extrabold underline">Edit Reason</button></div>` : ""}<div class="flex items-center justify-between flex-wrap gap-2 pt-1 text-[11px]"><span>Payment: <b>${escapeHtml(o.payment_method)}</b> (${escapeHtml(o.payment_status)}) • Total: <b>₹${Number(o.total_amount || 0).toLocaleString("en-IN")}</b></span><div class="flex items-center gap-3"><button type="button" onclick="copyText('${escapeHtml(o.phone || "")}', 'Phone Copied')" class="text-[#2874f0] font-bold">Copy Phone</button><button type="button" onclick="copyOrderAddress('${escapeHtml(o.order_number)}')" class="text-emerald-700 font-bold">Copy Address</button><button type="button" onclick="downloadOrderInvoice('${escapeHtml(o.order_number)}')" class="text-slate-900 font-bold">Invoice</button></div></div>${items.length ? `<div class="mt-2 pt-2 border-t border-slate-200 space-y-1.5">${items.map((i, idx) => `<div class="flex justify-between gap-2 text-[11px]"><div><b>${escapeHtml(i.name || "Item")}</b> <span class="text-slate-500">(${escapeHtml(getOrderItemArticle(i, idx))} • Size ${escapeHtml(getOrderItemSize(i))} • Qty ${getOrderItemQty(i)})</span></div><b>₹${Number((i.price || 0) * getOrderItemQty(i)).toLocaleString("en-IN")}</b></div>`).join("")}</div>` : ""}</div>`;
       }).join("") : `<p class="text-xs text-slate-500 py-4 text-center">Matching orders nahi mile.</p>`;
     }
 
@@ -1720,7 +1849,7 @@
       else if (status === "Cancelled" && orderObj) { patch.payment_status = /paid/i.test(orderObj.payment_status || "") ? "Refund Pending" : "Cancelled"; patch.cancel_reason = cancelReason; patch.stock_deducted = false; }
       if (selectEl) selectEl.disabled = true;
       if (orderObj) { Object.assign(orderObj, patch); if (status === "Cancelled") saveCancelMeta(orderNumber, cancelReason, "admin"); }
-      writeCache(ORDERS_CACHE_KEY, adminOrders); renderAdminOrders();
+      writeCache(ORDERS_CACHE_KEY, adminOrders); renderAdminOrders(); buildCustomersFromOrdersAndDb(adminCustomers); renderAdminCustomers();
       try {
         let { error } = await db.from("orders").update(patch).eq("order_number", orderNumber);
         if (error && status === "Cancelled" && /cancel_reason|stock_deducted|column/i.test(error.message || "")) {
