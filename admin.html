@@ -10,6 +10,7 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script>
     const SUPABASE_CONFIG = {
@@ -140,7 +141,7 @@
       <button id="tab-coupons-fees" onclick="switchAdminTab('coupons-fees')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-white border border-slate-300 text-slate-700 shadow-2xs">Coupons &amp; Fees</button>
     </div>
 
-    <!-- CUSTOMERS TAB (SMART USER PROFILE / BLOCK / UNBLOCK / DELETE) -->
+    <!-- CUSTOMERS TAB -->
     <section id="section-customers" class="hidden space-y-4">
       <div class="bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 space-y-3 shadow-xs">
         <div class="flex items-center justify-between gap-2 flex-wrap">
@@ -304,11 +305,11 @@
 
     <!-- ORDERS TAB -->
     <section id="section-orders" class="space-y-3">
-      <div class="bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 space-y-3 shadow-xs">
+      <div class="bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 space-y-4 shadow-xs">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <div>
             <h3 class="text-base font-extrabold">Orders &amp; Dispatch</h3>
-            <p class="text-[11px] text-slate-500">Live summary, auto rider assign, exact article/UAN/size/qty, status badges, search &amp; quick copy</p>
+            <p class="text-[11px] text-slate-500">Live summary, UPI verification queue, auto rider assign, exact article/UAN/size/qty, status badges, search &amp; quick copy</p>
           </div>
           <div class="flex items-center gap-2 flex-wrap">
             <button type="button" onclick="autoAssignAllUnassignedRiders()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">Auto Assign Riders</button>
@@ -317,10 +318,24 @@
           </div>
         </div>
         <div id="admin-orders-summary"></div>
+
+        <!-- SMART UPI VERIFICATION QUEUE -->
+        <div id="upi-verification-panel" class="border-2 border-amber-300 bg-amber-50/70 rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black uppercase">UPI Queue</span>
+              <h4 class="text-xs sm:text-sm font-extrabold text-slate-900">UPI Payment Verification Pending (<span id="upi-queue-count">0</span>)</h4>
+            </div>
+            <span class="text-[11px] font-bold text-amber-900">Bank check karke Accept (Paid + Invoice) ya Reject karein</span>
+          </div>
+          <div id="admin-upi-queue-cards" class="space-y-2.5"></div>
+        </div>
+
         <div id="admin-orders-controls" class="flex flex-wrap gap-2">
           <input id="admin-order-search" type="search" oninput="renderAdminOrders()" placeholder="Search order #, article, UAN, name, phone, email, address, pin, rider..." class="flex-1 min-w-[180px] px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white outline-none focus:border-[#2874f0]" />
           <select id="admin-order-status" onchange="renderAdminOrders()" class="px-3 py-2 border border-slate-300 rounded-xl text-xs font-bold bg-white">
             <option value="ALL">All Status</option>
+            <option value="Awaiting UPI Verification">Awaiting UPI Verification</option>
             <option value="Placed">Placed</option>
             <option value="Packed">Packed</option>
             <option value="Shipped">Shipped</option>
@@ -365,9 +380,10 @@
       </div>
       <div class="p-5 space-y-3 text-xs">
         <div id="cancel-reason-order-label" class="font-extrabold text-slate-900 text-sm"></div>
-        <label class="block font-bold text-slate-700">Admin cancel reason enter karein:</label>
+        <label class="block font-bold text-slate-700">Admin cancel / UPI reject reason enter karein:</label>
         <textarea id="cancel-reason-input" rows="3" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-xs outline-none focus:border-[#2874f0]"></textarea>
         <div class="flex flex-wrap gap-1.5">
+          <button type="button" onclick="setQuickCancelReason('UPI payment bank mein receive nahi hua')" class="px-2.5 py-1 rounded-full bg-rose-50 hover:bg-rose-100 text-[10px] font-bold text-rose-700">UPI not received</button>
           <button type="button" onclick="setQuickCancelReason('Out of stock')" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-[10px] font-bold text-slate-700">Out of stock</button>
           <button type="button" onclick="setQuickCancelReason('Customer requested cancellation')" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-[10px] font-bold text-slate-700">Customer requested</button>
           <button type="button" onclick="setQuickCancelReason('Delivery area not serviceable')" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-[10px] font-bold text-slate-700">Area issue</button>
@@ -471,7 +487,7 @@
     </div>
   </div>
 
-  <!-- NON-BLOCKING CONFIRM MODAL (replaces native confirm) -->
+  <!-- NON-BLOCKING CONFIRM MODAL -->
   <div id="ui-confirm-modal" class="fixed inset-0 z-[95] hidden flex items-center justify-center p-4">
     <div onclick="resolveUiConfirm(false)" class="absolute inset-0 bg-slate-950/60 backdrop-blur-[1px]"></div>
     <div class="relative bg-white w-full max-w-xs rounded-3xl overflow-hidden shadow-2xl z-10 border border-blue-100">
@@ -544,6 +560,168 @@
     let ordersRealtimeChannel = null, ordersPollTimer = null, realtimeRetryTimer = null, alertHideTimer = null, soundRepeatTimers = [], audioCtx = null;
     let inactivityInterval = null, lastActivityAt = Date.now(), isUnlocked = false, cancelReasonResolver = null, uiConfirmResolver = null, activeInvoiceOrder = null;
 
+    /* ---------------- UPI VERIFICATION QUEUE HELPERS ---------------- */
+    function isUpiVerificationPending(o) {
+      const method = String(o?.payment_method || "").toUpperCase();
+      const os = String(o?.order_status || "").toLowerCase();
+      const ps = String(o?.payment_status || "").toLowerCase();
+      if (method !== "UPI") return false;
+      if (/cancel|reject|fail|refund/.test(os) || /cancel|reject|fail|refund/.test(ps)) return false;
+      return /await|processing|pending|verify|approval|wait/.test(os) || /await|processing|pending|verify|approval|wait/.test(ps);
+    }
+
+    function getOrderUpiRef(o) {
+      const meta = parseMetadataObject(o);
+      return String(o?.upi_ref || o?.utr || meta?.upi_ref || meta?.utr || meta?.transaction_ref || "").trim();
+    }
+
+    async function sendPaidInvoiceEmailToCustomer(o) {
+      if (typeof emailjs === "undefined" || !SUPABASE_CONFIG?.EMAILJS_SERVICE_ID || !o?.customer_email) return;
+      try {
+        await emailjs.send(
+          SUPABASE_CONFIG.EMAILJS_SERVICE_ID,
+          SUPABASE_CONFIG.EMAILJS_TEMPLATE_ID || "template_1zjlrpo",
+          {
+            to_email: o.customer_email,
+            reply_to: SUPABASE_CONFIG.STORE_EMAIL || ADMIN_INVOICE_EMAIL,
+            customer_name: o.customer_name || "Customer",
+            order_number: o.order_number || "",
+            total_amount: formatInvoiceMoney(o.total_amount || 0),
+            payment_method: o.payment_method || "UPI",
+            payment_status: "Paid",
+            delivery_address: cleanAddressText(o)
+          }
+        );
+      } catch (_e) {}
+    }
+
+    async function acceptUpiVerificationOrder(orderNumber) {
+      if (!isUnlocked) return lockAdminPanel();
+      const orderObj = adminOrders.find((o) => String(o.order_number) === String(orderNumber));
+      if (!orderObj) return;
+
+      const meta = parseMetadataObject(orderObj);
+      const history = Array.isArray(meta.tracking_history) ? [...meta.tracking_history] : [];
+      history.push({
+        status: "UPI Verified & Order Confirmed",
+        location: meta.current_location || cleanAddressText(orderObj),
+        time: new Date().toLocaleString("en-IN")
+      });
+
+      const nextMeta = { ...meta, tracking_history: history, upi_verified_at: new Date().toISOString() };
+      const patch = { order_status: "Placed", payment_status: "Paid", metadata: nextMeta };
+
+      Object.assign(orderObj, patch);
+      writeCache(ORDERS_CACHE_KEY, adminOrders);
+      renderAdminOrders();
+
+      try {
+        let { error } = await db.from("orders").update(patch).eq("order_number", orderNumber);
+        if (error && /metadata|column/i.test(error.message || "")) {
+          error = (await db.from("orders").update({ order_status: "Placed", payment_status: "Paid" }).eq("order_number", orderNumber)).error;
+        }
+        if (error) throw error;
+
+        if (!getOrderRider(orderObj).rider_name) {
+          await persistOrderRider(orderNumber, pickNextAutoRider());
+        }
+        await sendPaidInvoiceEmailToCustomer(orderObj);
+        showAdminToast(`${orderNumber} UPI Accepted (Paid + Invoice)`);
+        downloadOrderInvoice(orderNumber);
+      } catch (err) {
+        showAdminToast("UPI Accept failed: " + (err?.message || "Error"), true);
+        loadAdminOrders(null, false);
+      }
+    }
+
+    async function rejectUpiVerificationOrder(orderNumber) {
+      if (!isUnlocked) return lockAdminPanel();
+      const orderObj = adminOrders.find((o) => String(o.order_number) === String(orderNumber));
+      if (!orderObj) return;
+
+      const prevStatus = orderObj.order_status;
+      const entered = await openCancelReasonModal(orderNumber, "UPI payment bank mein receive nahi hua");
+      if (entered === null) return;
+      const reason = entered.trim() || "UPI payment bank mein receive nahi hua";
+
+      const meta = parseMetadataObject(orderObj);
+      const history = Array.isArray(meta.tracking_history) ? [...meta.tracking_history] : [];
+      history.push({
+        status: `UPI Rejected / Cancelled (${reason})`,
+        location: meta.current_location || cleanAddressText(orderObj),
+        time: new Date().toLocaleString("en-IN")
+      });
+
+      const patch = {
+        order_status: "Cancelled",
+        payment_status: "Payment Rejected",
+        cancel_reason: reason,
+        stock_deducted: false,
+        metadata: { ...meta, cancel_reason: reason, cancelled_by: "admin", tracking_history: history }
+      };
+
+      Object.assign(orderObj, patch);
+      saveCancelMeta(orderNumber, reason, "admin");
+      writeCache(ORDERS_CACHE_KEY, adminOrders);
+      renderAdminOrders();
+
+      try {
+        let { error } = await db.from("orders").update(patch).eq("order_number", orderNumber);
+        if (error && /cancel_reason|stock_deducted|metadata|column/i.test(error.message || "")) {
+          error = (await db.from("orders").update({ order_status: "Cancelled", payment_status: "Payment Rejected" }).eq("order_number", orderNumber)).error;
+          if (!error) await persistCancelReason(orderNumber, reason, "admin");
+        }
+        if (error) throw error;
+        if (prevStatus !== "Cancelled") await restoreOrderInventoryOnCancel(orderObj);
+        showAdminToast(`${orderNumber} UPI Rejected & Cancelled`);
+      } catch (err) {
+        showAdminToast("UPI Reject failed: " + (err?.message || "Error"), true);
+        loadAdminOrders(null, false);
+      }
+    }
+
+    function renderUpiVerificationQueue(orders) {
+      const countEl = document.getElementById("upi-queue-count");
+      const box = document.getElementById("admin-upi-queue-cards");
+      if (!box) return;
+
+      const pending = (orders || []).filter(isUpiVerificationPending);
+      if (countEl) countEl.textContent = String(pending.length);
+
+      if (!pending.length) {
+        box.innerHTML = `<div class="text-xs font-semibold text-amber-900/80 bg-white/80 border border-amber-200 rounded-xl px-3.5 py-2.5">Koi pending UPI verification order nahi hai.</div>`;
+        return;
+      }
+
+      box.innerHTML = pending.map((o) => {
+        const items = Array.isArray(o.items) ? o.items : [];
+        const utr = getOrderUpiRef(o);
+        return `<div class="border border-amber-300 bg-white rounded-2xl p-3.5 text-xs space-y-2 shadow-2xs">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <b class="text-sm text-[#1d4ed8]">${escapeHtml(o.order_number)}</b>
+                <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-extrabold">${escapeHtml(o.order_status || "Awaiting UPI Verification")}</span>
+                <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold">UPI &bull; ${escapeHtml(o.payment_status || "Processing")}</span>
+              </div>
+              <div class="font-bold text-slate-900 mt-1">${escapeHtml(o.customer_name || "")} &bull; ${escapeHtml(o.phone || "")} ${o.customer_email ? `&bull; ${escapeHtml(o.customer_email)}` : ""}</div>
+              <div class="text-[11px] text-slate-600">${escapeHtml(cleanAddressText(o))}</div>
+              ${utr ? `<div class="text-[11px] font-extrabold text-blue-700 mt-0.5">UTR / Ref: ${escapeHtml(utr)}</div>` : ""}
+            </div>
+            <div class="text-right">
+              <div class="text-base font-black text-slate-900">${formatInvoiceMoney(o.total_amount || 0)}</div>
+              <div class="text-[10px] text-slate-400">${o.created_at ? new Date(o.created_at).toLocaleString("en-IN") : ""}</div>
+            </div>
+          </div>
+          ${items.length ? `<div class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-[11px] space-y-1">${items.map((i, idx) => `<div class="flex justify-between gap-2"><span><b>${escapeHtml(i.name || "Item")}</b> (${escapeHtml(getOrderItemArticle(i, idx))} &bull; Size ${escapeHtml(getOrderItemSize(i))} &times; ${getOrderItemQty(i)})</span><b>${formatInvoiceMoney((i.price || 0) * getOrderItemQty(i))}</b></div>`).join("")}</div>` : ""}
+          <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+            <button type="button" onclick="acceptUpiVerificationOrder('${escapeHtml(o.order_number)}')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">Accept (Paid + Invoice)</button>
+            <button type="button" onclick="rejectUpiVerificationOrder('${escapeHtml(o.order_number)}')" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold">Reject (Cancel)</button>
+          </div>
+        </div>`;
+      }).join("");
+    }
+
     /* ---------------- SMART CUSTOMERS / USER MANAGEMENT ---------------- */
     function normalizeCustomerKey(email, phone, fallback = "") {
       const e = String(email || "").trim().toLowerCase();
@@ -551,13 +729,8 @@
       return e || p || String(fallback || "").trim().toLowerCase();
     }
 
-    function saveBlockedUsersState() {
-      localStorage.setItem(BLOCKED_USERS_KEY, JSON.stringify(blockedUsersMap));
-    }
-
-    function saveDeletedUsersState() {
-      localStorage.setItem(DELETED_USERS_KEY, JSON.stringify([...deletedUsersSet].slice(-500)));
-    }
+    function saveBlockedUsersState() { localStorage.setItem(BLOCKED_USERS_KEY, JSON.stringify(blockedUsersMap)); }
+    function saveDeletedUsersState() { localStorage.setItem(DELETED_USERS_KEY, JSON.stringify([...deletedUsersSet].slice(-500))); }
 
     function isCustomerBlocked(email, phone, key = "") {
       const k = normalizeCustomerKey(email, phone, key);
@@ -578,40 +751,26 @@
 
     function buildCustomersFromOrdersAndDb(dbRows = []) {
       const map = new Map();
-
       for (const r of dbRows || []) {
         const key = normalizeCustomerKey(r.email, r.phone, r.id);
         if (!key || deletedUsersSet.has(key)) continue;
         map.set(key, {
-          key,
-          id: r.id || key,
-          name: String(r.name || r.full_name || "Customer").trim(),
-          email: String(r.email || "").trim(),
-          phone: String(r.phone || "").trim(),
-          total_orders: Number(r.total_orders || 0),
-          cancelled_orders: Number(r.cancelled_orders || 0),
-          total_spend: Number(r.total_spend || 0),
-          last_seen: r.updated_at || r.created_at || "",
+          key, id: r.id || key, name: String(r.name || r.full_name || "Customer").trim(),
+          email: String(r.email || "").trim(), phone: String(r.phone || "").trim(),
+          total_orders: Number(r.total_orders || 0), cancelled_orders: Number(r.cancelled_orders || 0),
+          total_spend: Number(r.total_spend || 0), last_seen: r.updated_at || r.created_at || "",
           is_blocked: Boolean(r.is_blocked) || isCustomerBlocked(r.email, r.phone, key),
           from_db: Boolean(r.id && !r._synthetic)
         });
       }
-
       for (const o of adminOrders || []) {
         const key = normalizeCustomerKey(o.customer_email, o.phone, o.customer_name);
         if (!key || deletedUsersSet.has(key)) continue;
         const existing = map.get(key) || {
-          key,
-          id: key,
-          name: String(o.customer_name || "Customer").trim(),
-          email: String(o.customer_email || "").trim(),
-          phone: String(o.phone || "").trim(),
-          total_orders: 0,
-          cancelled_orders: 0,
-          total_spend: 0,
-          last_seen: o.created_at || "",
-          is_blocked: isCustomerBlocked(o.customer_email, o.phone, key),
-          from_db: false
+          key, id: key, name: String(o.customer_name || "Customer").trim(),
+          email: String(o.customer_email || "").trim(), phone: String(o.phone || "").trim(),
+          total_orders: 0, cancelled_orders: 0, total_spend: 0, last_seen: o.created_at || "",
+          is_blocked: isCustomerBlocked(o.customer_email, o.phone, key), from_db: false
         };
         existing.name = existing.name || String(o.customer_name || "Customer").trim();
         existing.email = existing.email || String(o.customer_email || "").trim();
@@ -619,13 +778,10 @@
         existing.total_orders += 1;
         if (o.order_status === "Cancelled") existing.cancelled_orders += 1;
         else existing.total_spend += Number(o.total_amount || 0);
-        if (!existing.last_seen || new Date(o.created_at || 0) > new Date(existing.last_seen || 0)) {
-          existing.last_seen = o.created_at || existing.last_seen;
-        }
+        if (!existing.last_seen || new Date(o.created_at || 0) > new Date(existing.last_seen || 0)) existing.last_seen = o.created_at || existing.last_seen;
         existing.is_blocked = existing.is_blocked || isCustomerBlocked(existing.email, existing.phone, key);
         map.set(key, existing);
       }
-
       adminCustomers = Array.from(map.values()).sort((a, b) => {
         if (a.is_blocked !== b.is_blocked) return a.is_blocked ? -1 : 1;
         return new Date(b.last_seen || 0) - new Date(a.last_seen || 0);
@@ -642,18 +798,13 @@
             saveBlockedUsersState();
           }
         } catch (_e) {}
-
         for (const tbl of ["customers", "profiles"]) {
           try {
             const { data, error } = await db.from(tbl).select("*").limit(300);
-            if (!error && Array.isArray(data) && data.length) {
-              dbRows = data;
-              break;
-            }
+            if (!error && Array.isArray(data) && data.length) { dbRows = data; break; }
           } catch (_e) {}
         }
       }
-
       buildCustomersFromOrdersAndDb(dbRows);
       renderAdminCustomers();
       if (showToast) showAdminToast(`Customers synced (${adminCustomers.length})`);
@@ -663,19 +814,13 @@
       const summaryEl = document.getElementById("admin-customers-summary");
       const listEl = document.getElementById("admin-customers-list");
       if (!listEl) return;
-
-      const total = adminCustomers.length;
-      const blocked = adminCustomers.filter(c => c.is_blocked).length;
-      const risky = adminCustomers.filter(c => c.cancelled_orders >= 2).length;
-      const active = Math.max(0, total - blocked);
-
+      const total = adminCustomers.length, blocked = adminCustomers.filter(c => c.is_blocked).length;
+      const risky = adminCustomers.filter(c => c.cancelled_orders >= 2).length, active = Math.max(0, total - blocked);
       if (summaryEl) {
         summaryEl.innerHTML = `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"><div class="bg-blue-50 border border-blue-200 rounded-2xl p-3"><div class="text-[10px] font-extrabold text-[#1d4ed8]">CUSTOMERS</div><div class="text-lg font-extrabold">${total}</div></div><div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3"><div class="text-[10px] font-extrabold text-emerald-700">ACTIVE</div><div class="text-lg font-extrabold">${active}</div></div><div class="bg-rose-50 border border-rose-200 rounded-2xl p-3"><div class="text-[10px] font-extrabold text-rose-700">BLOCKED</div><div class="text-lg font-extrabold">${blocked}</div></div><div class="bg-amber-50 border border-amber-200 rounded-2xl p-3"><div class="text-[10px] font-extrabold text-amber-800">HIGH RISK</div><div class="text-lg font-extrabold">${risky}</div></div></div>`;
       }
-
       const q = (document.getElementById("admin-customer-search")?.value || "").trim().toLowerCase();
       const filter = document.getElementById("admin-customer-filter")?.value || "ALL";
-
       const rows = adminCustomers.filter(c => {
         if (filter === "BLOCKED" && !c.is_blocked) return false;
         if (filter === "ACTIVE" && c.is_blocked) return false;
@@ -683,542 +828,231 @@
         if (!q) return true;
         return [c.name, c.email, c.phone].join(" ").toLowerCase().includes(q);
       });
-
-      if (!rows.length) {
-        listEl.innerHTML = `<p class="text-xs text-slate-500 py-4 text-center">Koi customer profile nahi mila.</p>`;
-        return;
-      }
-
+      if (!rows.length) { listEl.innerHTML = `<p class="text-xs text-slate-500 py-4 text-center">Koi customer profile nahi mila.</p>`; return; }
       listEl.innerHTML = rows.map(c => {
         const isRisk = c.cancelled_orders >= 2;
-        return `<div class="border ${c.is_blocked ? "border-rose-200 bg-rose-50/50" : "border-slate-200 bg-white"} rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-          <div class="min-w-0 space-y-0.5">
-            <div class="flex items-center gap-2 flex-wrap">
-              <b class="text-sm text-slate-900">${escapeHtml(c.name || "Customer")}</b>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${c.is_blocked ? "bg-rose-100 text-rose-700" : "bg-emerald-100 text-emerald-800"}">${c.is_blocked ? "BLOCKED" : "ACTIVE"}</span>
-              ${isRisk ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold">FAKE/CANCEL RISK (${c.cancelled_orders})</span>` : ""}
-            </div>
-            <div class="text-slate-600 break-all">${escapeHtml(c.email || "No email")} • <b>${escapeHtml(c.phone || "No phone")}</b></div>
-            <div class="text-[11px] text-slate-500">Orders: <b>${c.total_orders}</b> • Cancelled: <b>${c.cancelled_orders}</b> • Spend: <b>₹${Number(c.total_spend || 0).toLocaleString("en-IN")}</b></div>
-          </div>
-          <div class="flex items-center gap-2 shrink-0">
-            <button type="button" onclick="toggleCustomerBlock('${escapeHtml(c.key)}')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold ${c.is_blocked ? "bg-emerald-600 hover:bg-emerald-700 text-white" : "bg-amber-400 hover:bg-amber-500 text-slate-950"}">${c.is_blocked ? "Unblock" : "Block"}</button>
-            <button type="button" onclick="deleteCustomerProfile('${escapeHtml(c.key)}')" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold">Delete</button>
-          </div>
-        </div>`;
+        return `<div class="border ${c.is_blocked ? "border-rose-200 bg-rose-50/50" : "border-slate-200 bg-white"} rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"><div class="min-w-0 space-y-0.5"><div class="flex items-center gap-2 flex-wrap"><b class="text-sm text-slate-900">${escapeHtml(c.name || "Customer")}</b><span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${c.is_blocked ? "bg-rose-100 text-rose-700" : "bg-emerald-100 text-emerald-800"}">${c.is_blocked ? "BLOCKED" : "ACTIVE"}</span>${isRisk ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold">FAKE/CANCEL RISK (${c.cancelled_orders})</span>` : ""}</div><div class="text-slate-600 break-all">${escapeHtml(c.email || "No email")} &bull; <b>${escapeHtml(c.phone || "No phone")}</b></div><div class="text-[11px] text-slate-500">Orders: <b>${c.total_orders}</b> &bull; Cancelled: <b>${c.cancelled_orders}</b> &bull; Spend: <b>₹${Number(c.total_spend || 0).toLocaleString("en-IN")}</b></div></div><div class="flex items-center gap-2 shrink-0"><button type="button" onclick="toggleCustomerBlock('${escapeHtml(c.key)}')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold ${c.is_blocked ? "bg-emerald-600 hover:bg-emerald-700 text-white" : "bg-amber-400 hover:bg-amber-500 text-slate-950"}">${c.is_blocked ? "Unblock" : "Block"}</button><button type="button" onclick="deleteCustomerProfile('${escapeHtml(c.key)}')" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold">Delete</button></div></div>`;
       }).join("");
     }
 
     async function toggleCustomerBlock(key) {
       if (!isUnlocked) return lockAdminPanel();
-      const c = adminCustomers.find(x => x.key === key);
-      if (!c) return;
+      const c = adminCustomers.find(x => x.key === key); if (!c) return;
       const nextBlocked = !c.is_blocked;
       const keys = [c.key, String(c.email || "").trim().toLowerCase(), String(c.phone || "").replace(/\D/g, "").slice(-10)].filter(Boolean);
-      keys.forEach(k => {
-        if (nextBlocked) blockedUsersMap[k] = true;
-        else delete blockedUsersMap[k];
-      });
-      saveBlockedUsersState();
-      c.is_blocked = nextBlocked;
-      renderAdminCustomers();
+      keys.forEach(k => { if (nextBlocked) blockedUsersMap[k] = true; else delete blockedUsersMap[k]; });
+      saveBlockedUsersState(); c.is_blocked = nextBlocked; renderAdminCustomers();
       await syncBlockedUsersToSettings();
-      if (db && c.email) {
-        for (const tbl of ["customers", "profiles"]) {
-          try { await db.from(tbl).update({ is_blocked: nextBlocked }).eq("email", c.email); } catch (_e) {}
-        }
-      }
+      if (db && c.email) { for (const tbl of ["customers", "profiles"]) { try { await db.from(tbl).update({ is_blocked: nextBlocked }).eq("email", c.email); } catch (_e) {} } }
       showAdminToast(nextBlocked ? `${c.name} blocked` : `${c.name} unblocked`);
     }
 
     async function deleteCustomerProfile(key) {
       if (!isUnlocked) return lockAdminPanel();
-      const c = adminCustomers.find(x => x.key === key);
-      if (!c) return;
-      const ok = await uiConfirm(`Delete customer profile "${c.name || c.email || c.phone}"?`);
-      if (!ok) return;
-
-      deletedUsersSet.add(key);
-      saveDeletedUsersState();
+      const c = adminCustomers.find(x => x.key === key); if (!c) return;
+      const ok = await uiConfirm(`Delete customer profile "${c.name || c.email || c.phone}"?`); if (!ok) return;
+      deletedUsersSet.add(key); saveDeletedUsersState();
       const keys = [c.key, String(c.email || "").trim().toLowerCase(), String(c.phone || "").replace(/\D/g, "").slice(-10)].filter(Boolean);
-      keys.forEach(k => delete blockedUsersMap[k]);
-      saveBlockedUsersState();
-
-      if (db && c.from_db && c.id) {
-        for (const tbl of ["customers", "profiles"]) {
-          try { await db.from(tbl).delete().eq("id", c.id); } catch (_e) {}
-        }
-      }
-      adminCustomers = adminCustomers.filter(x => x.key !== key);
-      renderAdminCustomers();
-      showAdminToast("Customer profile deleted");
+      keys.forEach(k => delete blockedUsersMap[k]); saveBlockedUsersState();
+      if (db && c.from_db && c.id) { for (const tbl of ["customers", "profiles"]) { try { await db.from(tbl).delete().eq("id", c.id); } catch (_e) {} } }
+      adminCustomers = adminCustomers.filter(x => x.key !== key); renderAdminCustomers(); showAdminToast("Customer profile deleted");
     }
 
-    /* ---------------- HIDE NATIVE POPUP HOST (ALERT -> TOAST, CONFIRM -> MODAL) ---------------- */
+    /* ---------------- HIDE NATIVE POPUP HOST ---------------- */
     function uiConfirm(message) {
       return new Promise(resolve => {
         uiConfirmResolver = resolve;
-        const msgEl = document.getElementById("ui-confirm-msg");
-        const modal = document.getElementById("ui-confirm-modal");
+        const msgEl = document.getElementById("ui-confirm-msg"), modal = document.getElementById("ui-confirm-modal");
         if (msgEl) msgEl.textContent = String(message || "Are you sure?");
-        if (modal) modal.classList.remove("hidden");
-        else resolve(true);
+        if (modal) modal.classList.remove("hidden"); else resolve(true);
       });
     }
     function resolveUiConfirm(val) {
-      const modal = document.getElementById("ui-confirm-modal");
-      if (modal) modal.classList.add("hidden");
-      const r = uiConfirmResolver;
-      uiConfirmResolver = null;
-      if (typeof r === "function") r(Boolean(val));
+      document.getElementById("ui-confirm-modal")?.classList.add("hidden");
+      const r = uiConfirmResolver; uiConfirmResolver = null; if (typeof r === "function") r(Boolean(val));
     }
-    window.alert = function(msg) {
-      const text = String(msg ?? "");
-      const isErr = /fail|error|invalid|missing|not found/i.test(text);
-      showAdminToast(text, isErr);
-    };
-    window.confirm = function(msg) {
-      return true;
-    };
+    window.alert = function(msg) { const text = String(msg ?? ""); showAdminToast(text, /fail|error|invalid|missing|not found/i.test(text)); };
+    window.confirm = function() { return true; };
 
-    /* ---------------- SMART SCHEMA ADAPTER (stock <-> stock_qty) ---------------- */
-    function getProductStockValue(p) {
-      if (!p) return 0;
-      const raw = (p.stock !== undefined && p.stock !== null) ? p.stock : p.stock_qty;
-      return parseStockQty(raw);
-    }
-
-    function normalizeProductRow(row) {
-      const stockVal = getProductStockValue(row);
-      return {
-        ...row,
-        stock: stockVal,
-        stock_qty: stockVal,
-        in_stock: stockVal > 0
-      };
-    }
-
+    /* ---------------- SMART SCHEMA ADAPTER ---------------- */
+    function getProductStockValue(p) { return p ? parseStockQty((p.stock !== undefined && p.stock !== null) ? p.stock : p.stock_qty) : 0; }
+    function normalizeProductRow(row) { const stockVal = getProductStockValue(row); return { ...row, stock: stockVal, stock_qty: stockVal, in_stock: stockVal > 0 }; }
     async function updateProductStockInDb(id, nextQty, extraPayload = {}) {
-      const qty = parseStockQty(nextQty);
-      const inStock = qty > 0;
-      const primaryCol = stockColumnName || "stock";
-      const fallbackCol = primaryCol === "stock" ? "stock_qty" : "stock";
-
+      const qty = parseStockQty(nextQty), inStock = qty > 0, primaryCol = stockColumnName || "stock", fallbackCol = primaryCol === "stock" ? "stock_qty" : "stock";
       let res = await db.from("products").update({ ...extraPayload, [primaryCol]: qty, in_stock: inStock }).eq("id", id);
-      if (res.error && /column|stock/i.test(res.error.message || "")) {
-        stockColumnName = fallbackCol;
-        res = await db.from("products").update({ ...extraPayload, [fallbackCol]: qty, in_stock: inStock }).eq("id", id);
-      }
-      if (res.error && /metadata/i.test(res.error.message || "")) {
-        const { metadata: _m, ...noMeta } = extraPayload;
-        res = await db.from("products").update({ ...noMeta, [stockColumnName]: qty, in_stock: inStock }).eq("id", id);
-      }
+      if (res.error && /column|stock/i.test(res.error.message || "")) { stockColumnName = fallbackCol; res = await db.from("products").update({ ...extraPayload, [fallbackCol]: qty, in_stock: inStock }).eq("id", id); }
+      if (res.error && /metadata/i.test(res.error.message || "")) { const { metadata: _m, ...noMeta } = extraPayload; res = await db.from("products").update({ ...noMeta, [stockColumnName]: qty, in_stock: inStock }).eq("id", id); }
       return res;
     }
 
-    /* ---------------- EXACT ARTICLE + SIZE + UAN + QTY HELPERS ---------------- */
+    /* ---------------- ARTICLE + SIZE + UAN + QTY HELPERS ---------------- */
     function parseSizesArray(raw) {
       if (!raw) return [];
       if (Array.isArray(raw)) return raw.flatMap(parseSizesArray);
-      const s = String(raw).trim();
-      if (!s) return [];
+      const s = String(raw).trim(); if (!s) return [];
       if (s.startsWith("[") && s.endsWith("]")) { try { return parseSizesArray(JSON.parse(s)); } catch (_e) {} }
       return s.split(/[,/|;]+/).map(x => x.trim().toUpperCase()).filter(Boolean);
     }
     function normalizeAdminArticleKey(p) { return String(p?.article || p?.sku || p?.id || p?.name || "").trim().toUpperCase(); }
     function normalizeSizeStockMap(rawMap, sizeList = [], totalStock = 0) {
       const map = {};
-      if (rawMap && typeof rawMap === "object" && !Array.isArray(rawMap)) {
-        for (const [k, v] of Object.entries(rawMap)) { const sz = String(k || "").trim().toUpperCase(); if (sz) map[sz] = parseStockQty(v); }
-      }
+      if (rawMap && typeof rawMap === "object" && !Array.isArray(rawMap)) { for (const [k, v] of Object.entries(rawMap)) { const sz = String(k || "").trim().toUpperCase(); if (sz) map[sz] = parseStockQty(v); } }
       const tokens = parseSizesArray(sizeList);
-      if (tokens.length && !Object.keys(map).length) {
-        const total = parseStockQty(totalStock);
-        const base = Math.floor(total / tokens.length);
-        const rem = total - base * tokens.length;
-        tokens.forEach((sz, idx) => { map[sz] = base + (idx === 0 ? rem : 0); });
-      }
+      if (tokens.length && !Object.keys(map).length) { const total = parseStockQty(totalStock), base = Math.floor(total / tokens.length), rem = total - base * tokens.length; tokens.forEach((sz, idx) => { map[sz] = base + (idx === 0 ? rem : 0); }); }
       return map;
     }
     function getProductSizeStockMap(p) {
-      const meta = parseMetadataObject(p);
-      const local = catalogMetaMap[String(p?.id || "")] || {};
+      const meta = parseMetadataObject(p), local = catalogMetaMap[String(p?.id || "")] || {};
       const raw = (local?.size_stock && Object.keys(local.size_stock).length) ? local.size_stock : ((meta?.size_stock && Object.keys(meta.size_stock).length) ? meta.size_stock : (p?.size_stock || {}));
       return normalizeSizeStockMap(raw, p?.size, getProductStockValue(p));
     }
     function groupAdminProductsByArticle(rows) {
       const map = new Map();
       for (const r of (rows || [])) {
-        const key = normalizeAdminArticleKey(r);
-        if (!key) continue;
+        const key = normalizeAdminArticleKey(r); if (!key) continue;
         if (!map.has(key)) map.set(key, { ...r, article: String(r.article || r.sku || key).trim(), sku: String(r.sku || r.article || key).trim(), _sizesMap: new Map() });
-        const entry = map.get(key);
-        const qty = getProductStockValue(r);
-        const sizeMap = getProductSizeStockMap(r);
+        const entry = map.get(key), qty = getProductStockValue(r), sizeMap = getProductSizeStockMap(r);
         const allSizes = Object.keys(sizeMap).length ? Object.keys(sizeMap) : parseSizesArray(r.size);
-        for (const sz of allSizes) {
-          const szQty = Object.prototype.hasOwnProperty.call(sizeMap, sz) ? parseStockQty(sizeMap[sz]) : qty;
-          const prev = entry._sizesMap.get(sz);
-          entry._sizesMap.set(sz, prev === undefined ? szQty : Math.max(prev, szQty));
-        }
+        for (const sz of allSizes) { const szQty = Object.prototype.hasOwnProperty.call(sizeMap, sz) ? parseStockQty(sizeMap[sz]) : qty; const prev = entry._sizesMap.get(sz); entry._sizesMap.set(sz, prev === undefined ? szQty : Math.max(prev, szQty)); }
       }
-      return Array.from(map.values()).map(item => {
-        const sizes = Array.from(item._sizesMap.entries()).map(([size, qty]) => ({ size, qty }));
-        return { ...item, _sizes: sizes, size: sizes.length ? sizes.map(x => x.size).join(", ") : String(item.size || "").trim() };
-      });
+      return Array.from(map.values()).map(item => { const sizes = Array.from(item._sizesMap.entries()).map(([size, qty]) => ({ size, qty })); return { ...item, _sizes: sizes, size: sizes.length ? sizes.map(x => x.size).join(", ") : String(item.size || "").trim() }; });
     }
     function getOrderItemArticle(item, idx = 0) { return String(item?.article || item?.article_code || item?.sku || "").trim() || `ART-${idx + 1}`; }
     function getOrderItemUan(item, idx = 0) { return String(item?.uan_code || item?.uan || "").trim() || `UAN-${idx + 1}`; }
     function getOrderItemSize(item) { return String(item?.size || "").trim() || "-"; }
     function getOrderItemQty(item) { const q = Number(item?.qty ?? 1); return Number.isFinite(q) && q > 0 ? q : 1; }
 
-    /* ---------------- SMART MULTI-SELECT & DUPLICATE CLEANUP ---------------- */
+    /* ---------------- MULTI-SELECT & DUPLICATE CLEANUP ---------------- */
     function getGroupUnderlyingIds(groupItem) {
-      const artKey = normalizeAdminArticleKey(groupItem);
-      const nameKey = String(groupItem?.name || "").trim().toLowerCase();
-      const ids = adminProducts
-        .filter((row) => {
-          const rArt = normalizeAdminArticleKey(row);
-          const rName = String(row?.name || "").trim().toLowerCase();
-          return (artKey && rArt === artKey) || (!artKey && nameKey && rName === nameKey) || String(row.id) === String(groupItem.id);
-        })
-        .map((row) => String(row.id));
+      const artKey = normalizeAdminArticleKey(groupItem), nameKey = String(groupItem?.name || "").trim().toLowerCase();
+      const ids = adminProducts.filter((row) => { const rArt = normalizeAdminArticleKey(row), rName = String(row?.name || "").trim().toLowerCase(); return (artKey && rArt === artKey) || (!artKey && nameKey && rName === nameKey) || String(row.id) === String(groupItem.id); }).map((row) => String(row.id));
       return ids.length ? [...new Set(ids)] : [String(groupItem.id)];
     }
-
     function syncSelectionToolbar() {
-      const countEl = document.getElementById("selected-prod-count");
-      const delBtn = document.getElementById("delete-selected-btn");
-      const selectAllEl = document.getElementById("admin-select-all-products");
-      const count = selectedProductIds.size;
-
-      if (countEl) countEl.textContent = String(count);
-      if (delBtn) delBtn.disabled = count === 0;
-      if (selectAllEl) {
-        const allVisibleSelected =
-          lastVisibleProductGroupIds.length > 0 &&
-          lastVisibleProductGroupIds.every((id) => selectedProductIds.has(String(id)));
-        selectAllEl.checked = allVisibleSelected;
-        selectAllEl.indeterminate = count > 0 && !allVisibleSelected;
-      }
+      const countEl = document.getElementById("selected-prod-count"), delBtn = document.getElementById("delete-selected-btn"), selectAllEl = document.getElementById("admin-select-all-products"), count = selectedProductIds.size;
+      if (countEl) countEl.textContent = String(count); if (delBtn) delBtn.disabled = count === 0;
+      if (selectAllEl) { const allVisibleSelected = lastVisibleProductGroupIds.length > 0 && lastVisibleProductGroupIds.every((id) => selectedProductIds.has(String(id))); selectAllEl.checked = allVisibleSelected; selectAllEl.indeterminate = count > 0 && !allVisibleSelected; }
     }
-
     function toggleProductSelection(id, checked) {
-      const key = String(id);
-      const group = groupAdminProductsByArticle(adminProducts).find((p) => String(p.id) === key);
-      const targetIds = group ? getGroupUnderlyingIds(group) : [key];
-      targetIds.forEach((tid) => {
-        if (checked) selectedProductIds.add(String(tid));
-        else selectedProductIds.delete(String(tid));
-      });
+      const key = String(id), group = groupAdminProductsByArticle(adminProducts).find((p) => String(p.id) === key);
+      (group ? getGroupUnderlyingIds(group) : [key]).forEach((tid) => { if (checked) selectedProductIds.add(String(tid)); else selectedProductIds.delete(String(tid)); });
       syncSelectionToolbar();
     }
-
-    function toggleSelectAllVisibleProducts(checked) {
-      lastVisibleProductGroupIds.forEach((id) => {
-        if (checked) selectedProductIds.add(String(id));
-        else selectedProductIds.delete(String(id));
-      });
-      renderAdminProducts();
-    }
-
+    function toggleSelectAllVisibleProducts(checked) { lastVisibleProductGroupIds.forEach((id) => { if (checked) selectedProductIds.add(String(id)); else selectedProductIds.delete(String(id)); }); renderAdminProducts(); }
     async function deleteProductIdsInBatches(ids) {
       const uniqueIds = [...new Set((ids || []).map((x) => String(x)).filter(Boolean))];
       if (!uniqueIds.length) return { deletedCount: 0, error: null };
-
-      const chunkSize = 100;
-      for (let i = 0; i < uniqueIds.length; i += chunkSize) {
-        const chunk = uniqueIds.slice(i, i + chunkSize);
-        const { error } = await db.from("products").delete().in("id", chunk);
-        if (error) return { deletedCount: i, error };
-      }
-
+      for (let i = 0; i < uniqueIds.length; i += 100) { const { error } = await db.from("products").delete().in("id", uniqueIds.slice(i, i + 100)); if (error) return { deletedCount: i, error }; }
       const deletedSet = new Set(uniqueIds);
       adminProducts = adminProducts.filter((p) => !deletedSet.has(String(p.id)));
-      uniqueIds.forEach((id) => {
-        selectedProductIds.delete(id);
-        delete productStyleOverrides[id];
-        delete catalogMetaMap[id];
-      });
-      localStorage.setItem(STYLE_OVERRIDES_KEY, JSON.stringify(productStyleOverrides));
-      localStorage.setItem(CATALOG_META_KEY, JSON.stringify(catalogMetaMap));
-      writeCache(PRODUCTS_CACHE_KEY, adminProducts);
-
+      uniqueIds.forEach((id) => { selectedProductIds.delete(id); delete productStyleOverrides[id]; delete catalogMetaMap[id]; });
+      localStorage.setItem(STYLE_OVERRIDES_KEY, JSON.stringify(productStyleOverrides)); localStorage.setItem(CATALOG_META_KEY, JSON.stringify(catalogMetaMap)); writeCache(PRODUCTS_CACHE_KEY, adminProducts);
       return { deletedCount: uniqueIds.length, error: null };
     }
-
     async function deleteSelectedProducts() {
-      if (!isUnlocked) return lockAdminPanel();
-      const ids = [...selectedProductIds];
-      if (!ids.length) return showAdminToast("Pehle products select karein.", true);
-
-      const ok = await uiConfirm(`Delete ${ids.length} selected product row(s)?`);
-      if (!ok) return;
-
-      const btn = document.getElementById("delete-selected-btn");
-      if (btn) { btn.disabled = true; btn.textContent = "Deleting..."; }
-
+      if (!isUnlocked) return lockAdminPanel(); const ids = [...selectedProductIds]; if (!ids.length) return showAdminToast("Pehle products select karein.", true);
+      if (!(await uiConfirm(`Delete ${ids.length} selected product row(s)?`))) return;
+      const btn = document.getElementById("delete-selected-btn"); if (btn) { btn.disabled = true; btn.textContent = "Deleting..."; }
       const { deletedCount, error } = await deleteProductIdsInBatches(ids);
-      if (btn) {
-        btn.disabled = false;
-        btn.innerHTML = `Delete Selected (<span id="selected-prod-count">${selectedProductIds.size}</span>)`;
-      }
-
+      if (btn) { btn.disabled = false; btn.innerHTML = `Delete Selected (<span id="selected-prod-count">${selectedProductIds.size}</span>)`; }
       if (error) return showAdminToast("Bulk delete failed: " + error.message, true);
-      renderAdminProducts();
-      showAdminToast(`${deletedCount} product(s) deleted`);
+      renderAdminProducts(); showAdminToast(`${deletedCount} product(s) deleted`);
     }
-
     function getDuplicateProductIds(rows) {
-      const seen = new Set();
-      const dupIds = [];
-
-      for (const p of rows || []) {
-        const art = String(p?.article || "").trim().toUpperCase();
-        const sku = String(p?.sku || "").trim().toUpperCase();
-        const uan = String(p?.uan_code || "").trim().toUpperCase();
-        const name = String(p?.name || "").trim().toLowerCase();
-        const key = art || sku || uan || name;
-        if (!key) continue;
-
-        if (seen.has(key)) dupIds.push(String(p.id));
-        else seen.add(key);
-      }
+      const seen = new Set(), dupIds = [];
+      for (const p of rows || []) { const key = String(p?.article || "").trim().toUpperCase() || String(p?.sku || "").trim().toUpperCase() || String(p?.uan_code || "").trim().toUpperCase() || String(p?.name || "").trim().toLowerCase(); if (!key) continue; if (seen.has(key)) dupIds.push(String(p.id)); else seen.add(key); }
       return dupIds;
     }
-
     async function removeDuplicateProducts() {
-      if (!isUnlocked) return lockAdminPanel();
-      const dupIds = getDuplicateProductIds(adminProducts);
-      if (!dupIds.length) return showAdminToast("Koi duplicate product nahi mila.");
-
-      const ok = await uiConfirm(`Found ${dupIds.length} duplicate row(s). Keep first copy and delete duplicates?`);
-      if (!ok) return;
-
-      const btn = document.getElementById("remove-duplicates-btn");
-      if (btn) { btn.disabled = true; btn.textContent = "Cleaning..."; }
-
+      if (!isUnlocked) return lockAdminPanel(); const dupIds = getDuplicateProductIds(adminProducts); if (!dupIds.length) return showAdminToast("Koi duplicate product nahi mila.");
+      if (!(await uiConfirm(`Found ${dupIds.length} duplicate row(s). Keep first copy and delete duplicates?`))) return;
+      const btn = document.getElementById("remove-duplicates-btn"); if (btn) { btn.disabled = true; btn.textContent = "Cleaning..."; }
       const { deletedCount, error } = await deleteProductIdsInBatches(dupIds);
       if (btn) { btn.disabled = false; btn.textContent = "Remove Duplicates"; }
-
       if (error) return showAdminToast("Duplicate cleanup failed: " + error.message, true);
-      renderAdminProducts();
-      showAdminToast(`${deletedCount} duplicate(s) removed`);
+      renderAdminProducts(); showAdminToast(`${deletedCount} duplicate(s) removed`);
     }
 
-    /* ---------------- RESTORE-ONLY CLIENT SYNC (DB TRIGGER HANDLES DEDUCT) ---------------- */
     async function restoreOrderInventoryOnCancel(orderObj) {
       if (!orderObj || !Array.isArray(orderObj.items) || !orderObj.items.length) return;
-      const orderKey = String(orderObj.order_number || orderObj.id || "");
-      let changed = false;
-
+      const orderKey = String(orderObj.order_number || orderObj.id || ""); let changed = false;
       for (const item of orderObj.items) {
-        const qty = getOrderItemQty(item);
-        const sz = String(item?.size || "").trim().toUpperCase();
-        const artKey = String(item?.article || item?.article_code || item?.sku || "").trim().toUpperCase();
-        const prodId = item?.product_id || item?.id;
-
-        const matchingProds = adminProducts.filter((p) => {
-          if (prodId && String(p.id) === String(prodId)) return true;
-          return artKey && normalizeAdminArticleKey(p) === artKey;
-        });
-
+        const qty = getOrderItemQty(item), sz = String(item?.size || "").trim().toUpperCase(), artKey = String(item?.article || item?.article_code || item?.sku || "").trim().toUpperCase(), prodId = item?.product_id || item?.id;
+        const matchingProds = adminProducts.filter((p) => (prodId && String(p.id) === String(prodId)) || (artKey && normalizeAdminArticleKey(p) === artKey));
         for (const p of matchingProds) {
-          const sizeMap = getProductSizeStockMap(p);
-          const currentTotal = getProductStockValue(p);
-          let nextTotal = currentTotal + qty;
-
-          if (sz && Object.keys(sizeMap).length) {
-            const matchedKey = Object.keys(sizeMap).find((k) => k.toUpperCase() === sz) || sz;
-            sizeMap[matchedKey] = parseStockQty(sizeMap[matchedKey]) + qty;
-            nextTotal = Object.values(sizeMap).reduce((s, v) => s + parseStockQty(v), 0);
-          }
-
-          const merch = getProductMerchMeta(p);
-          saveProductMerchMeta(p.id, { ...merch, size_stock: sizeMap });
+          const sizeMap = getProductSizeStockMap(p); let nextTotal = getProductStockValue(p) + qty;
+          if (sz && Object.keys(sizeMap).length) { const matchedKey = Object.keys(sizeMap).find((k) => k.toUpperCase() === sz) || sz; sizeMap[matchedKey] = parseStockQty(sizeMap[matchedKey]) + qty; nextTotal = Object.values(sizeMap).reduce((s, v) => s + parseStockQty(v), 0); }
+          const merch = getProductMerchMeta(p); saveProductMerchMeta(p.id, { ...merch, size_stock: sizeMap });
           const mergedMeta = { ...parseMetadataObject(p), ...merch, size_stock: sizeMap };
-          p.stock = nextTotal; p.stock_qty = nextTotal; p.in_stock = nextTotal > 0; p.metadata = mergedMeta;
-          changed = true;
-
-          if (db && p.id !== undefined) {
-            try { await updateProductStockInDb(p.id, nextTotal, { metadata: mergedMeta }); } catch (_e) {}
-          }
+          p.stock = nextTotal; p.stock_qty = nextTotal; p.in_stock = nextTotal > 0; p.metadata = mergedMeta; changed = true;
+          if (db && p.id !== undefined) { try { await updateProductStockInDb(p.id, nextTotal, { metadata: mergedMeta }); } catch (_e) {} }
         }
       }
-
-      if (changed) {
-        writeCache(PRODUCTS_CACHE_KEY, adminProducts);
-        orderObj.stock_deducted = false;
-        if (db && orderKey) {
-          try { await db.from("orders").update({ stock_deducted: false }).eq("order_number", orderKey); } catch (_e) {}
-        }
-        if (isUnlocked) renderAdminProducts();
-      }
+      if (changed) { writeCache(PRODUCTS_CACHE_KEY, adminProducts); orderObj.stock_deducted = false; if (db && orderKey) { try { await db.from("orders").update({ stock_deducted: false }).eq("order_number", orderKey); } catch (_e) {} } if (isUnlocked) renderAdminProducts(); }
     }
 
     /* ---------------- COUPONS & FEES ---------------- */
     function readLocalCoupons() { try { const p = JSON.parse(localStorage.getItem(COUPONS_KEY) || "null"); return Array.isArray(p) ? p : [...DEFAULT_COUPONS]; } catch (_e) { return [...DEFAULT_COUPONS]; } }
     function readLocalFees() { try { return { ...DEFAULT_FEES, ...(JSON.parse(localStorage.getItem(FEES_KEY) || "{}")) }; } catch (_e) { return { ...DEFAULT_FEES }; } }
-    function syncFeesForm() {
-      const f = adminFees || DEFAULT_FEES;
-      const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = String(v ?? 0); };
-      setVal("fee-platform", f.platform_fee); setVal("fee-handling", f.handling_fee); setVal("fee-delivery", f.delivery_fee);
-      setVal("fee-free-delivery-above", f.free_delivery_above); setVal("fee-cod", f.cod_fee); setVal("fee-gst", f.gst_rate);
-      const chk = document.getElementById("fee-show-zero-as-free"); if (chk) chk.checked = f.show_zero_as_free !== false;
-    }
+    function syncFeesForm() { const f = adminFees || DEFAULT_FEES; const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = String(v ?? 0); }; setVal("fee-platform", f.platform_fee); setVal("fee-handling", f.handling_fee); setVal("fee-delivery", f.delivery_fee); setVal("fee-free-delivery-above", f.free_delivery_above); setVal("fee-cod", f.cod_fee); setVal("fee-gst", f.gst_rate); const chk = document.getElementById("fee-show-zero-as-free"); if (chk) chk.checked = f.show_zero_as_free !== false; }
     function resetFeesToDefault() { adminFees = { ...DEFAULT_FEES }; syncFeesForm(); showAdminToast("Default fees loaded"); }
     async function saveFeesConfig(e) {
-      e.preventDefault(); if (!isUnlocked) return lockAdminPanel();
-      const btn = document.getElementById("save-fees-btn"); if (btn) { btn.disabled = true; btn.textContent = "Saving..."; }
-      const nextFees = {
-        platform_fee: Math.max(0, Number(document.getElementById("fee-platform").value || 0)),
-        handling_fee: Math.max(0, Number(document.getElementById("fee-handling").value || 0)),
-        delivery_fee: Math.max(0, Number(document.getElementById("fee-delivery").value || 0)),
-        free_delivery_above: Math.max(0, Number(document.getElementById("fee-free-delivery-above").value || 0)),
-        cod_fee: Math.max(0, Number(document.getElementById("fee-cod").value || 0)),
-        gst_rate: Math.max(0, Math.min(40, Number(document.getElementById("fee-gst").value || 0))),
-        show_zero_as_free: Boolean(document.getElementById("fee-show-zero-as-free").checked),
-        updated_at: new Date().toISOString()
-      };
+      e.preventDefault(); if (!isUnlocked) return lockAdminPanel(); const btn = document.getElementById("save-fees-btn"); if (btn) { btn.disabled = true; btn.textContent = "Saving..."; }
+      const nextFees = { platform_fee: Math.max(0, Number(document.getElementById("fee-platform").value || 0)), handling_fee: Math.max(0, Number(document.getElementById("fee-handling").value || 0)), delivery_fee: Math.max(0, Number(document.getElementById("fee-delivery").value || 0)), free_delivery_above: Math.max(0, Number(document.getElementById("fee-free-delivery-above").value || 0)), cod_fee: Math.max(0, Number(document.getElementById("fee-cod").value || 0)), gst_rate: Math.max(0, Math.min(40, Number(document.getElementById("fee-gst").value || 0))), show_zero_as_free: Boolean(document.getElementById("fee-show-zero-as-free").checked), updated_at: new Date().toISOString() };
       adminFees = nextFees; localStorage.setItem(FEES_KEY, JSON.stringify(nextFees));
-      try { if (db) await db.from("store_settings").upsert({ key: "checkout_fees", value: nextFees }, { onConflict: "key" }); showAdminToast("Fees saved & synced!"); }
-      catch (_e) { showAdminToast("Fees saved locally"); }
-      finally { if (btn) { btn.disabled = false; btn.textContent = "Save Fees & Sync"; } }
+      try { if (db) await db.from("store_settings").upsert({ key: "checkout_fees", value: nextFees }, { onConflict: "key" }); showAdminToast("Fees saved & synced!"); } catch (_e) { showAdminToast("Fees saved locally"); } finally { if (btn) { btn.disabled = false; btn.textContent = "Save Fees & Sync"; } }
     }
     function syncCouponTypeHint() { const lbl = document.getElementById("c-value-label"); if (lbl) lbl.textContent = document.getElementById("c-type")?.value === "percent" ? "Discount Value (%) *" : "Discount Value (₹) *"; }
     function resetCouponForm() { document.getElementById("coupon-form")?.reset(); document.getElementById("c-active").checked = true; syncCouponTypeHint(); }
-    function editCoupon(code) {
-      const c = adminCoupons.find(x => String(x.code).toUpperCase() === String(code).toUpperCase()); if (!c) return;
-      document.getElementById("c-code").value = c.code; document.getElementById("c-type").value = c.type || "flat";
-      document.getElementById("c-value").value = c.value || 0; document.getElementById("c-min-order").value = c.min_order || 0;
-      document.getElementById("c-max-discount").value = c.max_discount || ""; document.getElementById("c-subtitle").value = c.subtitle || "";
-      document.getElementById("c-first-order").checked = Boolean(c.first_order_only); document.getElementById("c-active").checked = c.active !== false;
-      syncCouponTypeHint();
-    }
+    function editCoupon(code) { const c = adminCoupons.find(x => String(x.code).toUpperCase() === String(code).toUpperCase()); if (!c) return; document.getElementById("c-code").value = c.code; document.getElementById("c-type").value = c.type || "flat"; document.getElementById("c-value").value = c.value || 0; document.getElementById("c-min-order").value = c.min_order || 0; document.getElementById("c-max-discount").value = c.max_discount || ""; document.getElementById("c-subtitle").value = c.subtitle || ""; document.getElementById("c-first-order").checked = Boolean(c.first_order_only); document.getElementById("c-active").checked = c.active !== false; syncCouponTypeHint(); }
     async function saveCoupon(e) {
-      e.preventDefault(); if (!isUnlocked) return lockAdminPanel();
-      const btn = document.getElementById("save-coupon-btn"); if (btn) { btn.disabled = true; btn.textContent = "Saving..."; }
-      const code = String(document.getElementById("c-code").value || "").trim().toUpperCase();
-      if (!code) { if (btn) { btn.disabled = false; btn.textContent = "+ Save Coupon"; } return; }
-      const type = document.getElementById("c-type").value === "percent" ? "percent" : "flat";
-      const value = Math.max(0.01, Number(document.getElementById("c-value").value || 0));
-      const minOrder = Math.max(0, Number(document.getElementById("c-min-order").value || 0));
-      const maxDiscountRaw = document.getElementById("c-max-discount").value;
-      const maxDiscount = maxDiscountRaw !== "" ? Math.max(0, Number(maxDiscountRaw)) : (type === "flat" ? value : 0);
-      const firstOrderOnly = Boolean(document.getElementById("c-first-order").checked);
-      const active = Boolean(document.getElementById("c-active").checked);
-      const subtitle = String(document.getElementById("c-subtitle").value || "").trim() || (type === "percent" ? `${value}% off` : `₹${value} off`);
+      e.preventDefault(); if (!isUnlocked) return lockAdminPanel(); const btn = document.getElementById("save-coupon-btn"); if (btn) { btn.disabled = true; btn.textContent = "Saving..."; }
+      const code = String(document.getElementById("c-code").value || "").trim().toUpperCase(); if (!code) { if (btn) { btn.disabled = false; btn.textContent = "+ Save Coupon"; } return; }
+      const type = document.getElementById("c-type").value === "percent" ? "percent" : "flat", value = Math.max(0.01, Number(document.getElementById("c-value").value || 0)), minOrder = Math.max(0, Number(document.getElementById("c-min-order").value || 0)), maxDiscountRaw = document.getElementById("c-max-discount").value, maxDiscount = maxDiscountRaw !== "" ? Math.max(0, Number(maxDiscountRaw)) : (type === "flat" ? value : 0), firstOrderOnly = Boolean(document.getElementById("c-first-order").checked), active = Boolean(document.getElementById("c-active").checked), subtitle = String(document.getElementById("c-subtitle").value || "").trim() || (type === "percent" ? `${value}% off` : `₹${value} off`);
       const couponObj = { code, type, value, min_order: minOrder, max_discount: maxDiscount, subtitle, first_order_only: firstOrderOnly, active };
-      const idx = adminCoupons.findIndex(x => String(x.code).toUpperCase() === code);
-      if (idx >= 0) adminCoupons[idx] = couponObj; else adminCoupons.unshift(couponObj);
+      const idx = adminCoupons.findIndex(x => String(x.code).toUpperCase() === code); if (idx >= 0) adminCoupons[idx] = couponObj; else adminCoupons.unshift(couponObj);
       localStorage.setItem(COUPONS_KEY, JSON.stringify(adminCoupons)); renderAdminCoupons(); resetCouponForm();
-      try { if (db) await db.from("coupons").upsert(couponObj, { onConflict: "code" }); showAdminToast(`Coupon ${code} saved!`); }
-      catch (_e) { showAdminToast(`Coupon ${code} saved locally`); }
-      finally { if (btn) { btn.disabled = false; btn.textContent = "+ Save Coupon"; } }
+      try { if (db) await db.from("coupons").upsert(couponObj, { onConflict: "code" }); showAdminToast(`Coupon ${code} saved!`); } catch (_e) { showAdminToast(`Coupon ${code} saved locally`); } finally { if (btn) { btn.disabled = false; btn.textContent = "+ Save Coupon"; } }
     }
-    async function toggleCouponActive(code) {
-      if (!isUnlocked) return lockAdminPanel();
-      const c = adminCoupons.find(x => String(x.code).toUpperCase() === String(code).toUpperCase()); if (!c) return;
-      c.active = !c.active; localStorage.setItem(COUPONS_KEY, JSON.stringify(adminCoupons)); renderAdminCoupons();
-      try { if (db) await db.from("coupons").upsert(c, { onConflict: "code" }); } catch (_e) {}
-    }
-    async function deleteCoupon(code) {
-      if (!isUnlocked) return lockAdminPanel();
-      const ok = await uiConfirm(`Delete coupon ${code}?`);
-      if (!ok) return;
-      adminCoupons = adminCoupons.filter(x => String(x.code).toUpperCase() !== String(code).toUpperCase());
-      localStorage.setItem(COUPONS_KEY, JSON.stringify(adminCoupons)); renderAdminCoupons();
-      try { if (db) await db.from("coupons").delete().eq("code", code); } catch (_e) {}
-    }
+    async function toggleCouponActive(code) { if (!isUnlocked) return lockAdminPanel(); const c = adminCoupons.find(x => String(x.code).toUpperCase() === String(code).toUpperCase()); if (!c) return; c.active = !c.active; localStorage.setItem(COUPONS_KEY, JSON.stringify(adminCoupons)); renderAdminCoupons(); try { if (db) await db.from("coupons").upsert(c, { onConflict: "code" }); } catch (_e) {} }
+    async function deleteCoupon(code) { if (!isUnlocked) return lockAdminPanel(); if (!(await uiConfirm(`Delete coupon ${code}?`))) return; adminCoupons = adminCoupons.filter(x => String(x.code).toUpperCase() !== String(code).toUpperCase()); localStorage.setItem(COUPONS_KEY, JSON.stringify(adminCoupons)); renderAdminCoupons(); try { if (db) await db.from("coupons").delete().eq("code", code); } catch (_e) {} }
     function renderAdminCoupons() {
-      const box = document.getElementById("admin-coupons-list"); const countEl = document.getElementById("admin-coupon-count");
-      if (countEl) countEl.textContent = String(adminCoupons.length); if (!box) return;
+      const box = document.getElementById("admin-coupons-list"), countEl = document.getElementById("admin-coupon-count"); if (countEl) countEl.textContent = String(adminCoupons.length); if (!box) return;
       if (!adminCoupons.length) { box.innerHTML = `<p class="text-xs text-slate-500 col-span-full">No coupons created yet.</p>`; return; }
-      box.innerHTML = adminCoupons.map(c => {
-        const isActive = c.active !== false;
-        const discText = c.type === "percent" ? `${c.value}% OFF` : `₹${Number(c.value).toLocaleString("en-IN")} OFF`;
-        return `<div class="border border-slate-200 rounded-2xl p-3.5 bg-slate-50/80 flex flex-col justify-between gap-2.5"><div><div class="flex items-center justify-between gap-2"><span class="font-extrabold text-sm text-[#1d4ed8]">${escapeHtml(c.code)}</span><span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${isActive ? "bg-emerald-100 text-emerald-800" : "bg-slate-200 text-slate-600"}">${isActive ? "ACTIVE" : "PAUSED"}</span></div><div class="text-xs font-extrabold text-slate-900 mt-1">${escapeHtml(discText)}</div><div class="text-[11px] text-slate-600 mt-0.5">${escapeHtml(c.subtitle || "")}</div></div><div class="flex items-center gap-1.5 pt-1"><button type="button" onclick="editCoupon('${escapeHtml(c.code)}')" class="flex-1 py-1.5 rounded-xl bg-amber-400 text-slate-950 text-[11px] font-extrabold">Edit</button><button type="button" onclick="toggleCouponActive('${escapeHtml(c.code)}')" class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 text-[11px] font-bold">${isActive ? "Pause" : "Enable"}</button><button type="button" onclick="deleteCoupon('${escapeHtml(c.code)}')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 text-[11px] font-bold">Del</button></div></div>`;
-      }).join("");
+      box.innerHTML = adminCoupons.map(c => { const isActive = c.active !== false, discText = c.type === "percent" ? `${c.value}% OFF` : `₹${Number(c.value).toLocaleString("en-IN")} OFF`; return `<div class="border border-slate-200 rounded-2xl p-3.5 bg-slate-50/80 flex flex-col justify-between gap-2.5"><div><div class="flex items-center justify-between gap-2"><span class="font-extrabold text-sm text-[#1d4ed8]">${escapeHtml(c.code)}</span><span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${isActive ? "bg-emerald-100 text-emerald-800" : "bg-slate-200 text-slate-600"}">${isActive ? "ACTIVE" : "PAUSED"}</span></div><div class="text-xs font-extrabold text-slate-900 mt-1">${escapeHtml(discText)}</div><div class="text-[11px] text-slate-600 mt-0.5">${escapeHtml(c.subtitle || "")}</div></div><div class="flex items-center gap-1.5 pt-1"><button type="button" onclick="editCoupon('${escapeHtml(c.code)}')" class="flex-1 py-1.5 rounded-xl bg-amber-400 text-slate-950 text-[11px] font-extrabold">Edit</button><button type="button" onclick="toggleCouponActive('${escapeHtml(c.code)}')" class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 text-[11px] font-bold">${isActive ? "Pause" : "Enable"}</button><button type="button" onclick="deleteCoupon('${escapeHtml(c.code)}')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 text-[11px] font-bold">Del</button></div></div>`; }).join("");
     }
     async function loadCouponsAndFees(showToast = false) {
-      adminCoupons = readLocalCoupons(); adminFees = readLocalFees(); renderAdminCoupons(); syncFeesForm();
-      if (!db) return;
-      try {
-        const [{ data: cData }, { data: fData }] = await Promise.all([
-          db.from("coupons").select("*").order("code", { ascending: true }),
-          db.from("store_settings").select("*").eq("key", "checkout_fees").maybeSingle()
-        ]);
-        if (Array.isArray(cData) && cData.length) { adminCoupons = cData; localStorage.setItem(COUPONS_KEY, JSON.stringify(adminCoupons)); renderAdminCoupons(); }
-        if (fData?.value && typeof fData.value === "object") { adminFees = { ...DEFAULT_FEES, ...fData.value }; localStorage.setItem(FEES_KEY, JSON.stringify(adminFees)); syncFeesForm(); }
-        if (showToast) showAdminToast("Coupons & Fees synced!");
-      } catch (_e) {}
+      adminCoupons = readLocalCoupons(); adminFees = readLocalFees(); renderAdminCoupons(); syncFeesForm(); if (!db) return;
+      try { const [{ data: cData }, { data: fData }] = await Promise.all([db.from("coupons").select("*").order("code", { ascending: true }), db.from("store_settings").select("*").eq("key", "checkout_fees").maybeSingle()]); if (Array.isArray(cData) && cData.length) { adminCoupons = cData; localStorage.setItem(COUPONS_KEY, JSON.stringify(adminCoupons)); renderAdminCoupons(); } if (fData?.value && typeof fData.value === "object") { adminFees = { ...DEFAULT_FEES, ...fData.value }; localStorage.setItem(FEES_KEY, JSON.stringify(adminFees)); syncFeesForm(); } if (showToast) showAdminToast("Coupons & Fees synced!"); } catch (_e) {}
     }
 
     /* ---------------- RIDERS, ALERTS, PRODUCTS, ORDERS ---------------- */
     function getRiderPool() { return (typeof SUPABASE_CONFIG !== "undefined" && Array.isArray(SUPABASE_CONFIG.DELIVERY_RIDERS) && SUPABASE_CONFIG.DELIVERY_RIDERS.length) ? SUPABASE_CONFIG.DELIVERY_RIDERS : DEFAULT_RIDER_POOL; }
-    function getOrderRider(o) {
-      const meta = parseMetadataObject(o); const local = riderMetaMap[String(o?.order_number || "")] || {};
-      return { rider_name: String(o?.rider_name ?? meta?.rider_name ?? local?.rider_name ?? "").trim(), rider_phone: String(o?.rider_phone ?? meta?.rider_phone ?? local?.rider_phone ?? "").trim(), rider_vehicle: String(o?.rider_vehicle ?? meta?.rider_vehicle ?? local?.rider_vehicle ?? "").trim() };
-    }
-    function pickNextAutoRider() {
-      const pool = getRiderPool(); const cursor = Number(localStorage.getItem(RIDER_CURSOR_KEY) || "0") || 0;
-      const rider = pool[cursor % pool.length]; localStorage.setItem(RIDER_CURSOR_KEY, String((cursor + 1) % pool.length)); return rider;
-    }
+    function getOrderRider(o) { const meta = parseMetadataObject(o), local = riderMetaMap[String(o?.order_number || "")] || {}; return { rider_name: String(o?.rider_name ?? meta?.rider_name ?? local?.rider_name ?? "").trim(), rider_phone: String(o?.rider_phone ?? meta?.rider_phone ?? local?.rider_phone ?? "").trim(), rider_vehicle: String(o?.rider_vehicle ?? meta?.rider_vehicle ?? local?.rider_vehicle ?? "").trim() }; }
+    function pickNextAutoRider() { const pool = getRiderPool(), cursor = Number(localStorage.getItem(RIDER_CURSOR_KEY) || "0") || 0, rider = pool[cursor % pool.length]; localStorage.setItem(RIDER_CURSOR_KEY, String((cursor + 1) % pool.length)); return rider; }
     async function persistOrderRider(orderNumber, rider) {
       const key = String(orderNumber || ""); riderMetaMap[key] = { ...rider, assigned_at: Date.now() }; localStorage.setItem(RIDER_META_KEY, JSON.stringify(riderMetaMap));
-      const orderObj = adminOrders.find((o) => String(o.order_number) === key);
-      if (orderObj) Object.assign(orderObj, rider, { metadata: { ...parseMetadataObject(orderObj), ...rider } });
-      writeCache(ORDERS_CACHE_KEY, adminOrders);
-      if (!db || !key) return;
-      try {
-        let { error } = await db.from("orders").update({ rider_name: rider.rider_name, rider_phone: rider.rider_phone, rider_vehicle: rider.rider_vehicle }).eq("order_number", key);
-        if (error && /column|rider_/i.test(error.message || "")) await db.from("orders").update({ metadata: { ...(orderObj ? parseMetadataObject(orderObj) : {}), ...rider } }).eq("order_number", key);
-      } catch (_e) {}
+      const orderObj = adminOrders.find((o) => String(o.order_number) === key); if (orderObj) Object.assign(orderObj, rider, { metadata: { ...parseMetadataObject(orderObj), ...rider } });
+      writeCache(ORDERS_CACHE_KEY, adminOrders); if (!db || !key) return;
+      try { let { error } = await db.from("orders").update({ rider_name: rider.rider_name, rider_phone: rider.rider_phone, rider_vehicle: rider.rider_vehicle }).eq("order_number", key); if (error && /column|rider_/i.test(error.message || "")) await db.from("orders").update({ metadata: { ...(orderObj ? parseMetadataObject(orderObj) : {}), ...rider } }).eq("order_number", key); } catch (_e) {}
     }
     async function autoAssignRiderForOrder(orderNumber, silent = false) { if (!isUnlocked) return lockAdminPanel(); const rider = pickNextAutoRider(); await persistOrderRider(orderNumber, rider); closeAssignRiderModal(); renderAdminOrders(); if (!silent) showAdminToast(`Rider assigned: ${rider.rider_name}`); }
-    async function autoAssignAllUnassignedRiders() {
-      if (!isUnlocked) return lockAdminPanel();
-      const targets = adminOrders.filter((o) => o.order_status !== "Cancelled" && !getOrderRider(o).rider_name);
-      if (!targets.length) return showAdminToast("Sab active orders mein rider already assigned hai.");
-      for (const o of targets) await persistOrderRider(o.order_number, pickNextAutoRider());
-      renderAdminOrders(); showAdminToast(`${targets.length} orders ko auto rider assign ho gaya!`);
-    }
-    function openAssignRiderModal(orderNumber) {
-      if (!isUnlocked) return lockAdminPanel(); const o = adminOrders.find((x) => String(x.order_number) === String(orderNumber)); if (!o) return;
-      const r = getOrderRider(o); document.getElementById("ar-order-no").value = o.order_number; document.getElementById("ar-order-label").textContent = `Order: ${o.order_number}`;
-      document.getElementById("ar-name").value = r.rider_name; document.getElementById("ar-phone").value = r.rider_phone; document.getElementById("ar-vehicle").value = r.rider_vehicle;
-      document.getElementById("assign-rider-modal").classList.remove("hidden");
-    }
+    async function autoAssignAllUnassignedRiders() { if (!isUnlocked) return lockAdminPanel(); const targets = adminOrders.filter((o) => o.order_status !== "Cancelled" && !getOrderRider(o).rider_name); if (!targets.length) return showAdminToast("Sab active orders mein rider already assigned hai."); for (const o of targets) await persistOrderRider(o.order_number, pickNextAutoRider()); renderAdminOrders(); showAdminToast(`${targets.length} orders ko auto rider assign ho gaya!`); }
+    function openAssignRiderModal(orderNumber) { if (!isUnlocked) return lockAdminPanel(); const o = adminOrders.find((x) => String(x.order_number) === String(orderNumber)); if (!o) return; const r = getOrderRider(o); document.getElementById("ar-order-no").value = o.order_number; document.getElementById("ar-order-label").textContent = `Order: ${o.order_number}`; document.getElementById("ar-name").value = r.rider_name; document.getElementById("ar-phone").value = r.rider_phone; document.getElementById("ar-vehicle").value = r.rider_vehicle; document.getElementById("assign-rider-modal").classList.remove("hidden"); }
     function closeAssignRiderModal() { document.getElementById("assign-rider-modal")?.classList.add("hidden"); }
-    async function saveManualRiderAssignment(e) {
-      e.preventDefault(); if (!isUnlocked) return lockAdminPanel();
-      await persistOrderRider(document.getElementById("ar-order-no").value, { rider_name: document.getElementById("ar-name").value.trim(), rider_phone: document.getElementById("ar-phone").value.trim(), rider_vehicle: document.getElementById("ar-vehicle").value.trim() || "Bike" });
-      closeAssignRiderModal(); renderAdminOrders(); showAdminToast("Rider updated!");
-    }
+    async function saveManualRiderAssignment(e) { e.preventDefault(); if (!isUnlocked) return lockAdminPanel(); await persistOrderRider(document.getElementById("ar-order-no").value, { rider_name: document.getElementById("ar-name").value.trim(), rider_phone: document.getElementById("ar-phone").value.trim(), rider_vehicle: document.getElementById("ar-vehicle").value.trim() || "Bike" }); closeAssignRiderModal(); renderAdminOrders(); showAdminToast("Rider updated!"); }
 
-    function orderAlertKey(o) { return `${String(o?.order_number || o?.id || "")}:${o?.order_status === "Pending Payment" ? "PENDING" : "ACTIVE"}`; }
+    function orderAlertKey(o) { return `${String(o?.order_number || o?.id || "")}:${isUpiVerificationPending(o) ? "UPI_WAIT" : "ACTIVE"}`; }
     function nextAlertSeq() { const n = Number(localStorage.getItem(ALERT_SEQ_KEY) || "0") + 1; localStorage.setItem(ALERT_SEQ_KEY, String(n)); return n; }
     function unlockAudioContext() { try { const Ctx = window.AudioContext || window.webkitAudioContext; if (!Ctx) return; if (!audioCtx) audioCtx = new Ctx(); if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {}); } catch (_e) {} }
-    function playSingleAlertChime() {
-      if (!alertSoundEnabled) return;
-      try {
-        unlockAudioContext(); if (!audioCtx) return; const now = audioCtx.currentTime;
-        [880, 1174.66, 880].forEach((freq, idx) => {
-          const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
-          osc.type = "triangle"; osc.frequency.setValueAtTime(freq, now + idx * 0.11);
-          gain.gain.setValueAtTime(0.001, now + idx * 0.11); gain.gain.exponentialRampToValueAtTime(0.28, now + idx * 0.11 + 0.02); gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.11 + 0.24);
-          osc.connect(gain); gain.connect(audioCtx.destination); osc.start(now + idx * 0.11); osc.stop(now + idx * 0.11 + 0.26);
-        });
-      } catch (_e) {}
-    }
+    function playSingleAlertChime() { if (!alertSoundEnabled) return; try { unlockAudioContext(); if (!audioCtx) return; const now = audioCtx.currentTime; [880, 1174.66, 880].forEach((freq, idx) => { const osc = audioCtx.createOscillator(), gain = audioCtx.createGain(); osc.type = "triangle"; osc.frequency.setValueAtTime(freq, now + idx * 0.11); gain.gain.setValueAtTime(0.001, now + idx * 0.11); gain.gain.exponentialRampToValueAtTime(0.28, now + idx * 0.11 + 0.02); gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.11 + 0.24); osc.connect(gain); gain.connect(audioCtx.destination); osc.start(now + idx * 0.11); osc.stop(now + idx * 0.11 + 0.26); }); } catch (_e) {} }
     function playOrderAlertThreeTimes() { soundRepeatTimers.forEach(t => clearTimeout(t)); soundRepeatTimers = []; for (let i = 0; i < 3; i++) soundRepeatTimers.push(setTimeout(() => playSingleAlertChime(), i * 950)); }
     function syncSoundToggleBtn() { const btn = document.getElementById("sound-toggle-btn"); if (!btn) return; btn.textContent = alertSoundEnabled ? "Sound: ON" : "Sound: OFF"; btn.className = alertSoundEnabled ? "px-2.5 py-1 rounded-full bg-emerald-400 text-slate-950 text-[10px] font-extrabold shrink-0" : "px-2.5 py-1 rounded-full bg-white/20 text-white text-[10px] font-extrabold shrink-0"; }
     function toggleAlertSound() { alertSoundEnabled = !alertSoundEnabled; localStorage.setItem(ALERT_SOUND_KEY, alertSoundEnabled ? "1" : "0"); syncSoundToggleBtn(); if (alertSoundEnabled) { unlockAudioContext(); playSingleAlertChime(); } }
     function dismissOrderAlert() { clearTimeout(alertHideTimer); document.getElementById("order-alert-banner")?.classList.add("hidden"); }
     function triggerOrderReceivedAlert(orderObj, options = {}) {
-      const items = Array.isArray(orderObj?.items) ? orderObj.items : []; const firstItem = items[0] || {};
-      const totalQty = items.reduce((s, i) => s + getOrderItemQty(i), 0) || 1;
-      const totalMrp = items.reduce((s, i) => s + Number(i?.mrp || i?.price || 0) * getOrderItemQty(i), 0) || Number(orderObj?.total_amount || 0);
+      const items = Array.isArray(orderObj?.items) ? orderObj.items : [], firstItem = items[0] || {};
+      const totalQty = items.reduce((s, i) => s + getOrderItemQty(i), 0) || 1, totalMrp = items.reduce((s, i) => s + Number(i?.mrp || i?.price || 0) * getOrderItemQty(i), 0) || Number(orderObj?.total_amount || 0);
       document.getElementById("alert-order-seq").textContent = `#${Number(options.seq) || nextAlertSeq()} ORDER RECEIVED`;
       document.getElementById("alert-order-no").textContent = orderObj?.order_number || "EBUY-139996";
       document.getElementById("alert-cust-name").textContent = orderObj?.customer_name || "Customer";
@@ -1242,7 +1076,7 @@
       if (newOrder.order_status !== "Cancelled" && !getOrderRider(newOrder).rider_name) await persistOrderRider(newOrder.order_number, pickNextAutoRider());
       else writeCache(ORDERS_CACHE_KEY, adminOrders);
       if (isUnlocked) { renderAdminOrders(); buildCustomersFromOrdersAndDb(adminCustomers); renderAdminCustomers(); loadAdminProducts(false); }
-      if (source === "realtime" || newOrder.order_status === "Placed" || newOrder.order_status === "Pending Payment") triggerOrderReceivedAlert(newOrder);
+      if (source === "realtime" || newOrder.order_status === "Placed" || isUpiVerificationPending(newOrder)) triggerOrderReceivedAlert(newOrder);
     }
 
     function startOrdersSyncFallback() {
@@ -1250,28 +1084,26 @@
       ordersPollTimer = setInterval(async () => {
         if (!isUnlocked || !db) return;
         try {
-          const { data, error } = await db.from("orders").select(ORDER_SELECT_COLS).order("created_at", { ascending: false }).limit(15);
+          const { data, error } = await db.from("orders").select(ORDER_SELECT_COLS).order("created_at", { ascending: false }).limit(20);
           if (error || !Array.isArray(data) || !data.length) return;
-          const latest = data[0];
-          const isBrandNew = !seenOrderSet.has(orderAlertKey(latest));
-          if (String(latest.order_number || "") !== String(adminOrders[0]?.order_number || "") || data.length !== adminOrders.length) {
-            adminOrders = data; writeCache(ORDERS_CACHE_KEY, adminOrders); renderAdminOrders(); buildCustomersFromOrdersAndDb(adminCustomers); renderAdminCustomers();
-          }
+          const latest = data[0], isBrandNew = !seenOrderSet.has(orderAlertKey(latest));
+          if (String(latest.order_number || "") !== String(adminOrders[0]?.order_number || "") || data.length !== adminOrders.length) { adminOrders = data; writeCache(ORDERS_CACHE_KEY, adminOrders); renderAdminOrders(); buildCustomersFromOrdersAndDb(adminCustomers); renderAdminCustomers(); }
           if (isBrandNew) handleIncomingOrder(latest, "poll");
         } catch (_e) {}
       }, 5000);
     }
     function stopOrdersSyncFallback() { if (ordersPollTimer) { clearInterval(ordersPollTimer); ordersPollTimer = null; } if (realtimeRetryTimer) { clearTimeout(realtimeRetryTimer); realtimeRetryTimer = null; } }
     function subscribeOrdersRealtime() {
-      if (!db || !isUnlocked) return;
-      startOrdersSyncFallback();
+      if (!db || !isUnlocked) return; startOrdersSyncFallback();
       if (ordersRealtimeChannel) { try { db.removeChannel(ordersRealtimeChannel); } catch (_e) {} ordersRealtimeChannel = null; }
       ordersRealtimeChannel = db.channel("ebuy-admin-orders-realtime-" + Date.now())
         .on("postgres_changes", { event: "INSERT", schema: "public", table: "orders" }, (p) => handleIncomingOrder(p?.new, "realtime"))
         .on("postgres_changes", { event: "UPDATE", schema: "public", table: "orders" }, (p) => {
           const next = p?.new, prev = p?.old;
-          if (next?.order_status === "Placed" && prev?.order_status !== "Placed") { seenOrderSet.delete(`${next.order_number}:PENDING`); handleIncomingOrder(next, "realtime"); }
+          if (next?.order_status === "Placed" && prev?.order_status !== "Placed") { seenOrderSet.delete(`${next.order_number}:UPI_WAIT`); handleIncomingOrder(next, "realtime"); }
           else if (next?.order_status === "Cancelled" && prev?.order_status !== "Cancelled") { restoreOrderInventoryOnCancel(next); }
+          adminOrders = adminOrders.map(o => String(o.order_number) === String(next?.order_number) ? { ...o, ...next } : o);
+          writeCache(ORDERS_CACHE_KEY, adminOrders); renderAdminOrders();
         })
         .subscribe((status) => { if ((status === "CHANNEL_ERROR" || status === "TIMED_OUT") && isUnlocked) { clearTimeout(realtimeRetryTimer); realtimeRetryTimer = setTimeout(() => subscribeOrdersRealtime(), 4000); } });
     }
@@ -1279,195 +1111,76 @@
     function readCache(key) { try { const p = JSON.parse(sessionStorage.getItem(key) || "null"); return p && Array.isArray(p.data) ? { data: p.data, ts: Number(p.ts || 0) } : null; } catch (_e) { return null; } }
     function writeCache(key, data) { try { sessionStorage.setItem(key, JSON.stringify({ ts: Date.now(), data })); } catch (_e) {} }
     function parseMetadataObject(o) { if (!o?.metadata) return {}; if (typeof o.metadata === "object") return o.metadata; try { return JSON.parse(o.metadata); } catch (_e) { return {}; } }
-    function formatExpectedDate(val) { if (!val) return ""; const d = new Date(val); return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }); }
     function toDateInputValue(val) { if (!val) return ""; const d = new Date(val); if (Number.isNaN(d.getTime())) return ""; return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
 
     async function updateEstimatedDeliveryDate(orderNumber, dateStr, inputEl) {
-      if (!isUnlocked) return lockAdminPanel();
-      const o = adminOrders.find((x) => String(x.order_number) === String(orderNumber)); if (!o) return;
-      const prev = o.expected_delivery_at || ""; const nextIso = dateStr ? new Date(`${dateStr}T18:00:00`).toISOString() : null;
-      o.expected_delivery_at = nextIso; writeCache(ORDERS_CACHE_KEY, adminOrders); renderAdminOrders();
-      if (inputEl) inputEl.disabled = true;
-      try { const { error } = await db.from("orders").update({ expected_delivery_at: nextIso }).eq("order_number", orderNumber); if (error) throw error; showAdminToast("Est. delivery saved"); }
-      catch (_e) { o.expected_delivery_at = prev; renderAdminOrders(); showAdminToast("Save failed", true); }
-      finally { if (inputEl) inputEl.disabled = false; }
+      if (!isUnlocked) return lockAdminPanel(); const o = adminOrders.find((x) => String(x.order_number) === String(orderNumber)); if (!o) return;
+      const prev = o.expected_delivery_at || "", nextIso = dateStr ? new Date(`${dateStr}T18:00:00`).toISOString() : null;
+      o.expected_delivery_at = nextIso; writeCache(ORDERS_CACHE_KEY, adminOrders); renderAdminOrders(); if (inputEl) inputEl.disabled = true;
+      try { const { error } = await db.from("orders").update({ expected_delivery_at: nextIso }).eq("order_number", orderNumber); if (error) throw error; showAdminToast("Est. delivery saved"); } catch (_e) { o.expected_delivery_at = prev; renderAdminOrders(); showAdminToast("Save failed", true); } finally { if (inputEl) inputEl.disabled = false; }
     }
 
-    function getProductMerchMeta(p) {
-      const meta = parseMetadataObject(p); const local = catalogMetaMap[String(p.id)] || {};
-      return {
-        best_seller: Boolean(p?.is_best_seller ?? p?.best_seller ?? meta?.best_seller ?? local?.best_seller ?? false),
-        special_discount: Number(p?.special_discount ?? meta?.special_discount ?? local?.special_discount ?? 0) || 0,
-        admin_rating: Number(p?.admin_rating ?? meta?.admin_rating ?? local?.admin_rating ?? 0) || 0,
-        admin_comment: String(p?.admin_comment ?? meta?.admin_comment ?? local?.admin_comment ?? "").trim(),
-        size_stock: normalizeSizeStockMap((local?.size_stock && Object.keys(local.size_stock).length) ? local.size_stock : (meta?.size_stock || p?.size_stock || {}), p?.size, getProductStockValue(p))
-      };
-    }
-    function saveProductMerchMeta(productId, merchMeta) {
-      const prev = catalogMetaMap[String(productId)] || {};
-      catalogMetaMap[String(productId)] = { ...prev, best_seller: Boolean(merchMeta.best_seller), special_discount: Math.max(0, Math.min(95, Number(merchMeta.special_discount || 0))), admin_rating: Math.max(0, Math.min(5, Number(merchMeta.admin_rating || 0))), admin_comment: String(merchMeta.admin_comment || "").trim(), size_stock: normalizeSizeStockMap(merchMeta.size_stock ?? prev.size_stock ?? {}), updated_at: Date.now() };
-      localStorage.setItem(CATALOG_META_KEY, JSON.stringify(catalogMetaMap));
-    }
+    function getProductMerchMeta(p) { const meta = parseMetadataObject(p), local = catalogMetaMap[String(p.id)] || {}; return { best_seller: Boolean(p?.is_best_seller ?? p?.best_seller ?? meta?.best_seller ?? local?.best_seller ?? false), special_discount: Number(p?.special_discount ?? meta?.special_discount ?? local?.special_discount ?? 0) || 0, admin_rating: Number(p?.admin_rating ?? meta?.admin_rating ?? local?.admin_rating ?? 0) || 0, admin_comment: String(p?.admin_comment ?? meta?.admin_comment ?? local?.admin_comment ?? "").trim(), size_stock: normalizeSizeStockMap((local?.size_stock && Object.keys(local.size_stock).length) ? local.size_stock : (meta?.size_stock || p?.size_stock || {}), p?.size, getProductStockValue(p)) }; }
+    function saveProductMerchMeta(productId, merchMeta) { const prev = catalogMetaMap[String(productId)] || {}; catalogMetaMap[String(productId)] = { ...prev, best_seller: Boolean(merchMeta.best_seller), special_discount: Math.max(0, Math.min(95, Number(merchMeta.special_discount || 0))), admin_rating: Math.max(0, Math.min(5, Number(merchMeta.admin_rating || 0))), admin_comment: String(merchMeta.admin_comment || "").trim(), size_stock: normalizeSizeStockMap(merchMeta.size_stock ?? prev.size_stock ?? {}), updated_at: Date.now() }; localStorage.setItem(CATALOG_META_KEY, JSON.stringify(catalogMetaMap)); }
 
     function compressImageToDataUrl(file, maxSize = 900, quality = 0.82) {
       return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const img = new Image();
-          img.onload = () => {
-            let { width, height } = img;
-            if (width > maxSize || height > maxSize) { if (width > height) { height = Math.round((height * maxSize) / width); width = maxSize; } else { width = Math.round((width * maxSize) / height); height = maxSize; } }
-            const canvas = document.createElement("canvas"); canvas.width = width; canvas.height = height;
-            canvas.getContext("2d").drawImage(img, 0, 0, width, height); resolve(canvas.toDataURL("image/jpeg", quality));
-          };
-          img.onerror = reject; img.src = reader.result;
-        };
-        reader.onerror = reject; reader.readAsDataURL(file);
+        const reader = new FileReader(); reader.onload = () => { const img = new Image(); img.onload = () => { let { width, height } = img; if (width > maxSize || height > maxSize) { if (width > height) { height = Math.round((height * maxSize) / width); width = maxSize; } else { width = Math.round((width * maxSize) / height); height = maxSize; } } const canvas = document.createElement("canvas"); canvas.width = width; canvas.height = height; canvas.getContext("2d").drawImage(img, 0, 0, width, height); resolve(canvas.toDataURL("image/jpeg", quality)); }; img.onerror = reject; img.src = reader.result; }; reader.onerror = reject; reader.readAsDataURL(file);
       });
     }
-
     async function handlePhotoUpload(inputEl, targetInputId, btnId, onDone) {
       if (!isUnlocked) return lockAdminPanel(); const file = inputEl?.files?.[0]; if (!file) return;
-      const btn = document.getElementById(btnId), target = document.getElementById(targetInputId);
-      if (btn) { btn.disabled = true; btn.textContent = "Uploading..."; }
+      const btn = document.getElementById(btnId), target = document.getElementById(targetInputId); if (btn) { btn.disabled = true; btn.textContent = "Uploading..."; }
       try {
-        const compressedUrl = await compressImageToDataUrl(file);
-        let finalUrl = compressedUrl;
-        if (db?.storage) {
-          const blob = await (await fetch(compressedUrl)).blob();
-          const path = `products/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`;
-          const { error } = await db.storage.from("product-images").upload(path, blob, { contentType: "image/jpeg", upsert: true });
-          if (!error) { const { data: pub } = db.storage.from("product-images").getPublicUrl(path); if (pub?.publicUrl) finalUrl = pub.publicUrl; }
-        }
+        const compressedUrl = await compressImageToDataUrl(file); let finalUrl = compressedUrl;
+        if (db?.storage) { const blob = await (await fetch(compressedUrl)).blob(); const path = `products/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`; const { error } = await db.storage.from("product-images").upload(path, blob, { contentType: "image/jpeg", upsert: true }); if (!error) { const { data: pub } = db.storage.from("product-images").getPublicUrl(path); if (pub?.publicUrl) finalUrl = pub.publicUrl; } }
         if (target) target.value = finalUrl; if (typeof onDone === "function") onDone(); showAdminToast("Photo ready!");
-      } catch (_e) { showAdminToast("Upload failed", true); }
-      finally { inputEl.value = ""; if (btn) { btn.disabled = false; btn.textContent = "Upload Photo"; } }
+      } catch (_e) { showAdminToast("Upload failed", true); } finally { inputEl.value = ""; if (btn) { btn.disabled = false; btn.textContent = "Upload Photo"; } }
     }
 
     function getProductStyle(p) { const local = productStyleOverrides[String(p.id)] || {}; return { styleClass: local.styleClass || "", styleCss: local.styleCss || "", badge: local.badge || "" }; }
-    function renderEditSizeRows(rows = []) {
-      const container = document.getElementById("ep-size-rows"); if (!container) return;
-      const list = Array.isArray(rows) && rows.length ? rows : [{ size: "", stock_qty: 1 }];
-      container.innerHTML = list.map(r => `<div class="ep-size-row flex items-center gap-2"><input type="text" value="${escapeHtml(r.size ?? "")}" oninput="handleSmartSizeRowInput(this)" class="ep-row-size flex-1 px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" /><input type="number" min="0" step="1" data-auto-qty="0" value="${parseStockQty(r.stock_qty ?? r.qty ?? 0)}" oninput="syncSizeFieldsFromRows()" class="ep-row-stock w-24 px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" /><button type="button" onclick="removeEditSizeRow(this)" class="px-2.5 py-2 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 font-extrabold text-xs">&times;</button></div>`).join("");
-      syncSizeFieldsFromRows();
-    }
-    function handleSmartSizeRowInput(sizeInput) {
-      const row = sizeInput?.closest(".ep-size-row"); const qtyInput = row?.querySelector(".ep-row-stock");
-      const m = String(sizeInput?.value || "").trim().match(/^([A-Za-z0-9.\-\s]+?)\s*[:=]\s*(\d+)$/);
-      if (m && qtyInput) { sizeInput.value = m[1].trim().toUpperCase(); qtyInput.value = String(parseStockQty(m[2])); }
-      syncSizeFieldsFromRows();
-    }
-    function addEditSizeRow(sizeVal = "", stockVal = 1) {
-      const container = document.getElementById("ep-size-rows"); if (!container) return;
-      const row = document.createElement("div"); row.className = "ep-size-row flex items-center gap-2";
-      row.innerHTML = `<input type="text" value="${escapeHtml(sizeVal)}" oninput="handleSmartSizeRowInput(this)" class="ep-row-size flex-1 px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" /><input type="number" min="0" step="1" value="${parseStockQty(stockVal)}" oninput="syncSizeFieldsFromRows()" class="ep-row-stock w-24 px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" /><button type="button" onclick="removeEditSizeRow(this)" class="px-2.5 py-2 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 font-extrabold text-xs">&times;</button>`;
-      container.appendChild(row); syncSizeFieldsFromRows();
-    }
-    function removeEditSizeRow(btn) { const c = document.getElementById("ep-size-rows"); if (!c) return; if (c.querySelectorAll(".ep-size-row").length <= 1) return; btn?.closest(".ep-size-row")?.remove(); syncSizeFieldsFromRows(); }
-    function collectSizeRowsMap() {
-      const map = {};
-      document.querySelectorAll("#ep-size-rows .ep-size-row").forEach(r => { const sz = String(r.querySelector(".ep-row-size")?.value || "").trim().toUpperCase(); if (sz) map[sz] = parseStockQty(r.querySelector(".ep-row-stock")?.value); });
-      return map;
-    }
-    function syncSizeFieldsFromRows() {
-      const map = collectSizeRowsMap(); const sizes = Object.keys(map);
-      const total = sizes.reduce((s, k) => s + parseStockQty(map[k]), 0);
-      const sEl = document.getElementById("ep-size"), qEl = document.getElementById("ep-stock");
-      if (sEl) sEl.value = sizes.join(", "); if (qEl) qEl.value = String(total);
-    }
+    function renderEditSizeRows(rows = []) { const container = document.getElementById("ep-size-rows"); if (!container) return; const list = Array.isArray(rows) && rows.length ? rows : [{ size: "", stock_qty: 1 }]; container.innerHTML = list.map(r => `<div class="ep-size-row flex items-center gap-2"><input type="text" value="${escapeHtml(r.size ?? "")}" oninput="handleSmartSizeRowInput(this)" class="ep-row-size flex-1 px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" /><input type="number" min="0" step="1" data-auto-qty="0" value="${parseStockQty(r.stock_qty ?? r.qty ?? 0)}" oninput="syncSizeFieldsFromRows()" class="ep-row-stock w-24 px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" /><button type="button" onclick="removeEditSizeRow(this)" class="px-2.5 py-2 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 font-extrabold text-xs">&times;</button></div>`).join(""); syncSizeFieldsFromRows(); }
+    function handleSmartSizeRowInput(sizeInput) { const row = sizeInput?.closest(".ep-size-row"), qtyInput = row?.querySelector(".ep-row-stock"), m = String(sizeInput?.value || "").trim().match(/^([A-Za-z0-9.\-\s]+?)\s*[:=]\s*(\d+)$/); if (m && qtyInput) { sizeInput.value = m[1].trim().toUpperCase(); qtyInput.value = String(parseStockQty(m[2])); } syncSizeFieldsFromRows(); }
+    function addEditSizeRow(sizeVal = "", stockVal = 1) { const container = document.getElementById("ep-size-rows"); if (!container) return; const row = document.createElement("div"); row.className = "ep-size-row flex items-center gap-2"; row.innerHTML = `<input type="text" value="${escapeHtml(sizeVal)}" oninput="handleSmartSizeRowInput(this)" class="ep-row-size flex-1 px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" /><input type="number" min="0" step="1" value="${parseStockQty(stockVal)}" oninput="syncSizeFieldsFromRows()" class="ep-row-stock w-24 px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#2874f0]" /><button type="button" onclick="removeEditSizeRow(this)" class="px-2.5 py-2 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 font-extrabold text-xs">&times;</button>`; container.appendChild(row); syncSizeFieldsFromRows(); }
+    function removeEditSizeRow(btn) { const c = document.getElementById("ep-size-rows"); if (!c || c.querySelectorAll(".ep-size-row").length <= 1) return; btn?.closest(".ep-size-row")?.remove(); syncSizeFieldsFromRows(); }
+    function collectSizeRowsMap() { const map = {}; document.querySelectorAll("#ep-size-rows .ep-size-row").forEach(r => { const sz = String(r.querySelector(".ep-row-size")?.value || "").trim().toUpperCase(); if (sz) map[sz] = parseStockQty(r.querySelector(".ep-row-stock")?.value); }); return map; }
+    function syncSizeFieldsFromRows() { const map = collectSizeRowsMap(), sizes = Object.keys(map), total = sizes.reduce((s, k) => s + parseStockQty(map[k]), 0), sEl = document.getElementById("ep-size"), qEl = document.getElementById("ep-stock"); if (sEl) sEl.value = sizes.join(", "); if (qEl) qEl.value = String(total); }
 
     function openEditProductModal(id) {
-      if (!isUnlocked) return lockAdminPanel();
-      const p = adminProducts.find(item => String(item.id) === String(id)); if (!p) return;
+      if (!isUnlocked) return lockAdminPanel(); const p = adminProducts.find(item => String(item.id) === String(id)); if (!p) return;
       const st = getProductStyle(p), merch = getProductMerchMeta(p), stockVal = getProductStockValue(p);
       document.getElementById("ep-id").value = p.id; document.getElementById("ep-name").value = p.name || ""; document.getElementById("ep-category").value = p.category || "General";
       document.getElementById("ep-uan").value = p.uan_code || ""; document.getElementById("ep-sku").value = p.sku || ""; document.getElementById("ep-article").value = p.article || "";
       document.getElementById("ep-size").value = p.size || ""; document.getElementById("ep-stock").value = String(stockVal);
-      const keys = parseSizesArray(p.size);
-      renderEditSizeRows(keys.length ? keys.map(sz => ({ size: sz, stock_qty: Object.prototype.hasOwnProperty.call(merch.size_stock, sz) ? parseStockQty(merch.size_stock[sz]) : 0 })) : [{ size: String(p.size || "").trim(), stock_qty: stockVal }]);
+      const keys = parseSizesArray(p.size); renderEditSizeRows(keys.length ? keys.map(sz => ({ size: sz, stock_qty: Object.prototype.hasOwnProperty.call(merch.size_stock, sz) ? parseStockQty(merch.size_stock[sz]) : 0 })) : [{ size: String(p.size || "").trim(), stock_qty: stockVal }]);
       document.getElementById("ep-mrp").value = Number(p.mrp || p.price || 0); document.getElementById("ep-price").value = Number(p.price || 0);
-      document.getElementById("ep-bestseller").checked = merch.best_seller; document.getElementById("ep-special-discount").value = merch.special_discount || "";
-      document.getElementById("ep-admin-rating").value = merch.admin_rating || ""; document.getElementById("ep-admin-comment").value = merch.admin_comment || "";
+      document.getElementById("ep-bestseller").checked = merch.best_seller; document.getElementById("ep-special-discount").value = merch.special_discount || ""; document.getElementById("ep-admin-rating").value = merch.admin_rating || ""; document.getElementById("ep-admin-comment").value = merch.admin_comment || "";
       document.getElementById("ep-image").value = p.image_url || ""; document.getElementById("ep-style-class").value = st.styleClass; document.getElementById("ep-badge").value = st.badge; document.getElementById("ep-style-css").value = st.styleCss;
       syncEditProductPreview(); document.getElementById("edit-product-modal").classList.remove("hidden");
     }
     function closeEditProductModal() { document.getElementById("edit-product-modal").classList.add("hidden"); }
-    function syncEditProductPreview() {
-      const card = document.getElementById("ep-preview-card");
-      document.getElementById("ep-preview-name").textContent = document.getElementById("ep-name").value.trim() || "Product Preview";
-      document.getElementById("ep-preview-img").src = document.getElementById("ep-image").value.trim() || FALLBACK_IMG;
-      document.getElementById("ep-preview-badge").textContent = document.getElementById("ep-badge").value.trim() || "STYLE";
-      card.className = `w-16 h-16 rounded-xl bg-white border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center ${document.getElementById("ep-style-class").value.trim()}`;
-      card.setAttribute("style", document.getElementById("ep-style-css").value.trim());
-    }
+    function syncEditProductPreview() { const card = document.getElementById("ep-preview-card"); document.getElementById("ep-preview-name").textContent = document.getElementById("ep-name").value.trim() || "Product Preview"; document.getElementById("ep-preview-img").src = document.getElementById("ep-image").value.trim() || FALLBACK_IMG; document.getElementById("ep-preview-badge").textContent = document.getElementById("ep-badge").value.trim() || "STYLE"; card.className = `w-16 h-16 rounded-xl bg-white border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center ${document.getElementById("ep-style-class").value.trim()}`; card.setAttribute("style", document.getElementById("ep-style-css").value.trim()); }
 
     async function saveEditedProduct(e) {
-      e.preventDefault(); if (!isUnlocked) return lockAdminPanel();
-      syncSizeFieldsFromRows();
+      e.preventDefault(); if (!isUnlocked) return lockAdminPanel(); syncSizeFieldsFromRows();
       const btn = document.getElementById("save-edit-product-btn"); btn.disabled = true; btn.textContent = "Saving...";
-      const id = document.getElementById("ep-id").value;
-      const existing = adminProducts.find(item => String(item.id) === String(id)) || {};
-      const sizeStockMap = collectSizeRowsMap();
+      const id = document.getElementById("ep-id").value, existing = adminProducts.find(item => String(item.id) === String(id)) || {}, sizeStockMap = collectSizeRowsMap();
       const mrp = Number(document.getElementById("ep-mrp").value || 0), price = Number(document.getElementById("ep-price").value || 0);
       const nextStock = Object.keys(sizeStockMap).length ? Object.values(sizeStockMap).reduce((s, v) => s + parseStockQty(v), 0) : parseStockQty(document.getElementById("ep-stock").value);
-      const merchMeta = {
-        best_seller: document.getElementById("ep-bestseller").checked,
-        special_discount: Math.max(0, Math.min(95, Number(document.getElementById("ep-special-discount").value || 0))),
-        admin_rating: Math.max(0, Math.min(5, Number(document.getElementById("ep-admin-rating").value || 0))),
-        admin_comment: document.getElementById("ep-admin-comment").value.trim(),
-        size_stock: sizeStockMap
-      };
+      const merchMeta = { best_seller: document.getElementById("ep-bestseller").checked, special_discount: Math.max(0, Math.min(95, Number(document.getElementById("ep-special-discount").value || 0))), admin_rating: Math.max(0, Math.min(5, Number(document.getElementById("ep-admin-rating").value || 0))), admin_comment: document.getElementById("ep-admin-comment").value.trim(), size_stock: sizeStockMap };
       const mergedMetadata = { ...parseMetadataObject(existing), ...merchMeta };
-      const payload = {
-        name: document.getElementById("ep-name").value.trim(),
-        category: document.getElementById("ep-category").value.trim() || "General",
-        uan_code: document.getElementById("ep-uan").value.trim(),
-        sku: document.getElementById("ep-sku").value.trim(),
-        article: document.getElementById("ep-article").value.trim(),
-        size: Object.keys(sizeStockMap).join(", ") || document.getElementById("ep-size").value.trim(),
-        mrp, price,
-        discount_percent: Math.max(mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0, merchMeta.special_discount),
-        image_url: document.getElementById("ep-image").value.trim(),
-        metadata: mergedMetadata
-      };
-      try {
-        const { error } = await updateProductStockInDb(id, nextStock, payload);
-        if (error) throw error;
-        saveProductMerchMeta(id, merchMeta);
-        productStyleOverrides[String(id)] = { styleClass: document.getElementById("ep-style-class").value.trim(), badge: document.getElementById("ep-badge").value.trim(), styleCss: document.getElementById("ep-style-css").value.trim() };
-        localStorage.setItem(STYLE_OVERRIDES_KEY, JSON.stringify(productStyleOverrides));
-        const target = adminProducts.find(item => String(item.id) === String(id));
-        if (target) Object.assign(target, payload, { stock: nextStock, stock_qty: nextStock, in_stock: nextStock > 0 });
-        writeCache(PRODUCTS_CACHE_KEY, adminProducts); renderAdminProducts(); closeEditProductModal(); showAdminToast("Product updated!");
-      } catch (err) { showAdminToast("Update failed: " + (err?.message || err), true); }
-      finally { btn.disabled = false; btn.textContent = "Save Changes"; }
+      const payload = { name: document.getElementById("ep-name").value.trim(), category: document.getElementById("ep-category").value.trim() || "General", uan_code: document.getElementById("ep-uan").value.trim(), sku: document.getElementById("ep-sku").value.trim(), article: document.getElementById("ep-article").value.trim(), size: Object.keys(sizeStockMap).join(", ") || document.getElementById("ep-size").value.trim(), mrp, price, discount_percent: Math.max(mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0, merchMeta.special_discount), image_url: document.getElementById("ep-image").value.trim(), metadata: mergedMetadata };
+      try { const { error } = await updateProductStockInDb(id, nextStock, payload); if (error) throw error; saveProductMerchMeta(id, merchMeta); productStyleOverrides[String(id)] = { styleClass: document.getElementById("ep-style-class").value.trim(), badge: document.getElementById("ep-badge").value.trim(), styleCss: document.getElementById("ep-style-css").value.trim() }; localStorage.setItem(STYLE_OVERRIDES_KEY, JSON.stringify(productStyleOverrides)); const target = adminProducts.find(item => String(item.id) === String(id)); if (target) Object.assign(target, payload, { stock: nextStock, stock_qty: nextStock, in_stock: nextStock > 0 }); writeCache(PRODUCTS_CACHE_KEY, adminProducts); renderAdminProducts(); closeEditProductModal(); showAdminToast("Product updated!"); } catch (err) { showAdminToast("Update failed: " + (err?.message || err), true); } finally { btn.disabled = false; btn.textContent = "Save Changes"; }
     }
 
-    function showAdminToast(msg, isError = false) {
-      let t = document.getElementById("ebuy-admin-toast");
-      if (!t) { t = document.createElement("div"); t.id = "ebuy-admin-toast"; t.style.cssText = "position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:9999;padding:10px 16px;border-radius:999px;font-size:12px;font-weight:800;color:#fff;box-shadow:0 10px 25px rgba(0,0,0,.22);transition:opacity .2s;pointer-events:none;max-width:92vw;text-align:center;"; document.body.appendChild(t); }
-      t.style.background = isError ? "#dc2626" : "#0f172a"; t.textContent = msg; t.style.opacity = "1";
-      clearTimeout(t._timer); t._timer = setTimeout(() => { t.style.opacity = "0"; }, 2400);
-    }
+    function showAdminToast(msg, isError = false) { let t = document.getElementById("ebuy-admin-toast"); if (!t) { t = document.createElement("div"); t.id = "ebuy-admin-toast"; t.style.cssText = "position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:9999;padding:10px 16px;border-radius:999px;font-size:12px;font-weight:800;color:#fff;box-shadow:0 10px 25px rgba(0,0,0,.22);transition:opacity .2s;pointer-events:none;max-width:92vw;text-align:center;"; document.body.appendChild(t); } t.style.background = isError ? "#dc2626" : "#0f172a"; t.textContent = msg; t.style.opacity = "1"; clearTimeout(t._timer); t._timer = setTimeout(() => { t.style.opacity = "0"; }, 2400); }
     function copyText(text, label = "Copied") { if (!text) return showAdminToast("Nothing to copy", true); navigator.clipboard?.writeText(String(text)).then(() => showAdminToast(`${label}!`)).catch(() => showAdminToast("Copy failed", true)); }
     function getAdminPin() { return (typeof SUPABASE_CONFIG !== "undefined" && SUPABASE_CONFIG.ADMIN_PIN) ? String(SUPABASE_CONFIG.ADMIN_PIN) : DEFAULT_ADMIN_PIN; }
     function formatCountdown(ms) { const s = Math.max(0, Math.floor(ms / 1000)); return `${String(Math.floor(s / 3600)).padStart(2, "0")}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; }
     function resetInactivityTimer() { if (!isUnlocked) return; lastActivityAt = Date.now(); sessionStorage.setItem(SESSION_KEY, String(lastActivityAt)); }
-    function startSessionWatch() {
-      stopSessionWatch(); lastActivityAt = Date.now(); sessionStorage.setItem(SESSION_KEY, String(lastActivityAt));
-      inactivityInterval = setInterval(() => {
-        if (!isUnlocked) return;
-        const rem = INACTIVITY_TIMEOUT_MS - (Date.now() - Number(sessionStorage.getItem(SESSION_KEY) || lastActivityAt));
-        const badge = document.getElementById("session-timer-badge"); if (badge) badge.textContent = formatCountdown(rem);
-        if (rem <= 0) lockAdminPanel("Inactivity ke kaaran session auto-lock ho gaya.");
-      }, 1000);
-    }
+    function startSessionWatch() { stopSessionWatch(); lastActivityAt = Date.now(); sessionStorage.setItem(SESSION_KEY, String(lastActivityAt)); inactivityInterval = setInterval(() => { if (!isUnlocked) return; const rem = INACTIVITY_TIMEOUT_MS - (Date.now() - Number(sessionStorage.getItem(SESSION_KEY) || lastActivityAt)); const badge = document.getElementById("session-timer-badge"); if (badge) badge.textContent = formatCountdown(rem); if (rem <= 0) lockAdminPanel("Inactivity ke kaaran session auto-lock ho gaya."); }, 1000); }
     function stopSessionWatch() { if (inactivityInterval) { clearInterval(inactivityInterval); inactivityInterval = null; } }
-    function bindActivityEvents() {
-      ["mousemove", "mousedown", "keydown", "scroll", "touchstart", "click"].forEach(evt => window.addEventListener(evt, () => { resetInactivityTimer(); unlockAudioContext(); }, { passive: true }));
-      const clearOnLeave = () => { stopSessionWatch(); stopOrdersSyncFallback(); sessionStorage.removeItem(SESSION_KEY); };
-      window.addEventListener("pagehide", clearOnLeave); window.addEventListener("beforeunload", clearOnLeave);
-    }
+    function bindActivityEvents() { ["mousemove", "mousedown", "keydown", "scroll", "touchstart", "click"].forEach(evt => window.addEventListener(evt, () => { resetInactivityTimer(); unlockAudioContext(); }, { passive: true })); const clearOnLeave = () => { stopSessionWatch(); stopOrdersSyncFallback(); sessionStorage.removeItem(SESSION_KEY); }; window.addEventListener("pagehide", clearOnLeave); window.addEventListener("beforeunload", clearOnLeave); }
     function unlockAdminPanel(e) {
       e.preventDefault(); unlockAudioContext();
       const input = document.getElementById("admin-pin-input"), errEl = document.getElementById("admin-pin-error");
@@ -1477,11 +1190,7 @@
       const cOrders = readCache(ORDERS_CACHE_KEY), cProds = readCache(PRODUCTS_CACHE_KEY);
       if (cOrders) { adminOrders = cOrders.data; renderAdminOrders(); buildCustomersFromOrdersAndDb(adminCustomers); renderAdminCustomers(); }
       if (cProds) { adminProducts = cProds.data.map(normalizeProductRow); renderAdminProducts(); }
-      Promise.all([
-        (cProds && Date.now() - cProds.ts < CACHE_TTL_MS) ? Promise.resolve() : loadAdminProducts(false),
-        (cOrders && Date.now() - cOrders.ts < CACHE_TTL_MS) ? Promise.resolve() : loadAdminOrders(null, false),
-        loadAdminCustomers(false)
-      ]);
+      Promise.all([(cProds && Date.now() - cProds.ts < CACHE_TTL_MS) ? Promise.resolve() : loadAdminProducts(false), (cOrders && Date.now() - cOrders.ts < CACHE_TTL_MS) ? Promise.resolve() : loadAdminOrders(null, false), loadAdminCustomers(false)]);
     }
     function lockAdminPanel(reasonMsg = "Continue karne ke liye Admin PIN enter karein.") {
       isUnlocked = false; stopSessionWatch(); stopOrdersSyncFallback();
@@ -1494,41 +1203,23 @@
       syncSoundToggleBtn();
       if (typeof SUPABASE_CONFIG === "undefined" || !SUPABASE_CONFIG.URL) return showAdminToast("Supabase config missing.", true);
       db = window.supabase.createClient(SUPABASE_CONFIG.URL, SUPABASE_CONFIG.ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
-      adminCoupons = readLocalCoupons(); adminFees = readLocalFees(); renderAdminCoupons(); syncFeesForm();
-      buildCustomersFromOrdersAndDb([]); renderAdminCustomers();
+      if (typeof emailjs !== "undefined" && SUPABASE_CONFIG.EMAILJS_PUBLIC_KEY) { try { emailjs.init({ publicKey: SUPABASE_CONFIG.EMAILJS_PUBLIC_KEY }); } catch (_e) {} }
+      adminCoupons = readLocalCoupons(); adminFees = readLocalFees(); renderAdminCoupons(); syncFeesForm(); buildCustomersFromOrdersAndDb([]); renderAdminCustomers();
       switchAdminTab("orders"); bindActivityEvents(); lockAdminPanel("Admin panel open karne ke liye PIN enter karein.");
     }
     function switchAdminTab(tab) {
       const isProd = tab === "products", isCoupons = tab === "coupons-fees", isCustomers = tab === "customers";
-      document.getElementById("section-products").classList.toggle("hidden", !isProd);
-      document.getElementById("section-coupons-fees").classList.toggle("hidden", !isCoupons);
-      document.getElementById("section-customers").classList.toggle("hidden", !isCustomers);
-      document.getElementById("section-orders").classList.toggle("hidden", isProd || isCoupons || isCustomers);
-      const activeCls = "px-4 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white shadow-sm";
-      const idleCls = "px-4 py-2 rounded-xl text-xs font-extrabold bg-white border border-slate-300 text-slate-700 shadow-2xs";
-      document.getElementById("tab-orders").className = (!isProd && !isCoupons && !isCustomers) ? activeCls : idleCls;
-      document.getElementById("tab-customers").className = isCustomers ? activeCls : idleCls;
-      document.getElementById("tab-products").className = isProd ? activeCls : idleCls;
-      document.getElementById("tab-coupons-fees").className = isCoupons ? activeCls : idleCls;
-      if (isProd && isUnlocked && !adminProducts.length) loadAdminProducts(false);
-      if (isCoupons && isUnlocked) loadCouponsAndFees(false);
-      if (isCustomers && isUnlocked) loadAdminCustomers(false);
+      document.getElementById("section-products").classList.toggle("hidden", !isProd); document.getElementById("section-coupons-fees").classList.toggle("hidden", !isCoupons); document.getElementById("section-customers").classList.toggle("hidden", !isCustomers); document.getElementById("section-orders").classList.toggle("hidden", isProd || isCoupons || isCustomers);
+      const activeCls = "px-4 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-[#2874f0] to-[#1d4ed8] text-white shadow-sm", idleCls = "px-4 py-2 rounded-xl text-xs font-extrabold bg-white border border-slate-300 text-slate-700 shadow-2xs";
+      document.getElementById("tab-orders").className = (!isProd && !isCoupons && !isCustomers) ? activeCls : idleCls; document.getElementById("tab-customers").className = isCustomers ? activeCls : idleCls; document.getElementById("tab-products").className = isProd ? activeCls : idleCls; document.getElementById("tab-coupons-fees").className = isCoupons ? activeCls : idleCls;
+      if (isProd && isUnlocked && !adminProducts.length) loadAdminProducts(false); if (isCoupons && isUnlocked) loadCouponsAndFees(false); if (isCustomers && isUnlocked) loadAdminCustomers(false);
     }
 
     function escapeHtml(str) { return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
     function parseStockQty(val) { const num = parseInt(String(val ?? "").replace(/[^\d.-]/g, "").trim(), 10); return Number.isFinite(num) && num > 0 ? num : 0; }
     function stockBadgeHtml(q) { return q <= 0 ? `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-extrabold">Out of Stock (0)</span>` : q <= 3 ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold">Low Stock (${q})</span>` : `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">In Stock (${q})</span>`; }
 
-    function downloadSampleCsv() {
-      const csv = [
-        "name,category,uan_code,sku,article,size,mrp,price,stock,image_url",
-        'Classic White Shirt,Fashion,UAN101,SKU-101,ART-1,"S,M,L,XL",1499,899,15,https://placehold.co/400x400?text=Shirt',
-        'Fast Charger 65W,Mobile Accessories,UAN102,SKU-102,ART-2,Universal,1299,699,0,https://placehold.co/400x400?text=Charger'
-      ].join("\n");
-      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = "ebuy_products_sample.csv"; a.click(); URL.revokeObjectURL(url);
-    }
-
+    function downloadSampleCsv() { const csv = ["name,category,uan_code,sku,article,size,mrp,price,stock,image_url", 'Classic White Shirt,Fashion,UAN101,SKU-101,ART-1,"S,M,L,XL",1499,899,15,https://placehold.co/400x400?text=Shirt', 'Fast Charger 65W,Mobile Accessories,UAN102,SKU-102,ART-2,Universal,1299,699,0,https://placehold.co/400x400?text=Charger'].join("\n"); const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" }); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = "ebuy_products_sample.csv"; a.click(); URL.revokeObjectURL(url); }
     function normalizeHeaderKey(k) { return String(k || "").toLowerCase().replace(/[^a-z0-9]/g, ""); }
     function pickFirstValue(map, keys) { for (const k of keys) { if (map[k] !== undefined && map[k] !== null && String(map[k]).trim() !== "") return map[k]; } return ""; }
     function parseMoneyNumber(v) { const n = Number(typeof v === "number" ? v : String(v || "").replace(/[^\d.]/g, "")); return Number.isFinite(n) ? n : 0; }
@@ -1539,32 +1230,15 @@
 
     function extractRowsSmart(wb) {
       for (const sheetName of wb.SheetNames || []) {
-        const matrix = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: "" });
-        if (!matrix.length) continue;
+        const matrix = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: "" }); if (!matrix.length) continue;
         let headerIdx = 0, bestScore = -1;
-        for (let i = 0; i < Math.min(matrix.length, 20); i++) {
-          const normRow = matrix[i].map(normalizeHeaderKey);
-          const score = (normRow.includes("retekdept") && normRow.includes("retekclass") ? 5 : 0) + (normRow.some(h => ["name", "productname", "item", "description", "title", "retekclass"].includes(h)) ? 2 : 0);
-          if (score > bestScore) { bestScore = score; headerIdx = i; }
-        }
-        const headers = matrix[headerIdx].map(normalizeHeaderKey);
-        const shiftedRetek = isShiftedRetekSheet(headers);
-        const parsed = []; let skippedZeroOrInvalid = 0;
+        for (let i = 0; i < Math.min(matrix.length, 20); i++) { const normRow = matrix[i].map(normalizeHeaderKey); const score = (normRow.includes("retekdept") && normRow.includes("retekclass") ? 5 : 0) + (normRow.some(h => ["name", "productname", "item", "description", "title", "retekclass"].includes(h)) ? 2 : 0); if (score > bestScore) { bestScore = score; headerIdx = i; } }
+        const headers = matrix[headerIdx].map(normalizeHeaderKey), shiftedRetek = isShiftedRetekSheet(headers), parsed = []; let skippedZeroOrInvalid = 0;
         for (const row of matrix.slice(headerIdx + 1)) {
           if (!row || row.every(v => cleanCellText(v) === "")) continue;
           const map = {}; headers.forEach((h, idx) => { if (h) map[h] = row[idx]; });
-          if (shiftedRetek) {
-            if (!/^\d+$/.test(cleanCellText(map["plant"]))) { skippedZeroOrInvalid++; continue; }
-            const brand = cleanCellText(map["retekdept"]) || "Van Heusen", itemType = cleanCellText(map["retekclass"]) || "Apparel";
-            const styleSku = cleanCellText(map["variant"]), sizeVal = cleanCellText(map["sleeve"]), sleeveVal = cleanCellText(map["stylecode"]);
-            const mrp = parseMoneyNumber(map["mrp"]), stockVal = Math.max(0, parseSignedStockQty(map["sohqty"] !== "" ? map["sohqty"] : map["sohwithoutblockedstk"]));
-            if (!styleSku || mrp <= 0) { skippedZeroOrInvalid++; continue; }
-            parsed.push({ name: [brand, itemType, sizeVal ? `(${sizeVal})` : "", styleSku].filter(Boolean).join(" ").trim(), category: itemType, uan_code: cleanEanCode(map["ean"]), sku: styleSku, article: sleeveVal ? `${styleSku} / ${sleeveVal}` : styleSku, size: sizeVal, mrp, price: mrp, discount_percent: 0, stock: stockVal, image_url: "", in_stock: stockVal > 0 });
-            continue;
-          }
-          const name = cleanCellText(pickFirstValue(map, ["name", "productname", "itemname", "description", "item", "title", "product"]));
-          const mrpRaw = parseMoneyNumber(pickFirstValue(map, ["mrp", "maxretailprice"])), priceRaw = parseMoneyNumber(pickFirstValue(map, ["price", "sellingprice", "rate", "amount"]));
-          const price = priceRaw > 0 ? priceRaw : mrpRaw, mrp = mrpRaw > 0 ? mrpRaw : price;
+          if (shiftedRetek) { if (!/^\d+$/.test(cleanCellText(map["plant"]))) { skippedZeroOrInvalid++; continue; } const brand = cleanCellText(map["retekdept"]) || "Van Heusen", itemType = cleanCellText(map["retekclass"]) || "Apparel", styleSku = cleanCellText(map["variant"]), sizeVal = cleanCellText(map["sleeve"]), sleeveVal = cleanCellText(map["stylecode"]), mrp = parseMoneyNumber(map["mrp"]), stockVal = Math.max(0, parseSignedStockQty(map["sohqty"] !== "" ? map["sohqty"] : map["sohwithoutblockedstk"])); if (!styleSku || mrp <= 0) { skippedZeroOrInvalid++; continue; } parsed.push({ name: [brand, itemType, sizeVal ? `(${sizeVal})` : "", styleSku].filter(Boolean).join(" ").trim(), category: itemType, uan_code: cleanEanCode(map["ean"]), sku: styleSku, article: sleeveVal ? `${styleSku} / ${sleeveVal}` : styleSku, size: sizeVal, mrp, price: mrp, discount_percent: 0, stock: stockVal, image_url: "", in_stock: stockVal > 0 }); continue; }
+          const name = cleanCellText(pickFirstValue(map, ["name", "productname", "itemname", "description", "item", "title", "product"])), mrpRaw = parseMoneyNumber(pickFirstValue(map, ["mrp", "maxretailprice"])), priceRaw = parseMoneyNumber(pickFirstValue(map, ["price", "sellingprice", "rate", "amount"])), price = priceRaw > 0 ? priceRaw : mrpRaw, mrp = mrpRaw > 0 ? mrpRaw : price;
           if (!name || price <= 0) { skippedZeroOrInvalid++; continue; }
           const stockVal = Math.max(0, parseSignedStockQty(pickFirstValue(map, ["stock", "stockqty", "quantity", "qty"])));
           parsed.push({ name, category: cleanCellText(pickFirstValue(map, ["category", "cat"]) || "General"), uan_code: cleanEanCode(pickFirstValue(map, ["uancode", "uan", "ean"])), sku: cleanCellText(pickFirstValue(map, ["sku"])), article: cleanCellText(pickFirstValue(map, ["article", "articleno"])), size: cleanCellText(pickFirstValue(map, ["size"])), mrp, price, discount_percent: mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0, stock: stockVal, image_url: cleanCellText(pickFirstValue(map, ["imageurl", "image", "img"])), in_stock: stockVal > 0 });
@@ -1575,109 +1249,62 @@
     }
 
     async function addSingleProduct(e) {
-      e.preventDefault(); if (!isUnlocked) return lockAdminPanel();
-      const btn = document.getElementById("add-product-btn");
-      const mrp = Number(document.getElementById("p-mrp").value || 0), price = Number(document.getElementById("p-price").value || 0);
-      const stockVal = parseStockQty(document.getElementById("p-stock").value), sizeRaw = document.getElementById("p-size").value.trim();
+      e.preventDefault(); if (!isUnlocked) return lockAdminPanel(); const btn = document.getElementById("add-product-btn");
+      const mrp = Number(document.getElementById("p-mrp").value || 0), price = Number(document.getElementById("p-price").value || 0), stockVal = parseStockQty(document.getElementById("p-stock").value), sizeRaw = document.getElementById("p-size").value.trim();
       const merchMeta = { best_seller: document.getElementById("p-bestseller").checked, special_discount: Math.max(0, Math.min(95, Number(document.getElementById("p-special-discount").value || 0))), admin_rating: Math.max(0, Math.min(5, Number(document.getElementById("p-admin-rating").value || 0))), admin_comment: document.getElementById("p-admin-comment").value.trim(), size_stock: normalizeSizeStockMap({}, sizeRaw, stockVal) };
       const payload = { name: document.getElementById("p-name").value.trim(), category: document.getElementById("p-category").value.trim() || "General", uan_code: document.getElementById("p-uan").value.trim(), sku: document.getElementById("p-sku").value.trim(), article: document.getElementById("p-article").value.trim(), size: sizeRaw, mrp, price, discount_percent: Math.max(mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0, merchMeta.special_discount), image_url: document.getElementById("p-image").value.trim(), in_stock: stockVal > 0, [stockColumnName]: stockVal };
       btn.disabled = true; btn.textContent = "Saving...";
       try {
         let { data: insertedRows, error } = await db.from("products").insert([{ ...payload, metadata: merchMeta }]).select();
-        if (error && /column|stock/i.test(error.message || "")) {
-          stockColumnName = stockColumnName === "stock" ? "stock_qty" : "stock";
-          const alt = { ...payload }; delete alt.stock; delete alt.stock_qty; alt[stockColumnName] = stockVal;
-          const retry = await db.from("products").insert([{ ...alt, metadata: merchMeta }]).select();
-          error = retry.error; insertedRows = retry.data;
-        }
-        if (error) throw error;
-        if (insertedRows?.[0]?.id !== undefined) saveProductMerchMeta(insertedRows[0].id, merchMeta);
-        document.getElementById("add-product-form").reset(); document.getElementById("p-stock").value = "0";
-        await loadAdminProducts(true); showAdminToast("Product added!");
-      } catch (err) { showAdminToast("Error: " + (err.message || err), true); }
-      finally { btn.disabled = false; btn.textContent = "+ Add Product"; }
+        if (error && /column|stock/i.test(error.message || "")) { stockColumnName = stockColumnName === "stock" ? "stock_qty" : "stock"; const alt = { ...payload }; delete alt.stock; delete alt.stock_qty; alt[stockColumnName] = stockVal; const retry = await db.from("products").insert([{ ...alt, metadata: merchMeta }]).select(); error = retry.error; insertedRows = retry.data; }
+        if (error) throw error; if (insertedRows?.[0]?.id !== undefined) saveProductMerchMeta(insertedRows[0].id, merchMeta);
+        document.getElementById("add-product-form").reset(); document.getElementById("p-stock").value = "0"; await loadAdminProducts(true); showAdminToast("Product added!");
+      } catch (err) { showAdminToast("Error: " + (err.message || err), true); } finally { btn.disabled = false; btn.textContent = "+ Add Product"; }
     }
 
     async function uploadProductsFromExcel() {
-      if (!isUnlocked) return lockAdminPanel();
-      if (typeof XLSX === "undefined") return showAdminToast("Excel library load ho rahi hai...", true);
+      if (!isUnlocked) return lockAdminPanel(); if (typeof XLSX === "undefined") return showAdminToast("Excel library load ho rahi hai...", true);
       const file = document.getElementById("excel-file-input")?.files?.[0]; if (!file) return showAdminToast("Pehle file select karein.", true);
-      const statusEl = document.getElementById("bulk-upload-status"), btn = document.getElementById("bulk-upload-btn");
-      statusEl.classList.remove("hidden"); statusEl.textContent = "File read ho rahi hai..."; btn.disabled = true;
+      const statusEl = document.getElementById("bulk-upload-status"), btn = document.getElementById("bulk-upload-btn"); statusEl.classList.remove("hidden"); statusEl.textContent = "File read ho rahi hai..."; btn.disabled = true;
       try {
-        const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
-        const { rows: products, sheetName, skippedZeroOrInvalid, shiftedRetek } = extractRowsSmart(wb);
-        if (!products.length) throw new Error("Valid rows nahi mile.");
+        const wb = XLSX.read(await file.arrayBuffer(), { type: "array" }), { rows: products, sheetName, skippedZeroOrInvalid, shiftedRetek } = extractRowsSmart(wb); if (!products.length) throw new Error("Valid rows nahi mile.");
         let inserted = 0;
         for (let i = 0; i < products.length; i += 200) {
           const batch = products.slice(i, i + 200).map(p => { const { stock, ...rest } = p; return { ...rest, [stockColumnName]: stock }; });
           statusEl.textContent = `Saving ${Math.min(i + batch.length, products.length)} / ${products.length} (${sheetName})...`;
           let { error } = await db.from("products").insert(batch);
-          if (error && /column|stock/i.test(error.message || "")) {
-            stockColumnName = stockColumnName === "stock" ? "stock_qty" : "stock";
-            const retryBatch = products.slice(i, i + 200).map(p => { const { stock, ...rest } = p; return { ...rest, [stockColumnName]: stock }; });
-            error = (await db.from("products").insert(retryBatch)).error;
-          }
-          if (error) throw error;
-          inserted += batch.length;
+          if (error && /column|stock/i.test(error.message || "")) { stockColumnName = stockColumnName === "stock" ? "stock_qty" : "stock"; const retryBatch = products.slice(i, i + 200).map(p => { const { stock, ...rest } = p; return { ...rest, [stockColumnName]: stock }; }); error = (await db.from("products").insert(retryBatch)).error; }
+          if (error) throw error; inserted += batch.length;
         }
-        statusEl.textContent = `Success! ${inserted} products "${sheetName}" se add ho gaye${shiftedRetek ? " (Retek auto-fixed)" : ""}${skippedZeroOrInvalid ? ` • ${skippedZeroOrInvalid} skipped` : ""}.`;
+        statusEl.textContent = `Success! ${inserted} products "${sheetName}" se add ho gaye${shiftedRetek ? " (Retek auto-fixed)" : ""}${skippedZeroOrInvalid ? ` &bull; ${skippedZeroOrInvalid} skipped` : ""}.`;
         document.getElementById("excel-file-input").value = ""; await loadAdminProducts(true);
-      } catch (err) { statusEl.textContent = "Upload Failed: " + (err.message || err); }
-      finally { btn.disabled = false; }
+      } catch (err) { statusEl.textContent = "Upload Failed: " + (err.message || err); } finally { btn.disabled = false; }
     }
 
     async function loadAdminProducts(showToast = false) {
       if (!db) return;
       let { data, error } = await db.from("products").select("id,name,category,uan_code,sku,article,size,mrp,price,discount_percent,stock,image_url,in_stock,created_at,metadata").order("created_at", { ascending: false }).limit(500);
-      if (error) {
-        const alt = await db.from("products").select("*").order("created_at", { ascending: false }).limit(500);
-        data = alt.data || [];
-        if (data.length && !("stock" in data[0]) && ("stock_qty" in data[0])) stockColumnName = "stock_qty";
-      }
-      adminProducts = (data || []).map(normalizeProductRow);
-      writeCache(PRODUCTS_CACHE_KEY, adminProducts); renderAdminProducts();
-      if (showToast) showAdminToast(`Catalog synced (${adminProducts.length})`);
+      if (error) { const alt = await db.from("products").select("*").order("created_at", { ascending: false }).limit(500); data = alt.data || []; if (data.length && !("stock" in data[0]) && ("stock_qty" in data[0])) stockColumnName = "stock_qty"; }
+      adminProducts = (data || []).map(normalizeProductRow); writeCache(PRODUCTS_CACHE_KEY, adminProducts); renderAdminProducts(); if (showToast) showAdminToast(`Catalog synced (${adminProducts.length})`);
     }
 
     function stepStockInput(id, delta) { const inp = document.getElementById(`stock-input-${id}`); if (inp) inp.value = String(parseStockQty(inp.value) + delta); }
-    async function saveProductStock(id, explicitQty = null) {
-      if (!isUnlocked) return lockAdminPanel();
-      const nextQty = parseStockQty(explicitQty !== null ? explicitQty : document.getElementById(`stock-input-${id}`)?.value);
-      const { error } = await updateProductStockInDb(id, nextQty);
-      if (error) return showAdminToast("Stock update failed: " + error.message, true);
-      const target = adminProducts.find(item => String(item.id) === String(id));
-      if (target) { target.stock = nextQty; target.stock_qty = nextQty; target.in_stock = nextQty > 0; }
-      writeCache(PRODUCTS_CACHE_KEY, adminProducts); renderAdminProducts(); showAdminToast(`Stock saved: ${nextQty}`);
-    }
+    async function saveProductStock(id, explicitQty = null) { if (!isUnlocked) return lockAdminPanel(); const nextQty = parseStockQty(explicitQty !== null ? explicitQty : document.getElementById(`stock-input-${id}`)?.value); const { error } = await updateProductStockInDb(id, nextQty); if (error) return showAdminToast("Stock update failed: " + error.message, true); const target = adminProducts.find(item => String(item.id) === String(id)); if (target) { target.stock = nextQty; target.stock_qty = nextQty; target.in_stock = nextQty > 0; } writeCache(PRODUCTS_CACHE_KEY, adminProducts); renderAdminProducts(); showAdminToast(`Stock saved: ${nextQty}`); }
 
     function renderAdminProducts() {
       const q = (document.getElementById("admin-prod-search")?.value || "").trim().toLowerCase();
       const list = groupAdminProductsByArticle(adminProducts).filter(p => !q || (p.name || "").toLowerCase().includes(q) || (p.sku || "").toLowerCase().includes(q) || (p.article || "").toLowerCase().includes(q) || (p.category || "").toLowerCase().includes(q));
-      lastVisibleProductGroupIds = list.map((p) => String(p.id));
-      document.getElementById("admin-prod-count").textContent = list.length;
+      lastVisibleProductGroupIds = list.map((p) => String(p.id)); document.getElementById("admin-prod-count").textContent = list.length;
       document.getElementById("admin-products-list").innerHTML = list.map(p => {
-        const stockQty = getProductStockValue(p), safeId = escapeHtml(p.id), st = getProductStyle(p), merch = getProductMerchMeta(p);
-        const isChecked = getGroupUnderlyingIds(p).every((id) => selectedProductIds.has(String(id)));
+        const stockQty = getProductStockValue(p), safeId = escapeHtml(p.id), st = getProductStyle(p), merch = getProductMerchMeta(p), isChecked = getGroupUnderlyingIds(p).every((id) => selectedProductIds.has(String(id)));
         const pillsHtml = (p._sizes || []).length ? `<div class="size-pills">${p._sizes.map(s => `<span class="size-pill ${s.qty <= 0 ? "is-out" : ""}">${escapeHtml(s.size)}</span>`).join("")}</div>` : "";
-        return `<div class="border border-slate-200 rounded-2xl p-3 flex flex-col justify-between gap-2 bg-slate-50/80 ${escapeHtml(st.styleClass)}" style="${escapeHtml(st.styleCss)}"><div class="flex gap-3"><input type="checkbox" ${isChecked ? "checked" : ""} onchange="toggleProductSelection('${safeId}', this.checked)" class="mt-1 rounded accent-[#2874f0] shrink-0" /><img src="${escapeHtml(p.image_url) || FALLBACK_IMG}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-16 h-16 rounded-xl object-cover bg-white shrink-0 border border-slate-200" /><div class="min-w-0 flex-1"><div class="flex items-center justify-between gap-1 flex-wrap"><span class="text-[10px] font-extrabold text-[#2874f0] uppercase">${escapeHtml(p.category || "General")}</span>${stockBadgeHtml(stockQty)}</div><div class="text-xs font-extrabold truncate text-slate-900 mt-0.5">${escapeHtml(p.name)}</div><div class="text-[10px] text-slate-500 truncate">Article: ${escapeHtml(p.article || p.sku || "-")} • UAN: ${escapeHtml(p.uan_code || "-")}</div>${pillsHtml}<div class="flex items-center gap-1.5 flex-wrap mt-1"><span class="text-xs font-bold text-slate-900">₹${Number(p.price || 0).toLocaleString("en-IN")}</span>${merch.best_seller ? `<span class="px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[9px] font-extrabold">BEST SELLER</span>` : ""}</div></div></div><div class="flex items-center gap-1.5 pt-1"><button type="button" onclick="stepStockInput('${safeId}', -1)" class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-extrabold">-</button><input id="stock-input-${safeId}" type="number" min="0" step="1" value="${stockQty}" class="w-full px-2 py-1.5 border border-slate-300 rounded-xl text-xs font-extrabold text-center bg-white" /><button type="button" onclick="stepStockInput('${safeId}', 1)" class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-extrabold">+</button><button type="button" onclick="openEditProductModal('${safeId}')" class="px-2.5 py-1.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-extrabold shrink-0">Edit</button><button type="button" onclick="saveProductStock('${safeId}')" class="px-3 py-1.5 rounded-xl bg-[#2874f0] text-white text-xs font-extrabold shrink-0">Save</button></div><button onclick="deleteProduct('${safeId}')" class="w-full py-1.5 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold">Delete</button></div>`;
-      }).join("");
-      syncSelectionToolbar();
+        return `<div class="border border-slate-200 rounded-2xl p-3 flex flex-col justify-between gap-2 bg-slate-50/80 ${escapeHtml(st.styleClass)}" style="${escapeHtml(st.styleCss)}"><div class="flex gap-3"><input type="checkbox" ${isChecked ? "checked" : ""} onchange="toggleProductSelection('${safeId}', this.checked)" class="mt-1 rounded accent-[#2874f0] shrink-0" /><img src="${escapeHtml(p.image_url) || FALLBACK_IMG}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-16 h-16 rounded-xl object-cover bg-white shrink-0 border border-slate-200" /><div class="min-w-0 flex-1"><div class="flex items-center justify-between gap-1 flex-wrap"><span class="text-[10px] font-extrabold text-[#2874f0] uppercase">${escapeHtml(p.category || "General")}</span>${stockBadgeHtml(stockQty)}</div><div class="text-xs font-extrabold truncate text-slate-900 mt-0.5">${escapeHtml(p.name)}</div><div class="text-[10px] text-slate-500 truncate">Article: ${escapeHtml(p.article || p.sku || "-")} &bull; UAN: ${escapeHtml(p.uan_code || "-")}</div>${pillsHtml}<div class="flex items-center gap-1.5 flex-wrap mt-1"><span class="text-xs font-bold text-slate-900">₹${Number(p.price || 0).toLocaleString("en-IN")}</span>${merch.best_seller ? `<span class="px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[9px] font-extrabold">BEST SELLER</span>` : ""}</div></div></div><div class="flex items-center gap-1.5 pt-1"><button type="button" onclick="stepStockInput('${safeId}', -1)" class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-extrabold">-</button><input id="stock-input-${safeId}" type="number" min="0" step="1" value="${stockQty}" class="w-full px-2 py-1.5 border border-slate-300 rounded-xl text-xs font-extrabold text-center bg-white" /><button type="button" onclick="stepStockInput('${safeId}', 1)" class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-extrabold">+</button><button type="button" onclick="openEditProductModal('${safeId}')" class="px-2.5 py-1.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-extrabold shrink-0">Edit</button><button type="button" onclick="saveProductStock('${safeId}')" class="px-3 py-1.5 rounded-xl bg-[#2874f0] text-white text-xs font-extrabold shrink-0">Save</button></div><button onclick="deleteProduct('${safeId}')" class="w-full py-1.5 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold">Delete</button></div>`;
+      }).join(""); syncSelectionToolbar();
     }
 
-    async function deleteProduct(id) {
-      if (!isUnlocked) return lockAdminPanel();
-      const ok = await uiConfirm("Delete this product?");
-      if (!ok) return;
-      const { error } = await db.from("products").delete().eq("id", id); if (error) return showAdminToast(error.message, true);
-      selectedProductIds.delete(String(id));
-      delete productStyleOverrides[String(id)]; localStorage.setItem(STYLE_OVERRIDES_KEY, JSON.stringify(productStyleOverrides));
-      delete catalogMetaMap[String(id)]; localStorage.setItem(CATALOG_META_KEY, JSON.stringify(catalogMetaMap));
-      loadAdminProducts(false);
-      showAdminToast("Product deleted");
-    }
+    async function deleteProduct(id) { if (!isUnlocked) return lockAdminPanel(); if (!(await uiConfirm("Delete this product?"))) return; const { error } = await db.from("products").delete().eq("id", id); if (error) return showAdminToast(error.message, true); selectedProductIds.delete(String(id)); delete productStyleOverrides[String(id)]; localStorage.setItem(STYLE_OVERRIDES_KEY, JSON.stringify(productStyleOverrides)); delete catalogMetaMap[String(id)]; localStorage.setItem(CATALOG_META_KEY, JSON.stringify(catalogMetaMap)); loadAdminProducts(false); showAdminToast("Product deleted"); }
 
-    function cleanAddressText(o) { const parts = [o.address, o.city, o.pincode].filter(Boolean).map(s => String(s).trim()); const out = []; for (const p of parts) if (!out.some(x => x.toLowerCase() === p.toLowerCase())) out.push(p); return out.join(", ").replace(/, (\d{6})$/, " - $1"); }
+    function cleanAddressText(o) { const parts = [o.address, o.city, o.pincode].filter(Boolean).map(s => String(s).trim()), out = []; for (const p of parts) if (!out.some(x => x.toLowerCase() === p.toLowerCase())) out.push(p); return out.join(", ").replace(/, (\d{6})$/, " - $1"); }
     function getOrderCancelReason(o) { return String(o?.cancel_reason ?? o?.cancellation_reason ?? parseMetadataObject(o)?.cancel_reason ?? cancelMetaMap[String(o?.order_number || "")]?.reason ?? "").trim(); }
     function getOrderCancelledBy(o) { return String(o?.cancelled_by ?? parseMetadataObject(o)?.cancelled_by ?? cancelMetaMap[String(o?.order_number || "")]?.by ?? "").toLowerCase().includes("admin") ? "admin" : "customer"; }
     function saveCancelMeta(orderNumber, reason, by = "admin") { cancelMetaMap[String(orderNumber)] = { reason, by }; localStorage.setItem(CANCEL_META_KEY, JSON.stringify(cancelMetaMap)); }
@@ -1686,164 +1313,74 @@
     function resolveCancelReasonModal(val) { document.getElementById("cancel-reason-modal").classList.add("hidden"); const r = cancelReasonResolver; cancelReasonResolver = null; if (typeof r === "function") r(val); }
     function copyOrderAddress(orderNumber) { const o = adminOrders.find(x => String(x.order_number) === String(orderNumber)); if (o) copyText([o.customer_name, o.phone, cleanAddressText(o)].filter(Boolean).join("\n"), "Address Copied"); }
 
-    function formatInvoiceMoney(n) {
-      const num = Number(n || 0);
-      const hasDecimals = Math.abs(num - Math.round(num)) > 0.004;
-      return "₹" + num.toLocaleString("en-IN", { minimumFractionDigits: hasDecimals ? 2 : 0, maximumFractionDigits: 2 });
-    }
-
+    function formatInvoiceMoney(n) { const num = Number(n || 0), hasDecimals = Math.abs(num - Math.round(num)) > 0.004; return "₹" + num.toLocaleString("en-IN", { minimumFractionDigits: hasDecimals ? 2 : 0, maximumFractionDigits: 2 }); }
     function computeInvoiceBreakdown(o) {
-      const items = Array.isArray(o?.items) ? o.items : [];
-      const meta = parseMetadataObject(o);
-      const fees = { ...DEFAULT_FEES, ...(readLocalFees() || {}), ...(meta?.fees || {}) };
-      const gstRate = Number(meta?.gst_rate ?? fees.gst_rate ?? SUPABASE_CONFIG.GST_RATE ?? 18);
-      const gstin = String(meta?.gstin || SUPABASE_CONFIG.GSTIN || "07AABCE1234F1Z5");
-      const storeEmail = String(meta?.store_email || SUPABASE_CONFIG.STORE_EMAIL || ADMIN_INVOICE_EMAIL);
-
-      const subtotalMrp = items.reduce((s, i) => {
-        const qty = getOrderItemQty(i);
-        const mrp = Number(i?.mrp ?? i?.price ?? 0);
-        return s + mrp * qty;
-      }, 0);
-
-      const sellingTotal = items.reduce((s, i) => s + Number(i?.price || 0) * getOrderItemQty(i), 0);
-      const totalAmount = Number(o?.total_amount ?? sellingTotal ?? 0);
-
-      const platformFee = Number(meta?.platform_fee ?? fees.platform_fee ?? 23);
-      const shipmentCharge = Number(meta?.shipment_charge ?? meta?.delivery_fee ?? fees.delivery_fee ?? 0);
-      const offerDiscount = Math.max(0, Number(meta?.offer_discount ?? (subtotalMrp > totalAmount ? (subtotalMrp - platformFee - shipmentCharge - totalAmount) : 0)));
-      const effectiveOfferDiscount = offerDiscount > 0 ? offerDiscount : Math.max(0, subtotalMrp - sellingTotal);
-
-      const baseAfterDiscount = Math.max(0, totalAmount - platformFee - shipmentCharge);
-      const taxableValue = gstRate > 0 ? (baseAfterDiscount / (1 + gstRate / 100)) : baseAfterDiscount;
-      const totalGst = Math.max(0, baseAfterDiscount - taxableValue);
-      const halfGst = totalGst / 2;
-
-      const isCod = /cod/i.test(String(o?.payment_method || ""));
-      const isPaid = /paid/i.test(String(o?.payment_status || ""));
-      const paymentBadge = isCod ? "COD" : (isPaid ? "PAID" : String(o?.payment_method || "UPI").toUpperCase());
-      const docLabel = isCod ? "COD TAX INVOICE" : "GST TAX INVOICE";
-
-      const issuedDate = o?.created_at
-        ? new Date(o.created_at).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
-        : new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
-
-      const offerLabel = String(meta?.offer_label || meta?.coupon_code || (effectiveOfferDiscount > 0 ? "eBuy Instant Deal" : "")).trim();
-
-      return {
-        items, gstin, storeEmail, issuedDate, isCod, isPaid, paymentBadge, docLabel,
-        subtotalMrp: subtotalMrp || totalAmount, offerDiscount: effectiveOfferDiscount, offerLabel,
-        platformFee, taxableValue, halfGst, shipmentCharge, totalAmount,
-        halfGstLabel: `${(gstRate / 2).toFixed(gstRate % 2 === 0 ? 0 : 1)}%`
-      };
+      const items = Array.isArray(o?.items) ? o.items : [], meta = parseMetadataObject(o), fees = { ...DEFAULT_FEES, ...(readLocalFees() || {}), ...(meta?.fees || {}) };
+      const gstRate = Number(meta?.gst_rate ?? fees.gst_rate ?? SUPABASE_CONFIG.GST_RATE ?? 18), gstin = String(meta?.gstin || SUPABASE_CONFIG.GSTIN || "07AABCE1234F1Z5"), storeEmail = String(meta?.store_email || SUPABASE_CONFIG.STORE_EMAIL || ADMIN_INVOICE_EMAIL);
+      const subtotalMrp = items.reduce((s, i) => s + Number(i?.mrp ?? i?.price ?? 0) * getOrderItemQty(i), 0), sellingTotal = items.reduce((s, i) => s + Number(i?.price || 0) * getOrderItemQty(i), 0), totalAmount = Number(o?.total_amount ?? sellingTotal ?? 0);
+      const platformFee = Number(meta?.platform_fee ?? fees.platform_fee ?? 23), shipmentCharge = Number(meta?.shipment_charge ?? meta?.delivery_fee ?? fees.delivery_fee ?? 0);
+      const offerDiscount = Math.max(0, Number(meta?.offer_discount ?? (subtotalMrp > totalAmount ? (subtotalMrp - platformFee - shipmentCharge - totalAmount) : 0))), effectiveOfferDiscount = offerDiscount > 0 ? offerDiscount : Math.max(0, subtotalMrp - sellingTotal);
+      const baseAfterDiscount = Math.max(0, totalAmount - platformFee - shipmentCharge), taxableValue = gstRate > 0 ? (baseAfterDiscount / (1 + gstRate / 100)) : baseAfterDiscount, totalGst = Math.max(0, baseAfterDiscount - taxableValue), halfGst = totalGst / 2;
+      const isCod = /cod/i.test(String(o?.payment_method || "")), isPaid = /paid/i.test(String(o?.payment_status || "")), paymentBadge = isCod ? "COD" : (isPaid ? "PAID" : String(o?.payment_method || "UPI").toUpperCase()), docLabel = isCod ? "COD TAX INVOICE" : "GST TAX INVOICE";
+      const issuedDate = o?.created_at ? new Date(o.created_at).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+      return { items, gstin, storeEmail, issuedDate, isCod, isPaid, paymentBadge, docLabel, subtotalMrp: subtotalMrp || totalAmount, offerDiscount: effectiveOfferDiscount, offerLabel: String(meta?.offer_label || meta?.coupon_code || (effectiveOfferDiscount > 0 ? "eBuy Instant Deal" : "")).trim(), platformFee, taxableValue, halfGst, shipmentCharge, totalAmount, halfGstLabel: `${(gstRate / 2).toFixed(gstRate % 2 === 0 ? 0 : 1)}%` };
     }
-
     function buildIndexStyleInvoiceHtml(o) {
-      const b = computeInvoiceBreakdown(o);
-      const rider = getOrderRider(o);
-      const paymentStatusText = b.isCod ? (b.isPaid ? "COD Paid" : "COD Pending") : (o?.payment_status || "Paid");
-      const payableLabel = b.isCod ? "Payable on Delivery (COD)" : "Total Paid";
-
-      const itemsHtml = b.items.length
-        ? b.items.map((i, idx) => {
-            const qty = getOrderItemQty(i);
-            const lineTotal = Number(i?.price || 0) * qty;
-            const sku = String(i?.sku || "").trim();
-            const article = getOrderItemArticle(i, idx);
-            const uan = getOrderItemUan(i, idx);
-            const size = getOrderItemSize(i);
-            const img = escapeHtml(i?.image_url || i?.image || FALLBACK_IMG);
-            return `<div class="flex items-start justify-between gap-3 py-3 border-b border-slate-200"><div class="flex items-start gap-2.5 min-w-0 flex-1"><img src="${img}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-12 h-14 rounded-lg object-cover border border-slate-200 bg-slate-50 shrink-0" /><div class="min-w-0 flex-1"><div class="font-bold text-slate-900 text-[12.5px] leading-snug">${escapeHtml(i?.name || "Item")}</div>${sku ? `<div class="text-[10.5px] font-bold text-slate-700 mt-0.5">${escapeHtml(sku)}</div>` : ""}<div class="text-[10.5px] text-slate-500 mt-0.5 leading-snug">Article: <span class="text-slate-700">${escapeHtml(article)}</span> • UAN: <span class="text-slate-700">${escapeHtml(uan)}</span> • Size: <span class="text-slate-700">${escapeHtml(size)}</span> • Qty: <span class="text-slate-700">${qty}</span></div></div></div><div class="font-extrabold text-slate-900 text-[13px] whitespace-nowrap">${formatInvoiceMoney(lineTotal)}</div></div>`;
-          }).join("")
-        : `<div class="py-3 text-xs text-slate-500">No items found.</div>`;
-
-      return `<div class="rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-sm"><div class="bg-[#2563eb] text-white px-4 py-3.5 flex items-start justify-between gap-3"><div class="min-w-0"><div class="text-2xl font-black tracking-tight leading-none">eBuy.in</div><div class="text-[11px] text-blue-100 mt-1.5">${escapeHtml(b.storeEmail)}</div><div class="text-[10.5px] text-blue-100 mt-0.5">GSTIN: ${escapeHtml(b.gstin)} • Issued ${escapeHtml(b.issuedDate)}</div></div><div class="text-right shrink-0"><span class="inline-block px-2.5 py-1 rounded-md bg-[#ffe500] text-slate-950 text-[11px] font-black tracking-wide">${escapeHtml(o.order_number || "")}</span><div class="text-xs font-extrabold text-white mt-2">${escapeHtml(b.paymentBadge)}</div></div></div>${b.isCod ? `<div class="bg-[#fffbeb] border-b border-amber-100 px-4 py-3 flex items-start justify-between gap-3"><div><div class="text-[13px] font-extrabold text-amber-900">Pay ${formatInvoiceMoney(b.totalAmount)} at doorstep</div><div class="text-[11px] text-amber-800 mt-0.5">Order confirmed; cash or UPI accepted on delivery.</div></div><span class="px-2.5 py-1 rounded-md bg-white border border-amber-200 text-[10px] font-black text-amber-900 shrink-0">${escapeHtml(b.docLabel)}</span></div>` : `<div class="bg-blue-50/70 border-b border-blue-100 px-4 py-2.5 flex items-center justify-between gap-3"><div class="text-[12px] font-extrabold text-[#1d4ed8]">Invoice Total: ${formatInvoiceMoney(b.totalAmount)}</div><span class="px-2.5 py-0.5 rounded-md bg-white border border-blue-200 text-[10px] font-black text-[#1d4ed8]">${escapeHtml(b.docLabel)}</span></div>`}<div class="px-4 py-3.5 border-b border-slate-200 flex items-start justify-between gap-3"><div class="min-w-0 flex-1"><div class="text-[10px] font-extrabold tracking-wider text-slate-400 uppercase">BILLED &amp; SHIPPED TO</div><div class="text-[13px] font-extrabold text-slate-900 mt-1">${escapeHtml(o.customer_name || "")} • ${escapeHtml(o.phone || "N/A")}</div>${o.customer_email ? `<div class="text-[11.5px] text-slate-600 mt-0.5 break-all">${escapeHtml(o.customer_email)}</div>` : ""}<div class="text-[11.5px] text-slate-700 mt-0.5 leading-snug">${escapeHtml(cleanAddressText(o))}</div>${rider.rider_name ? `<div class="text-[10.5px] font-bold text-emerald-700 mt-1">Rider: ${escapeHtml(rider.rider_name)}${rider.rider_phone ? ` • ${escapeHtml(rider.rider_phone)}` : ""}</div>` : ""}</div><div class="text-right shrink-0 space-y-1"><span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${b.isCod && !b.isPaid ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}">${escapeHtml(paymentStatusText)}</span><div class="text-[11px] text-slate-600">Payable on Delivery: <b class="text-slate-900">${formatInvoiceMoney(b.totalAmount)}</b></div><div class="text-[11px] font-bold text-slate-800">Order: ${escapeHtml(o.order_status || "Placed")}</div></div></div>${b.offerDiscount > 0 ? `<div class="bg-[#ecfdf5] border-b border-emerald-100 px-4 py-2.5 flex items-center justify-between gap-2 text-[12px]"><span class="font-bold text-emerald-700">Offer Applied: ${escapeHtml(b.offerLabel || "eBuy Instant Deal")}</span><span class="font-extrabold text-emerald-700">Saved ${formatInvoiceMoney(b.offerDiscount)}</span></div>` : ""}<div class="px-4">${itemsHtml}</div><div class="px-4 py-3.5 space-y-2 text-[12px] bg-white"><div class="flex items-center justify-between text-slate-600"><span>Subtotal (MRP)</span><span class="font-semibold text-slate-800">${formatInvoiceMoney(b.subtotalMrp)}</span></div>${b.offerDiscount > 0 ? `<div class="flex items-center justify-between text-emerald-600"><span>Offer Discount</span><span class="font-bold">- ${formatInvoiceMoney(b.offerDiscount)}</span></div>` : ""}<div class="flex items-center justify-between text-slate-600"><span>Platform Fee</span><span class="font-semibold text-slate-800">${formatInvoiceMoney(b.platformFee)}</span></div><div class="flex items-center justify-between text-slate-600"><span>Taxable Value</span><span class="font-semibold text-slate-800">${formatInvoiceMoney(b.taxableValue)}</span></div><div class="flex items-center justify-between text-slate-600"><span>CGST (${escapeHtml(b.halfGstLabel)}) + SGST (${escapeHtml(b.halfGstLabel)})</span><span class="font-semibold text-slate-800">${formatInvoiceMoney(b.halfGst * 2)}</span></div><div class="flex items-center justify-between text-slate-600"><span>Shipment Charge</span><span class="font-extrabold text-emerald-600">${b.shipmentCharge <= 0 ? "FREE" : formatInvoiceMoney(b.shipmentCharge)}</span></div></div><div class="bg-[#eff6ff] border-t-2 border-[#2563eb] px-4 py-3.5 flex items-center justify-between"><span class="text-[13.5px] font-extrabold text-slate-900">${escapeHtml(payableLabel)}</span><span class="text-[19px] font-black text-[#2563eb]">${formatInvoiceMoney(b.totalAmount)}</span></div></div>`;
+      const b = computeInvoiceBreakdown(o), rider = getOrderRider(o), paymentStatusText = b.isCod ? (b.isPaid ? "COD Paid" : "COD Pending") : (o?.payment_status || "Paid"), payableLabel = b.isCod ? "Payable on Delivery (COD)" : "Total Paid";
+      const itemsHtml = b.items.length ? b.items.map((i, idx) => { const qty = getOrderItemQty(i), lineTotal = Number(i?.price || 0) * qty, sku = String(i?.sku || "").trim(), article = getOrderItemArticle(i, idx), uan = getOrderItemUan(i, idx), size = getOrderItemSize(i), img = escapeHtml(i?.image_url || i?.image || FALLBACK_IMG); return `<div class="flex items-start justify-between gap-3 py-3 border-b border-slate-200"><div class="flex items-start gap-2.5 min-w-0 flex-1"><img src="${img}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-12 h-14 rounded-lg object-cover border border-slate-200 bg-slate-50 shrink-0" /><div class="min-w-0 flex-1"><div class="font-bold text-slate-900 text-[12.5px] leading-snug">${escapeHtml(i?.name || "Item")}</div>${sku ? `<div class="text-[10.5px] font-bold text-slate-700 mt-0.5">${escapeHtml(sku)}</div>` : ""}<div class="text-[10.5px] text-slate-500 mt-0.5 leading-snug">Article: <span class="text-slate-700">${escapeHtml(article)}</span> &bull; UAN: <span class="text-slate-700">${escapeHtml(uan)}</span> &bull; Size: <span class="text-slate-700">${escapeHtml(size)}</span> &bull; Qty: <span class="text-slate-700">${qty}</span></div></div></div><div class="font-extrabold text-slate-900 text-[13px] whitespace-nowrap">${formatInvoiceMoney(lineTotal)}</div></div>`; }).join("") : `<div class="py-3 text-xs text-slate-500">No items found.</div>`;
+      return `<div class="rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-sm"><div class="bg-[#2563eb] text-white px-4 py-3.5 flex items-start justify-between gap-3"><div class="min-w-0"><div class="text-2xl font-black tracking-tight leading-none">eBuy.in</div><div class="text-[11px] text-blue-100 mt-1.5">${escapeHtml(b.storeEmail)}</div><div class="text-[10.5px] text-blue-100 mt-0.5">GSTIN: ${escapeHtml(b.gstin)} &bull; Issued ${escapeHtml(b.issuedDate)}</div></div><div class="text-right shrink-0"><span class="inline-block px-2.5 py-1 rounded-md bg-[#ffe500] text-slate-950 text-[11px] font-black tracking-wide">${escapeHtml(o.order_number || "")}</span><div class="text-xs font-extrabold text-white mt-2">${escapeHtml(b.paymentBadge)}</div></div></div>${b.isCod ? `<div class="bg-[#fffbeb] border-b border-amber-100 px-4 py-3 flex items-start justify-between gap-3"><div><div class="text-[13px] font-extrabold text-amber-900">Pay ${formatInvoiceMoney(b.totalAmount)} at doorstep</div><div class="text-[11px] text-amber-800 mt-0.5">Order confirmed; cash or UPI accepted on delivery.</div></div><span class="px-2.5 py-1 rounded-md bg-white border border-amber-200 text-[10px] font-black text-amber-900 shrink-0">${escapeHtml(b.docLabel)}</span></div>` : `<div class="bg-blue-50/70 border-b border-blue-100 px-4 py-2.5 flex items-center justify-between gap-3"><div class="text-[12px] font-extrabold text-[#1d4ed8]">Invoice Total: ${formatInvoiceMoney(b.totalAmount)}</div><span class="px-2.5 py-0.5 rounded-md bg-white border border-blue-200 text-[10px] font-black text-[#1d4ed8]">${escapeHtml(b.docLabel)}</span></div>`}<div class="px-4 py-3.5 border-b border-slate-200 flex items-start justify-between gap-3"><div class="min-w-0 flex-1"><div class="text-[10px] font-extrabold tracking-wider text-slate-400 uppercase">BILLED &amp; SHIPPED TO</div><div class="text-[13px] font-extrabold text-slate-900 mt-1">${escapeHtml(o.customer_name || "")} &bull; ${escapeHtml(o.phone || "N/A")}</div>${o.customer_email ? `<div class="text-[11.5px] text-slate-600 mt-0.5 break-all">${escapeHtml(o.customer_email)}</div>` : ""}<div class="text-[11.5px] text-slate-700 mt-0.5 leading-snug">${escapeHtml(cleanAddressText(o))}</div>${rider.rider_name ? `<div class="text-[10.5px] font-bold text-emerald-700 mt-1">Rider: ${escapeHtml(rider.rider_name)}${rider.rider_phone ? ` &bull; ${escapeHtml(rider.rider_phone)}` : ""}</div>` : ""}</div><div class="text-right shrink-0 space-y-1"><span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${b.isCod && !b.isPaid ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}">${escapeHtml(paymentStatusText)}</span><div class="text-[11px] text-slate-600">Payable on Delivery: <b class="text-slate-900">${formatInvoiceMoney(b.totalAmount)}</b></div><div class="text-[11px] font-bold text-slate-800">Order: ${escapeHtml(o.order_status || "Placed")}</div></div></div>${b.offerDiscount > 0 ? `<div class="bg-[#ecfdf5] border-b border-emerald-100 px-4 py-2.5 flex items-center justify-between gap-2 text-[12px]"><span class="font-bold text-emerald-700">Offer Applied: ${escapeHtml(b.offerLabel || "eBuy Instant Deal")}</span><span class="font-extrabold text-emerald-700">Saved ${formatInvoiceMoney(b.offerDiscount)}</span></div>` : ""}<div class="px-4">${itemsHtml}</div><div class="px-4 py-3.5 space-y-2 text-[12px] bg-white"><div class="flex items-center justify-between text-slate-600"><span>Subtotal (MRP)</span><span class="font-semibold text-slate-800">${formatInvoiceMoney(b.subtotalMrp)}</span></div>${b.offerDiscount > 0 ? `<div class="flex items-center justify-between text-emerald-600"><span>Offer Discount</span><span class="font-bold">- ${formatInvoiceMoney(b.offerDiscount)}</span></div>` : ""}<div class="flex items-center justify-between text-slate-600"><span>Platform Fee</span><span class="font-semibold text-slate-800">${formatInvoiceMoney(b.platformFee)}</span></div><div class="flex items-center justify-between text-slate-600"><span>Taxable Value</span><span class="font-semibold text-slate-800">${formatInvoiceMoney(b.taxableValue)}</span></div><div class="flex items-center justify-between text-slate-600"><span>CGST (${escapeHtml(b.halfGstLabel)}) + SGST (${escapeHtml(b.halfGstLabel)})</span><span class="font-semibold text-slate-800">${formatInvoiceMoney(b.halfGst * 2)}</span></div><div class="flex items-center justify-between text-slate-600"><span>Shipment Charge</span><span class="font-extrabold text-emerald-600">${b.shipmentCharge <= 0 ? "FREE" : formatInvoiceMoney(b.shipmentCharge)}</span></div></div><div class="bg-[#eff6ff] border-t-2 border-[#2563eb] px-4 py-3.5 flex items-center justify-between"><span class="text-[13.5px] font-extrabold text-slate-900">${escapeHtml(payableLabel)}</span><span class="text-[19px] font-black text-[#2563eb]">${formatInvoiceMoney(b.totalAmount)}</span></div></div>`;
     }
-
-    function downloadOrderInvoice(orderNumber) {
-      const o = adminOrders.find(x => String(x.order_number) === String(orderNumber));
-      if (!o) return;
-      activeInvoiceOrder = o;
-      const b = computeInvoiceBreakdown(o);
-      const badge = document.getElementById("invoice-modal-badge");
-      if (badge) badge.textContent = b.docLabel;
-      document.getElementById("admin-invoice-body").innerHTML = buildIndexStyleInvoiceHtml(o);
-      document.getElementById("admin-invoice-modal").classList.remove("hidden");
-    }
-
-    function shareInvoiceModal() {
-      if (!activeInvoiceOrder) return;
-      const o = activeInvoiceOrder;
-      const text = `${o.order_number} • ${o.customer_name || ""} • Total: ${formatInvoiceMoney(o.total_amount || 0)} • ${cleanAddressText(o)}`;
-      if (navigator.share) navigator.share({ title: `${o.order_number} — eBuy.in Invoice`, text }).catch(() => copyText(text, "Invoice Copied"));
-      else copyText(text, "Invoice Copied");
-    }
-
+    function downloadOrderInvoice(orderNumber) { const o = adminOrders.find(x => String(x.order_number) === String(orderNumber)); if (!o) return; activeInvoiceOrder = o; const b = computeInvoiceBreakdown(o), badge = document.getElementById("invoice-modal-badge"); if (badge) badge.textContent = b.docLabel; document.getElementById("admin-invoice-body").innerHTML = buildIndexStyleInvoiceHtml(o); document.getElementById("admin-invoice-modal").classList.remove("hidden"); }
+    function shareInvoiceModal() { if (!activeInvoiceOrder) return; const o = activeInvoiceOrder, text = `${o.order_number} &bull; ${o.customer_name || ""} &bull; Total: ${formatInvoiceMoney(o.total_amount || 0)} &bull; ${cleanAddressText(o)}`; if (navigator.share) navigator.share({ title: `${o.order_number} — eBuy.in Invoice`, text }).catch(() => copyText(text, "Invoice Copied")); else copyText(text, "Invoice Copied"); }
     function closeAdminInvoiceModal() { document.getElementById("admin-invoice-modal").classList.add("hidden"); activeInvoiceOrder = null; }
     function printAdminInvoiceModal() { const w = window.open("", "_blank"); if (!w) return; w.document.write(`<!DOCTYPE html><html><head><script src="https://cdn.tailwindcss.com"><\/script></head><body class="bg-slate-100 p-4">${document.getElementById("admin-invoice-body")?.innerHTML || ""}<script>window.onload=()=>setTimeout(()=>window.print(),250);<\/script></body></html>`); w.document.close(); }
 
     function statusBadgeClass(st) { return st === "Delivered" ? "bg-emerald-100 text-emerald-800 border-emerald-200" : st === "Cancelled" ? "bg-rose-100 text-rose-700 border-rose-200" : st === "Shipped" ? "bg-indigo-100 text-indigo-800 border-indigo-200" : st === "Packed" ? "bg-amber-100 text-amber-800 border-amber-200" : "bg-blue-100 text-blue-800 border-blue-200"; }
     function renderOrdersSummary(orders) {
       const revenue = orders.filter(o => o.order_status !== "Cancelled" && /paid|delivered/i.test(`${o.payment_status} ${o.order_status}`)).reduce((s, o) => s + Number(o.total_amount || 0), 0);
-      return `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"><div class="bg-blue-50 border border-blue-200 rounded-2xl p-3"><div class="text-[10px] font-extrabold text-[#1d4ed8]">ORDERS</div><div class="text-lg font-extrabold">${orders.length}</div></div><div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3"><div class="text-[10px] font-extrabold text-emerald-700">DELIVERED</div><div class="text-lg font-extrabold">${orders.filter(o => o.order_status === "Delivered").length}</div></div><div class="bg-rose-50 border border-rose-200 rounded-2xl p-3"><div class="text-[10px] font-extrabold text-rose-700">CANCELLED</div><div class="text-lg font-extrabold">${orders.filter(o => o.order_status === "Cancelled").length}</div></div><div class="bg-amber-50 border border-amber-200 rounded-2xl p-3"><div class="text-[10px] font-extrabold text-amber-800">REVENUE</div><div class="text-lg font-extrabold">₹${revenue.toLocaleString("en-IN")}</div></div></div>`;
+      const upiWait = orders.filter(isUpiVerificationPending).length;
+      return `<div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5"><div class="bg-blue-50 border border-blue-200 rounded-2xl p-3"><div class="text-[10px] font-extrabold text-[#1d4ed8]">ORDERS</div><div class="text-lg font-extrabold">${orders.length}</div></div><div class="bg-amber-50 border border-amber-300 rounded-2xl p-3"><div class="text-[10px] font-extrabold text-amber-800">UPI PENDING</div><div class="text-lg font-extrabold">${upiWait}</div></div><div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3"><div class="text-[10px] font-extrabold text-emerald-700">DELIVERED</div><div class="text-lg font-extrabold">${orders.filter(o => o.order_status === "Delivered").length}</div></div><div class="bg-rose-50 border border-rose-200 rounded-2xl p-3"><div class="text-[10px] font-extrabold text-rose-700">CANCELLED</div><div class="text-lg font-extrabold">${orders.filter(o => o.order_status === "Cancelled").length}</div></div><div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 col-span-2 sm:col-span-1"><div class="text-[10px] font-extrabold text-slate-700">REVENUE</div><div class="text-lg font-extrabold">₹${revenue.toLocaleString("en-IN")}</div></div></div>`;
     }
 
     async function loadAdminOrders(btn, showToast = false) {
-      if (!isUnlocked || !db) return;
-      const refreshBtn = btn || document.getElementById("refresh-orders-btn");
-      if (refreshBtn) { refreshBtn.disabled = true; refreshBtn.textContent = "Syncing..."; }
+      if (!isUnlocked || !db) return; const refreshBtn = btn || document.getElementById("refresh-orders-btn"); if (refreshBtn) { refreshBtn.disabled = true; refreshBtn.textContent = "Syncing..."; }
       try {
         const { data, error } = await db.from("orders").select(ORDER_SELECT_COLS).order("created_at", { ascending: false }).limit(200);
         adminOrders = error ? ((await db.from("orders").select("*").order("created_at", { ascending: false }).limit(200)).data || []) : (data || []);
         for (const o of adminOrders) { const k = orderAlertKey(o); if (k && k !== ":ACTIVE") seenOrderSet.add(k); }
-        localStorage.setItem(SEEN_ORDERS_KEY, JSON.stringify([...seenOrderSet].slice(-300)));
-        writeCache(ORDERS_CACHE_KEY, adminOrders); renderAdminOrders(); buildCustomersFromOrdersAndDb(adminCustomers); renderAdminCustomers();
+        localStorage.setItem(SEEN_ORDERS_KEY, JSON.stringify([...seenOrderSet].slice(-300))); writeCache(ORDERS_CACHE_KEY, adminOrders); renderAdminOrders(); buildCustomersFromOrdersAndDb(adminCustomers); renderAdminCustomers();
         if (showToast) showAdminToast(`Synced (${adminOrders.length} orders)`);
-      } catch (err) { showAdminToast("Refresh failed: " + (err?.message || "Error"), true); }
-      finally { if (refreshBtn) { refreshBtn.disabled = false; refreshBtn.textContent = "Refresh"; } }
+      } catch (err) { showAdminToast("Refresh failed: " + (err?.message || "Error"), true); } finally { if (refreshBtn) { refreshBtn.disabled = false; refreshBtn.textContent = "Refresh"; } }
     }
 
     function renderAdminOrders() {
       const summaryBox = document.getElementById("admin-orders-summary"), cardsBox = document.getElementById("admin-orders-cards");
-      const q = (document.getElementById("admin-order-search")?.value || "").trim().toLowerCase();
-      const statusFilter = document.getElementById("admin-order-status")?.value || "ALL";
+      const q = (document.getElementById("admin-order-search")?.value || "").trim().toLowerCase(), statusFilter = document.getElementById("admin-order-status")?.value || "ALL";
       if (summaryBox) summaryBox.innerHTML = renderOrdersSummary(adminOrders);
+      renderUpiVerificationQueue(adminOrders);
       if (!adminOrders.length) { cardsBox.innerHTML = `<p class="text-xs text-slate-500">No orders yet.</p>`; return; }
       const filtered = adminOrders.filter(o => {
-        const rider = getOrderRider(o);
-        const hay = [o.order_number, o.customer_name, o.phone, o.customer_email, o.address, o.city, o.pincode, o.payment_method, o.payment_status, getOrderCancelReason(o), rider.rider_name].join(" ").toLowerCase();
-        return (statusFilter === "ALL" || o.order_status === statusFilter) && (!q || hay.includes(q));
+        const rider = getOrderRider(o), hay = [o.order_number, o.customer_name, o.phone, o.customer_email, o.address, o.city, o.pincode, o.payment_method, o.payment_status, getOrderCancelReason(o), rider.rider_name].join(" ").toLowerCase();
+        const statusOk = statusFilter === "ALL" ? true : (statusFilter === "Awaiting UPI Verification" ? isUpiVerificationPending(o) : o.order_status === statusFilter);
+        return statusOk && (!q || hay.includes(q));
       });
       cardsBox.innerHTML = filtered.length ? filtered.map(o => {
-        const items = Array.isArray(o.items) ? o.items : [], rider = getOrderRider(o), estInputVal = toDateInputValue(o.expected_delivery_at);
-        const blockedCust = isCustomerBlocked(o.customer_email, o.phone, o.customer_name);
-        return `<div class="border border-slate-200 rounded-2xl p-4 bg-white shadow-2xs text-xs space-y-2"><div class="flex justify-between items-center flex-wrap gap-2"><div class="flex items-center gap-2 flex-wrap"><b class="text-sm text-[#2874f0]">${escapeHtml(o.order_number)}</b><span class="px-2.5 py-0.5 rounded-full border text-[10px] font-extrabold ${statusBadgeClass(o.order_status)}">${escapeHtml(o.order_status)}</span>${blockedCust ? `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-extrabold">USER BLOCKED</span>` : ""}${o.stock_deducted ? `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold">Stock Deducted</span>` : ""}</div><div class="flex items-center gap-2 flex-wrap"><label class="inline-flex items-center gap-1.5 px-2.5 py-1 border border-blue-200 rounded-xl bg-blue-50/70 text-[10px] font-extrabold text-[#1d4ed8]"><span>Est. Delivery</span><input type="date" value="${escapeHtml(estInputVal)}" onchange="updateEstimatedDeliveryDate('${escapeHtml(o.order_number)}', this.value, this)" class="bg-white border border-slate-300 rounded-lg px-1.5 py-0.5 text-[11px] font-bold text-slate-900" /></label><select onchange="updateOrderStatus('${escapeHtml(o.order_number)}', this.value, this)" class="px-2.5 py-1.5 border border-slate-300 rounded-xl bg-slate-50 font-bold text-xs">${["Placed", "Packed", "Shipped", "Delivered", "Cancelled"].map(st => `<option value="${st}" ${o.order_status === st ? "selected" : ""}>${st}</option>`).join("")}</select></div></div><div class="font-semibold text-slate-900">${escapeHtml(o.customer_name)} • <span class="text-slate-600">${escapeHtml(o.phone || "")}</span></div><div class="text-slate-600">${escapeHtml(cleanAddressText(o))}</div><div class="px-3 py-1.5 rounded-xl bg-emerald-50/90 border border-emerald-200 text-[11px] flex items-center justify-between gap-2 flex-wrap"><div class="text-emerald-900 font-bold">Rider: ${rider.rider_name ? `<b>${escapeHtml(rider.rider_name)}</b>` : `<span class="text-amber-700">Not Assigned</span>`}</div><div class="flex items-center gap-2"><button type="button" onclick="autoAssignRiderForOrder('${escapeHtml(o.order_number)}')" class="px-2 py-0.5 rounded-lg bg-emerald-600 text-white text-[10px] font-extrabold">Auto Assign</button><button type="button" onclick="openAssignRiderModal('${escapeHtml(o.order_number)}')" class="text-[10px] font-extrabold text-[#1d4ed8] underline">Edit</button></div></div>${o.order_status === "Cancelled" ? `<div class="px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold flex items-center justify-between gap-2"><span>${getOrderCancelledBy(o) === "admin" ? "Admin Reason" : "Customer Reason"}: ${escapeHtml(getOrderCancelReason(o) || "Not provided")}</span><button type="button" onclick="editCancelReason('${escapeHtml(o.order_number)}')" class="text-[10px] font-extrabold underline">Edit Reason</button></div>` : ""}<div class="flex items-center justify-between flex-wrap gap-2 pt-1 text-[11px]"><span>Payment: <b>${escapeHtml(o.payment_method)}</b> (${escapeHtml(o.payment_status)}) • Total: <b>₹${Number(o.total_amount || 0).toLocaleString("en-IN")}</b></span><div class="flex items-center gap-3"><button type="button" onclick="copyText('${escapeHtml(o.phone || "")}', 'Phone Copied')" class="text-[#2874f0] font-bold">Copy Phone</button><button type="button" onclick="copyOrderAddress('${escapeHtml(o.order_number)}')" class="text-emerald-700 font-bold">Copy Address</button><button type="button" onclick="downloadOrderInvoice('${escapeHtml(o.order_number)}')" class="text-slate-900 font-bold">Invoice</button></div></div>${items.length ? `<div class="mt-2 pt-2 border-t border-slate-200 space-y-1.5">${items.map((i, idx) => `<div class="flex justify-between gap-2 text-[11px]"><div><b>${escapeHtml(i.name || "Item")}</b> <span class="text-slate-500">(${escapeHtml(getOrderItemArticle(i, idx))} • Size ${escapeHtml(getOrderItemSize(i))} • Qty ${getOrderItemQty(i)})</span></div><b>₹${Number((i.price || 0) * getOrderItemQty(i)).toLocaleString("en-IN")}</b></div>`).join("")}</div>` : ""}</div>`;
+        const items = Array.isArray(o.items) ? o.items : [], rider = getOrderRider(o), estInputVal = toDateInputValue(o.expected_delivery_at), blockedCust = isCustomerBlocked(o.customer_email, o.phone, o.customer_name), upiPending = isUpiVerificationPending(o);
+        return `<div class="border border-slate-200 rounded-2xl p-4 bg-white shadow-2xs text-xs space-y-2"><div class="flex justify-between items-center flex-wrap gap-2"><div class="flex items-center gap-2 flex-wrap"><b class="text-sm text-[#2874f0]">${escapeHtml(o.order_number)}</b><span class="px-2.5 py-0.5 rounded-full border text-[10px] font-extrabold ${statusBadgeClass(o.order_status)}">${escapeHtml(o.order_status)}</span>${blockedCust ? `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-extrabold">USER BLOCKED</span>` : ""}${o.stock_deducted ? `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold">Stock Deducted</span>` : ""}</div><div class="flex items-center gap-2 flex-wrap"><label class="inline-flex items-center gap-1.5 px-2.5 py-1 border border-blue-200 rounded-xl bg-blue-50/70 text-[10px] font-extrabold text-[#1d4ed8]"><span>Est. Delivery</span><input type="date" value="${escapeHtml(estInputVal)}" onchange="updateEstimatedDeliveryDate('${escapeHtml(o.order_number)}', this.value, this)" class="bg-white border border-slate-300 rounded-lg px-1.5 py-0.5 text-[11px] font-bold text-slate-900" /></label><select onchange="updateOrderStatus('${escapeHtml(o.order_number)}', this.value, this)" class="px-2.5 py-1.5 border border-slate-300 rounded-xl bg-slate-50 font-bold text-xs">${["Awaiting UPI Verification", "Placed", "Packed", "Shipped", "Delivered", "Cancelled"].map(st => `<option value="${st}" ${o.order_status === st ? "selected" : ""}>${st}</option>`).join("")}</select></div></div><div class="font-semibold text-slate-900">${escapeHtml(o.customer_name)} &bull; <span class="text-slate-600">${escapeHtml(o.phone || "")}</span></div><div class="text-slate-600">${escapeHtml(cleanAddressText(o))}</div><div class="px-3 py-1.5 rounded-xl bg-emerald-50/90 border border-emerald-200 text-[11px] flex items-center justify-between gap-2 flex-wrap"><div class="text-emerald-900 font-bold">Rider: ${rider.rider_name ? `<b>${escapeHtml(rider.rider_name)}</b>` : `<span class="text-amber-700">Not Assigned</span>`}</div><div class="flex items-center gap-2"><button type="button" onclick="autoAssignRiderForOrder('${escapeHtml(o.order_number)}')" class="px-2 py-0.5 rounded-lg bg-emerald-600 text-white text-[10px] font-extrabold">Auto Assign</button><button type="button" onclick="openAssignRiderModal('${escapeHtml(o.order_number)}')" class="text-[10px] font-extrabold text-[#1d4ed8] underline">Edit</button></div></div>${upiPending ? `<div class="flex flex-wrap items-center gap-2 pt-1"><button type="button" onclick="acceptUpiVerificationOrder('${escapeHtml(o.order_number)}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold">Accept (Paid + Invoice)</button><button type="button" onclick="rejectUpiVerificationOrder('${escapeHtml(o.order_number)}')" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold">Reject (Cancel)</button></div>` : ""}${o.order_status === "Cancelled" ? `<div class="px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold flex items-center justify-between gap-2"><span>${getOrderCancelledBy(o) === "admin" ? "Admin Reason" : "Customer Reason"}: ${escapeHtml(getOrderCancelReason(o) || "Not provided")}</span><button type="button" onclick="editCancelReason('${escapeHtml(o.order_number)}')" class="text-[10px] font-extrabold underline">Edit Reason</button></div>` : ""}<div class="flex items-center justify-between flex-wrap gap-2 pt-1 text-[11px]"><span>Payment: <b>${escapeHtml(o.payment_method)}</b> (${escapeHtml(o.payment_status)}) &bull; Total: <b>₹${Number(o.total_amount || 0).toLocaleString("en-IN")}</b></span><div class="flex items-center gap-3"><button type="button" onclick="copyText('${escapeHtml(o.phone || "")}', 'Phone Copied')" class="text-[#2874f0] font-bold">Copy Phone</button><button type="button" onclick="copyOrderAddress('${escapeHtml(o.order_number)}')" class="text-emerald-700 font-bold">Copy Address</button><button type="button" onclick="downloadOrderInvoice('${escapeHtml(o.order_number)}')" class="text-slate-900 font-bold">Invoice</button></div></div>${items.length ? `<div class="mt-2 pt-2 border-t border-slate-200 space-y-1.5">${items.map((i, idx) => `<div class="flex justify-between gap-2 text-[11px]"><div><b>${escapeHtml(i.name || "Item")}</b> <span class="text-slate-500">(${escapeHtml(getOrderItemArticle(i, idx))} &bull; Size ${escapeHtml(getOrderItemSize(i))} &bull; Qty ${getOrderItemQty(i)})</span></div><b>₹${Number((i.price || 0) * getOrderItemQty(i)).toLocaleString("en-IN")}</b></div>`).join("")}</div>` : ""}</div>`;
       }).join("") : `<p class="text-xs text-slate-500 py-4 text-center">Matching orders nahi mile.</p>`;
     }
 
-    async function persistCancelReason(orderNumber, reason, by = "admin") {
-      saveCancelMeta(orderNumber, reason, by);
-      let { error } = await db.from("orders").update({ cancel_reason: reason }).eq("order_number", orderNumber);
-      if (error && /column|cancel_reason/i.test(error.message || "")) error = (await db.from("orders").update({ cancellation_reason: reason }).eq("order_number", orderNumber)).error;
-      return error || null;
-    }
-    async function editCancelReason(orderNumber) {
-      if (!isUnlocked) return lockAdminPanel(); const o = adminOrders.find(x => String(x.order_number) === String(orderNumber)); if (!o) return;
-      const entered = await openCancelReasonModal(orderNumber, getOrderCancelReason(o)); if (entered === null) return;
-      const reason = entered.trim() || "Cancelled by Admin"; o.cancel_reason = reason; saveCancelMeta(orderNumber, reason, "admin"); writeCache(ORDERS_CACHE_KEY, adminOrders); renderAdminOrders();
-      const err = await persistCancelReason(orderNumber, reason, "admin"); showAdminToast(err ? "Reason save failed" : "Cancel reason saved!", Boolean(err));
-    }
+    async function persistCancelReason(orderNumber, reason, by = "admin") { saveCancelMeta(orderNumber, reason, by); let { error } = await db.from("orders").update({ cancel_reason: reason }).eq("order_number", orderNumber); if (error && /column|cancel_reason/i.test(error.message || "")) error = (await db.from("orders").update({ cancellation_reason: reason }).eq("order_number", orderNumber)).error; return error || null; }
+    async function editCancelReason(orderNumber) { if (!isUnlocked) return lockAdminPanel(); const o = adminOrders.find(x => String(x.order_number) === String(orderNumber)); if (!o) return; const entered = await openCancelReasonModal(orderNumber, getOrderCancelReason(o)); if (entered === null) return; const reason = entered.trim() || "Cancelled by Admin"; o.cancel_reason = reason; saveCancelMeta(orderNumber, reason, "admin"); writeCache(ORDERS_CACHE_KEY, adminOrders); renderAdminOrders(); const err = await persistCancelReason(orderNumber, reason, "admin"); showAdminToast(err ? "Reason save failed" : "Cancel reason saved!", Boolean(err)); }
 
     async function updateOrderStatus(orderNumber, status, selectEl) {
       if (!isUnlocked) return lockAdminPanel();
-      const orderObj = adminOrders.find(o => String(o.order_number) === String(orderNumber));
-      const prevStatus = orderObj ? orderObj.order_status : "Placed";
-      let cancelReason = orderObj ? getOrderCancelReason(orderObj) : "";
-      if (status === "Cancelled") {
-        const entered = await openCancelReasonModal(orderNumber, cancelReason || "");
-        if (entered === null) { if (selectEl) selectEl.value = prevStatus; return; }
-        cancelReason = entered.trim() || "Cancelled by Admin";
+      if (status === "Placed" && isUpiVerificationPending(adminOrders.find(o => String(o.order_number) === String(orderNumber)))) {
+        return acceptUpiVerificationOrder(orderNumber);
       }
+      const orderObj = adminOrders.find(o => String(o.order_number) === String(orderNumber)), prevStatus = orderObj ? orderObj.order_status : "Placed";
+      let cancelReason = orderObj ? getOrderCancelReason(orderObj) : "";
+      if (status === "Cancelled") { const entered = await openCancelReasonModal(orderNumber, cancelReason || ""); if (entered === null) { if (selectEl) selectEl.value = prevStatus; return; } cancelReason = entered.trim() || "Cancelled by Admin"; }
       const patch = { order_status: status };
       if (status === "Delivered" && orderObj && /cod/i.test(orderObj.payment_method || "") && /pending/i.test(orderObj.payment_status || "")) patch.payment_status = "Paid";
       else if (status === "Cancelled" && orderObj) { patch.payment_status = /paid/i.test(orderObj.payment_status || "") ? "Refund Pending" : "Cancelled"; patch.cancel_reason = cancelReason; patch.stock_deducted = false; }
@@ -1852,21 +1389,12 @@
       writeCache(ORDERS_CACHE_KEY, adminOrders); renderAdminOrders(); buildCustomersFromOrdersAndDb(adminCustomers); renderAdminCustomers();
       try {
         let { error } = await db.from("orders").update(patch).eq("order_number", orderNumber);
-        if (error && status === "Cancelled" && /cancel_reason|stock_deducted|column/i.test(error.message || "")) {
-          const { cancel_reason: _r, stock_deducted: _d, ...safePatch } = patch;
-          error = (await db.from("orders").update(safePatch).eq("order_number", orderNumber)).error;
-          if (!error) await persistCancelReason(orderNumber, cancelReason, "admin");
-        }
+        if (error && status === "Cancelled" && /cancel_reason|stock_deducted|column/i.test(error.message || "")) { const { cancel_reason: _r, stock_deducted: _d, ...safePatch } = patch; error = (await db.from("orders").update(safePatch).eq("order_number", orderNumber)).error; if (!error) await persistCancelReason(orderNumber, cancelReason, "admin"); }
         if (error) throw error;
-        if (orderObj && status === "Cancelled" && prevStatus !== "Cancelled") {
-          await restoreOrderInventoryOnCancel(orderObj);
-        }
-        if (status !== "Cancelled" && orderObj && !getOrderRider(orderObj).rider_name) {
-          await persistOrderRider(orderNumber, pickNextAutoRider()); renderAdminOrders();
-        }
-        showAdminToast(`${orderNumber} → ${status}`);
-      } catch (err) { showAdminToast("Status update failed: " + (err?.message || "Error"), true); }
-      finally { if (selectEl) selectEl.disabled = false; }
+        if (orderObj && status === "Cancelled" && prevStatus !== "Cancelled") await restoreOrderInventoryOnCancel(orderObj);
+        if (status !== "Cancelled" && orderObj && !getOrderRider(orderObj).rider_name) { await persistOrderRider(orderNumber, pickNextAutoRider()); renderAdminOrders(); }
+        showAdminToast(`${orderNumber} &rarr; ${status}`);
+      } catch (err) { showAdminToast("Status update failed: " + (err?.message || "Error"), true); } finally { if (selectEl) selectEl.disabled = false; }
     }
 
     initAdmin();
