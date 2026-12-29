@@ -1,0 +1,48 @@
+apply plugin: 'com.android.application'
+
+android {
+    // Error fix karne ke liye 36 ko 28 kiya gaya hai
+    compileSdkVersion 28
+
+    defaultConfig {
+        applicationId "in.ebuy.app"
+        minSdkVersion 21
+        // Error fix karne ke liye 36 ko 28 kiya gaya hai
+        targetSdkVersion 28
+        versionCode 1
+        versionName "5.1"
+
+        ndk {
+            abiFilters 'armeabi-v7a', 'arm64-v8a'
+        }
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    buildTypes {
+        release {
+            shrinkResources true
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+        debug {
+            shrinkResources false
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    externalNativeBuild {
+        ndkBuild {
+            path file('src/main/jni/Android.mk')
+        }
+    }
+
+    namespace 'in.ebuy.app'
+}
+
+dependencies {
+    implementation fileTree(dir: 'libs', include: ['*.jar'])
+}
