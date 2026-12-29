@@ -1,3 +1,0 @@
-# view AndroidManifest.xml #generated:47
--keep class in.ebuy.app.MainActivity { <init>(...); }
-
