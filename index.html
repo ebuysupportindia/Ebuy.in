@@ -631,7 +631,7 @@
     </div>
   </div>
 
-  <!-- Invoice Modal (Screenshot Styled + Smart Hide for Print, HSN/Tax Info & Expected Delivery) -->
+  <!-- Invoice Modal -->
   <div id="invoice-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-2.5 sm:p-4">
     <div onclick="continueToShopping()" class="absolute inset-0 bg-slate-950/65 backdrop-blur-[1px]"></div>
     <div class="relative bg-white w-full max-w-md max-h-[94dvh] rounded-2xl overflow-hidden shadow-2xl z-10 flex flex-col border border-blue-200">
@@ -741,6 +741,29 @@
     let appliedCoupon = null, appliedGiftVoucher = null;
     let couponUsageMap = readJsonSafe(COUPON_USAGE_STORAGE_KEY, {});
     let promoAutoSlideTimer = null, promoPaused = false, activePromoSlide = 0;
+
+    async function isCurrentCustomerBlocked(dbClient, email, phone) {
+      const cleanEmail = String(email || "").trim().toLowerCase();
+      const cleanPhone = String(phone || "").replace(/\D/g, "").slice(-10);
+      if (!dbClient || (!cleanEmail && !cleanPhone)) return false;
+      try {
+        const { data, error } = await dbClient
+          .from("store_settings")
+          .select("value")
+          .eq("key", "blocked_customers")
+          .maybeSingle();
+        if (error || !data?.value) return false;
+        const val = data.value;
+        const emails = Array.isArray(val.emails) ? val.emails.map(e => String(e).trim().toLowerCase()) : [];
+        const phones = Array.isArray(val.phones) ? val.phones.map(p => String(p).replace(/\D/g, "").slice(-10)) : [];
+        const mapObj = val.map && typeof val.map === "object" ? val.map : {};
+        if (cleanEmail && (emails.includes(cleanEmail) || mapObj[cleanEmail] === true)) return true;
+        if (cleanPhone && (phones.includes(cleanPhone) || mapObj[cleanPhone] === true)) return true;
+        return false;
+      } catch (_e) {
+        return false;
+      }
+    }
 
     function isUpiPendingVerification(o) {
       const m = String(o?.payment_method || "").toUpperCase();
@@ -1262,7 +1285,7 @@
       syncCouponChipsUi(); syncGiftVoucherButton();
       pendingUpiOrder = null;
       showSmartOrderSuccessPopup(waitingOrder);
-      openMyOrders();
+      showEbuyInvoiceModal(waitingOrder);
     }
     async function cancelPendingUpiOrder(reason = "Payment not completed") { const orderPayload = pendingUpiOrder; if (!orderPayload) return; clearUpiWatchers(); document.getElementById("upi-confirm-modal").classList.add("hidden"); syncBodyScrollLock(); if (db) { try { await db.from("orders").update({ payment_status: "Cancelled", order_status: "Cancelled", current_location: `Cancelled (${reason})` }).eq("order_number", orderPayload.order_number); } catch (_e) {} } pendingUpiOrder = null; }
 
@@ -1279,6 +1302,11 @@
       const paymentSelect = document.getElementById("cust-payment"); if (!validatePaymentModeSmart(paymentSelect, document.getElementById("payment-mode-hint"))) return;
       const method = paymentSelect.value, submitBtn = document.getElementById("place-order-btn"); submitBtn.disabled = true; submitBtn.textContent = "Placing Order...";
       try {
+        const blocked = await isCurrentCustomerBlocked(db, emailEl.value.trim(), phoneEl.value.trim());
+        if (blocked) {
+          alert("Aapka account/number temporary block hai. Order place nahi ho sakta.");
+          return;
+        }
         if (method === "UPI") {
           const payload = buildOrderPayload("UPI", "Payment Processing", null);
           payload.order_status = "Awaiting UPI Verification";
@@ -1307,7 +1335,7 @@
       activeInvoiceOrder = o;
       const isCod = String(o?.payment_method || "").toUpperCase() === "COD";
       const isVerifying = isUpiPendingVerification(o);
-      const docBadgeText = isCod ? "COD TAX INVOICE" : (isVerifying ? "UPI VERIFYING" : "UPI TAX INVOICE");
+      const docBadgeText = isCod ? "COD TAX INVOICE" : (isVerifying ? "UPI PROCESSING" : "UPI TAX INVOICE");
       const badgeEl = document.getElementById("invoice-doc-badge");
       if (badgeEl) badgeEl.textContent = docBadgeText;
 
@@ -1368,8 +1396,8 @@
 
         <div style="background:#fffbeb;border-bottom:1px solid #fde68a;padding:11px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
           <div style="min-width:0;">
-            <div style="font-size:12.5px;font-weight:800;color:#78350f;">${isCod ? `Pay &#8377;${b.netAmount.toLocaleString("en-IN")} at doorstep` : (isVerifying ? `UPI Payment Processing (&#8377;${b.netAmount.toLocaleString("en-IN")})` : `Paid &#8377;${b.netAmount.toLocaleString("en-IN")} via UPI`)}</div>
-            <div style="font-size:10.5px;color:#92400e;margin-top:2px;">${isCod ? "Order confirmed; cash or UPI accepted on delivery." : (isVerifying ? "Wait for order — Admin bank verification ke baad order confirm hoga." : "Payment received; order confirmed for dispatch.")}</div>
+            <div style="font-size:12.5px;font-weight:800;color:#78350f;">${isCod ? `Pay &#8377;${b.netAmount.toLocaleString("en-IN")} at doorstep` : (isVerifying ? `UPI Payment Processing • Admin Verification Pending` : `Paid &#8377;${b.netAmount.toLocaleString("en-IN")} via UPI`)}</div>
+            <div style="font-size:10.5px;color:#92400e;margin-top:2px;">${isCod ? "Order confirmed; cash or UPI accepted on delivery." : (isVerifying ? "Bank mein payment verify hone ke baad order confirm hoga; reject hone par cancel ho jayega." : "Payment received; order confirmed for dispatch.")}</div>
           </div>
           <span style="background:#fff;border:1px solid #fcd34d;color:#78350f;font-size:9.5px;font-weight:800;padding:4px 8px;border-radius:8px;white-space:nowrap;">${escapeHtml(docBadgeText)}</span>
         </div>
@@ -1384,7 +1412,7 @@
           <div style="text-align:right;flex-shrink:0;">
             <span style="display:inline-block;background:#fef3c7;color:#b45309;font-size:10px;font-weight:800;padding:3px 9px;border-radius:999px;">${escapeHtml(displayPayStatus)}</span>
             <div style="font-size:10px;font-weight:700;color:#475569;margin-top:5px;">${isCod ? "Payable on Delivery" : (isVerifying ? "Under Verification" : "Amount Paid")}: <b style="color:#0f172a;">&#8377;${b.netAmount.toLocaleString("en-IN")}</b></div>
-            <div style="font-size:10.5px;font-weight:800;color:#0f172a;margin-top:2px;">Order: ${escapeHtml(o.order_status || "Placed")}</div>
+            <div style="font-size:10.5px;font-weight:800;color:#0f172a;margin-top:2px;">Status: ${escapeHtml(isVerifying ? "Awaiting UPI Verification" : (o.order_status || "Placed"))}</div>
           </div>
         </div>
 
@@ -1405,7 +1433,7 @@
         </div>
 
         <div style="background:#eff6ff;border-top:2px solid #2563eb;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;">
-          <span style="font-size:12.5px;font-weight:800;color:#1e3a8a;">${isCod ? "Payable on Delivery (COD)" : (isVerifying ? "UPI Amount Under Verification" : "Total Paid (UPI)")}</span>
+          <span style="font-size:12.5px;font-weight:800;color:#1e3a8a;">${isCod ? "Payable on Delivery (COD)" : (isVerifying ? "UPI Verification Pending" : "Total Paid (UPI)")}</span>
           <span style="font-size:17px;font-weight:800;color:#2563eb;">&#8377;${b.netAmount.toLocaleString("en-IN")}</span>
         </div>
       `;
